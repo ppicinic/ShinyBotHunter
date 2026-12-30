@@ -50,7 +50,7 @@ namespace ShinyBotHunter.Tests
             GameFlavor flavor = rom.Flavor!.Value;
             GameProfile profile = flavor switch
             {
-                GameFlavor.DP => DpptProfile.CreateDp(Metadata),
+                GameFlavor.DP => DpptProfile.CreateDp(Metadata, new MapService(new Dictionary<int, Map>())),
                 GameFlavor.Pt => DpptProfile.CreatePt(Metadata),
                 // The Ruby and Sapphire branch reads no profile.
                 _ => null!,
@@ -271,7 +271,7 @@ namespace ShinyBotHunter.Tests
                 });
                 var roms = new RomInfoService(settings, NullLogger<RomInfoService>.Instance);
                 await roms.InitAsync();
-                var profiles = new GameProfiles(RsProfile.Create(Metadata, new MapService(new Dictionary<int, Map>())), DpptProfile.CreateDp(Metadata), DpptProfile.CreatePt(Metadata));
+                var profiles = new GameProfiles(RsProfile.Create(Metadata, new MapService(new Dictionary<int, Map>())), DpptProfile.CreateDp(Metadata, new MapService(new Dictionary<int, Map>())), DpptProfile.CreatePt(Metadata));
                 IServiceProvider provider = new ServiceCollection().AddSingleton(Metadata).AddSingleton(roms).AddSingleton(profiles).AddSingleton(settings).BuildServiceProvider();
                 var service = new BotService(settings, null!, provider, null!, roms, profiles, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
 

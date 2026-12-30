@@ -7,10 +7,13 @@ using Microsoft.Extensions.Options;
 using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.Plans;
+using ShinyBotHunter.BotEvents.Target;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Controllers;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Milestones;
@@ -80,13 +83,85 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(["Wild Encounter"], names);
         }
 
-        [Theory]
-        [InlineData(GameFlavor.DP)]
-        [InlineData(GameFlavor.Pt)]
-        public async Task DpptBot_ListsNoAction(GameFlavor flavor)
+        private static GameProfile DpWithAnyRevision()
         {
             var metadata = new PokemonMetadataService(null!);
-            var service = Build(flavor == GameFlavor.DP ? Games.Dppt.DpptProfile.CreateDp(metadata) : Games.Dppt.DpptProfile.CreatePt(metadata));
+            metadata.Seed(new PokemonMetadata { Id = 387, PokemonName = "Turtwig", PokeApiName = "turtwig" });
+            GameProfile dp = DpptProfile.CreateDp(metadata, new MapService(new Dictionary<int, Map>()));
+            return new GameProfile(dp.Flavor, dp.Capabilities, [0], (_, _) => DpptPointerService.Dp, dp.Parser, dp.BattleParser,
+                createOverworldReader: dp.CreateOverworldReader, maps: dp.Maps, createStateReader: dp.CreateStateReader, createBattleEvent: dp.CreateBattleEvent,
+                saveGame: dp.SaveGame, createNavigatorEvent: dp.CreateNavigatorEvent, trainingRefusal: dp.TrainingRefusal, isPickupMember: dp.IsPickupMember, milestones: dp.Milestones,
+                createStarterHuntSteps: dp.CreateStarterHuntSteps, rateInputs: dp.RateInputs, closeRepelMessage: dp.CloseRepelMessage);
+        }
+
+        [Fact]
+        public async Task DpBot_ListsWildEncounterOnly_WithWhatItCannotDoGreyed()
+        {
+            var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
+            var factory = new FakeBotFactory(settings, Task.CompletedTask, DpWithAnyRevision());
+            var provider = new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider();
+            var service = new BotService(settings, factory, provider, null!, null!, null!, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
+            await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
+            factory.Bots[0].PartyBlocks = [File.ReadAllBytes(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "dp-party-slot1.bin"))];
+
+            var wild = Assert.Single(await service.GetBotActionsAsync(0));
+
+            Assert.Equal("Wild Encounter", wild.Name);
+            Assert.Equal(["EncounterType", "Pickup", "TargetType", "TrainType"], wild.DisabledChoices!.Keys.Order());
+            Assert.Equal(new() { ["Headbutt"] = "Diamond and Pearl have no Headbutt trees." }, wild.DisabledChoices["EncounterType"]);
+            Assert.Equal(new() { ["NoTarget"] = "No Target needs a train mode, which Diamond and Pearl do not have yet." }, wild.DisabledChoices["TargetType"]);
+            Assert.Equal(new() { ["Standard"] = "Diamond and Pearl have no training yet.", ["Switch"] = "Diamond and Pearl have no training yet." }, wild.DisabledChoices["TrainType"]);
+            Assert.Equal(new() { ["true"] = "Diamond and Pearl have no training yet." }, wild.DisabledChoices["Pickup"]);
+        }
+
+        private static Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildDpLeg(NewEventArguments args)
+        {
+            var settings = Options.Create(new ApplicationSettings());
+            var provider = new ServiceCollection().AddSingleton(new RomInfoService(settings, NullLogger<RomInfoService>.Instance))
+                .AddSingleton(new PhaseInfoService(null!, null!)).BuildServiceProvider();
+            return new WildStart(provider, NullLogger.Instance).BuildWildLegAsync(new FakeBot(Task.CompletedTask, DpWithAnyRevision()), args, planStep: false);
+        }
+
+        [Theory]
+        [InlineData(EncounterType.Spin, 0)]
+        [InlineData(EncounterType.Run, 3)]
+        public async Task DpStart_AnyShiny_NeedsNoMilestoneData(EncounterType type, int range)
+        {
+            var (leg, anchor, _) = await BuildDpLeg(new() { PhaseName = "Route 201", TargetType = "ShinyTarget", EncounterType = type, xRange = range });
+
+            Assert.IsType<ShinyTarget>(leg.Target);
+            Assert.Equal((type, range, 0), (leg.EncounterParams.type, leg.EncounterParams.xRange, leg.EncounterParams.yRange));
+            Assert.Null(anchor);
+        }
+
+        [Theory]
+        [InlineData(TrainType.Standard)]
+        [InlineData(TrainType.Switch)]
+        [InlineData((TrainType)3)]
+        public async Task DpStart_WithATrainType_IsRefused(TrainType trainType)
+        {
+            var refused = await Assert.ThrowsAsync<ArgumentException>(() => BuildDpLeg(new()
+            {
+                PhaseName = "Route 201", TargetType = "ShinyTarget", EncounterType = EncounterType.Spin, TrainType = trainType, TargetLevel = 10,
+            }));
+
+            Assert.Equal("Diamond and Pearl have no training yet.", refused.Message);
+        }
+
+        [Theory]
+        [InlineData("NoTarget", EncounterType.Spin, "No Target needs a train mode, which Diamond and Pearl do not have yet.")]
+        [InlineData("ShinyTarget", EncounterType.Headbutt, "Diamond and Pearl have no Headbutt trees.")]
+        public async Task DpStart_WithAnotherGreyedChoice_IsRefused(string target, EncounterType type, string reason)
+        {
+            var refused = await Assert.ThrowsAsync<ArgumentException>(() => BuildDpLeg(new() { PhaseName = "Route 201", TargetType = target, EncounterType = type }));
+
+            Assert.Equal(reason, refused.Message);
+        }
+
+        [Fact]
+        public async Task PtBot_ListsNoAction()
+        {
+            var service = Build(DpptProfile.CreatePt(new PokemonMetadataService(null!)));
             await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
 
             var names = service.GetAvailableActions(0).Select(a => a.Name).ToList();

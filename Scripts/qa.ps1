@@ -97,6 +97,19 @@ $Scenarios = [ordered]@{
     'dppt-starter-shiny:dp'                      = @{ env = @{ QA_DPPT_VARIANT = 'dp' } }
     'dppt-starter-shiny:pt-male'                 = @{ env = @{ QA_DPPT_VARIANT = 'pt-male' } }
     'dppt-starter-shiny:pt-cancel'               = @{ env = @{ QA_DPPT_VARIANT = 'pt-cancel' } }
+    'dp-wild-spin'                               = @{ note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-wild-spin:p'                             = @{ env = @{ QA_DPPT_VARIANT = 'p' }; note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-wild-run'                                = @{ note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-wild-shiny'                              = @{ note = 'needs dppt/d-route201.SaveRAM; Discord logged in' }
+    'dp-save-ordinary'                           = @{ note = 'needs dppt/d-route201.SaveRAM; Discord logged in' }
+    'dp-save-big'                                = @{ note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-walk'                                    = @{ note = 'needs dppt/d-route201.SaveRAM; Discord logged in' }
+    'dp-walk:gate'                               = @{ env = @{ QA_DPPT_VARIANT = 'gate' }; note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-wild-milestone'                          = @{ note = 'needs dppt/d-route201.SaveRAM; Discord logged in' }
+    'dp-wild-rates'                              = @{ note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-wild-rates:repel'                        = @{ env = @{ QA_DPPT_VARIANT = 'repel' }; note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-wild-rates:ability'                      = @{ env = @{ QA_DPPT_VARIANT = 'ability' }; note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-wild-rates:p'                            = @{ env = @{ QA_DPPT_VARIANT = 'p' }; note = 'needs dppt/d-route201.SaveRAM' }
 }
 
 # Each area: repo paths ('**' crosses folders, '*' does not) and the spec names it selects (-like patterns).
@@ -111,13 +124,15 @@ $Areas = [ordered]@{
     'rs-train'    = @{ paths = 'ShinyBotHunter/Games/Rs/RsBattleEvent.cs', 'ShinyBotHunter/Games/Rs/Gen3SaveFile.cs'; specs = 'rs-train*' }
     'rs-nav'      = @{ paths = 'ShinyBotHunter/Games/Rs/RsNavigatorEvent.cs', 'ShinyBotHunter/Games/Rs/RsOverworldReader.cs', 'ShinyBotHunter/Pathfinding/**', 'ShinyBotHunter/Data/RS/**'; specs = 'rs-nav-*' }
     'starter'     = @{ paths = 'ShinyBotHunter/BotEvents/StarterHunt/**', 'ShinyBotHunter/Games/StarterHunt*.cs', 'ShinyBotHunter/Games/IStarterHuntSteps.cs', 'ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs', 'ShinyBotHunter/Games/Rs/Gen3SaveFile.cs', 'ShinyBotHunter/Games/Dppt/**', 'ShinyBotHunter/Games/Hgss/*Starter*.cs', 'ShinyBotHunter/Configs/Events/*StarterHunt.json', 'ShinyBotHunter/Macro/Configs/DP/**', 'ShinyBotHunter/Macro/Configs/Pt/**', 'ShinyBotHunter/Data/DP/**', 'ShinyBotHunter/Data/Pt/**', 'ShinyBotHunter/Phases/DP/**', 'ShinyBotHunter/Phases/Pt/**'; specs = 'dppt-starter-*', 'rs-starter', 'hgss-starter-*' }
+    'dppt-wild'   = @{ paths = 'ShinyBotHunter/BotEvents/WildEncounter/**', 'ShinyBotHunter/BotEvents/Target/**', 'ShinyBotHunter/Games/Gen4*.cs', 'ShinyBotHunter/Games/Dppt/**', 'ShinyBotHunter/Macro/Configs/DP/**'; specs = 'dp-wild-*', 'dp-save-*' }
+    'dppt-nav'    = @{ paths = 'ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs', 'ShinyBotHunter/Games/Dppt/DpptOverworldReader.cs', 'ShinyBotHunter/Pathfinding/**', 'ShinyBotHunter/Data/DP/**', 'ShinyBotHunter/Macro/Configs/DP/**'; specs = 'dp-walk', 'dp-wild-milestone' }
     'egg'         = @{ paths = 'ShinyBotHunter/Games/Hgss/*Egg*.cs', 'ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs', 'ShinyBotHunter/Games/Hgss/PrimoPassword.cs', 'ShinyBotHunter/Configs/Events/*Egg.json'; specs = 'hgss-primo-*', 'hgss-togepi-*' }
     'static'      = @{ paths = 'ShinyBotHunter/Games/Hgss/*Static*.cs', 'ShinyBotHunter/Configs/Events/StaticEncounter.json', 'ShinyBotHunter/Data/HGSS/static-encounters.json'; specs = 'hgss-static-*' }
     'headbutt'    = @{ paths = 'ShinyBotHunter/Games/Hgss/HgssHeadbuttEncounterEvent.cs', 'ShinyBotHunter/Milestones/HeadbuttTrees.cs'; specs = 'hgss-headbutt*' }
     'pickup'      = @{ paths = 'ShinyBotHunter/Games/*/*Pickup*.cs', 'ShinyBotHunter/Configs/Events/Pickup.json', 'ShinyBotHunter/Dashboard/PickupTally.cs'; specs = 'hgss-pickup*', 'rs-pickup*', 'hgss-plan-pickup-switch' }
     'jirachi'     = @{ paths = 'ShinyBotHunter/Games/Rs/WishmakerJirachi*.cs', 'ShinyBotHunter/Configs/Events/WishmakerJirachi.json', 'ShinyBotHunter/Emulators/Dolphin/**'; specs = 'rs-jirachi-*' }
     'plan'        = @{ paths = 'ShinyBotHunter/BotEvents/Plans/**', 'ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs'; specs = 'hgss-plan-*' }
-    'milestones'  = @{ paths = 'ShinyBotHunter/Milestones/**', 'ShinyBotHunter/Generators/Milestones/**', 'ShinyBotHunter/Games/*/*Rates.cs'; specs = '*-milestone-*', '*-rates-*' }
+    'milestones'  = @{ paths = 'ShinyBotHunter/Milestones/**', 'ShinyBotHunter/Generators/Milestones/**', 'ShinyBotHunter/Games/*/*Rates.cs', 'ShinyBotHunter/Games/Gen4Rates.cs'; specs = '*-milestone-*', '*-rates-*', 'dp-wild-milestone', 'dp-wild-rates' }
     'resync'      = @{ paths = 'ShinyBotHunter/Milestones/CaughtResync.cs', 'ShinyBotHunter/Persistence/MongoDb/MongoCaughtPokemonDao.cs', 'ShinyBotHunter/Games/PokemonStateReader.cs', 'PokemonDashboard/src/renderer/src/components/admin/ResyncTab.tsx'; specs = 'caught-resync' }
     'dashboard'   = @{ paths = 'PokemonDashboard/src/**', 'ShinyBotHunter/Dashboard/**'; specs = 'dashboard-*' }
 }

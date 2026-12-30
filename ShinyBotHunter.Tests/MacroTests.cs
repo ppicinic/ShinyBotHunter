@@ -1,4 +1,7 @@
+using ShinyBotHunter.BotEvents;
+using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Macro;
 
 namespace ShinyBotHunter.Tests
@@ -119,6 +122,38 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal(rights, steps.Count(s => s == "H.Right.4"));
                 Assert.All(steps.Where(s => !s.StartsWith("W.")), s => Assert.Contains(s, new[] { "H.Up.12", "H.A.4", "H.Right.4" }));
             }
+        }
+
+        [Theory]
+        [InlineData("Up")]
+        [InlineData("Left")]
+        [InlineData("Down")]
+        [InlineData("Right")]
+        public void DpSpinMacros_AreATapThenFiveFrames(string direction)
+        {
+            Assert.Equal($"T.{direction};W.5", MacroRegistry.Instance.GetMacro(GameFlavor.DP, "Spin" + direction));
+        }
+
+        [Fact]
+        public void DpBattleRun_WaitsTwentyFramesThenTouchesRun()
+        {
+            Assert.Equal("W.20;S.128.170.3", MacroRegistry.Instance.GetMacro(GameFlavor.DP, "BattleRun"));
+        }
+
+        [Fact]
+        public void DpMashB_HoldsTwoFramesInFour()
+        {
+            Assert.Equal("H.B.3;W.1", MacroRegistry.Instance.GetMacro(GameFlavor.DP, "MashB"));
+        }
+
+        [Theory]
+        [InlineData(0, 3, "M.Right.147.35450736:H.B.1;M.Left.141.35450736")]
+        [InlineData(3, 0, "M.Up.841.35450744:H.B.1;M.Down.847.35450744")]
+        public void DpRunMacro_JoinsTheHoldToTheFirstMove(int yRange, int xRange, string expected)
+        {
+            string macro = RunEncounterEvent.RunMacro(DpptPointerService.Dp, GameFlavor.DP, new EncounterParams(EncounterType.Run, yRange, xRange), 144, 844);
+
+            Assert.Equal(expected, macro);
         }
     }
 }

@@ -203,7 +203,7 @@ Work had been merged into `sprint1`, a long-lived branch named after a sprint, w
 
 ## QA forces shinies with BizHawk cheat files armed by hotkey
 
-Status: Accepted
+Status: Accepted; **Superseded** in part by [The Diamond scenarios send the cheat hotkey without keyboard focus](#the-diamond-scenarios-send-the-cheat-hotkey-without-keyboard-focus) (how the key is sent, for the Diamond scenarios; HGSS and RS still need focus until #1436)
 Date: 2026-10-20
 
 ### Context
@@ -477,3 +477,24 @@ A batch's encounter rows are committed first, on their own. Its upserts run afte
 - The check is one statement and reads one snapshot. A snapshot between a batch's rows and its last upsert reports a difference that is gone a moment later. The check runs once, right at start, so this is possible and not expected; a rebuild then does no harm.
 - A rebuild beside a running bot can count an encounter twice: its row is committed before the rebuild locks `encounters`, and its upsert reaches `encounter_counts` after the rebuild has asked to drop the old table. The upsert waits and then adds to the new table, which already counts the row. The next start's check finds it. The guide says to stop the bot first.
 - A failed insert still drops its batch, as before.
+
+## The Diamond scenarios send the cheat hotkey without keyboard focus
+
+Status: Accepted; supersedes only how the key is sent in [QA forces shinies with BizHawk cheat files armed by hotkey](#qa-forces-shinies-with-bizhawk-cheat-files-armed-by-hotkey)
+Date: 2026-12-29 (the owner's suggestion; the mechanism is the orchestrator's, #1509)
+
+### Context
+The hotkey was a real key press, so EmuHawk had to be in front. In one run of the four Diamond cheat scenarios two failed because another window was in front, and one because the game paused while EmuHawk was. The owner, on 2026-12-29: "If a hotkey is needed for cheats you may use hotkey", and later that day: "find a way to hotkey where me using the PC doesn't block it would be my suggestion."
+
+### Decision
+The cheat files and Toggle All Cheats stay, as the owner allowed. How the key gets there is the orchestrator's way of doing what the owner suggested, not the owner's ruling:
+- The harness writes the key into BizHawk's own key pipe, `bizhawk-pid-<pid>-IPCKeyInput`, of the one EmuHawk the run started: Shift, Ctrl and Alt released, then F24 down and up.
+- BizHawk drops such a key with no window in front unless background input is on for keys too (`AcceptBackgroundInputControllerOnly` false), and that lets the PC's own keys and clicks in. So the run launches with Sound On from a config copy, `config_sound_on.ini`, in which Toggle All Cheats is on F24 and every other hotkey and every NDS controller binding is empty. The install's `config.ini` is only read, and its sound stays off.
+
+It was proven on the emulator on 2026-12-29 with EmuHawk never in front: the cheat went on and off, 17 other keys sent through the pipe did nothing, and the bot's button and touch macros worked with the bindings empty. Real typing and clicks at the PC were not tried.
+
+### Consequences
+- The Diamond scenarios do not need EmuHawk in front. They still need the desktop unlocked for the recording.
+- The HGSS and RS scenarios still focus EmuHawk and press Ctrl+Shift+F12, so what the older section says about focus stays true for them until #1436 moves them over.
+- Nothing is added to `ShinyBotHunter/`, ApiHawk or the fork.
+- A killed run can leave the config copy behind. The next start refuses it, naming the file.

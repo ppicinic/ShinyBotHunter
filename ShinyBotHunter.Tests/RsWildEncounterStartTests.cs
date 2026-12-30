@@ -129,7 +129,7 @@ namespace ShinyBotHunter.Tests
         {
             GameProfile rs = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
 
-            var disabled = WildStart.DisabledByCapabilities(rs.Capabilities);
+            var disabled = WildStart.DisabledByCapabilities(rs.Flavor, rs.Capabilities);
 
             Assert.Equal(["EncounterType"], disabled.Keys);
             Assert.Equal(NoHeadbuttTrees, disabled["EncounterType"]["Headbutt"]);
@@ -140,7 +140,7 @@ namespace ShinyBotHunter.Tests
         {
             GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
 
-            Assert.Empty(WildStart.DisabledByCapabilities(hgss.Capabilities));
+            Assert.Empty(WildStart.DisabledByCapabilities(hgss.Flavor, hgss.Capabilities));
         }
 
         [Fact]
@@ -157,7 +157,7 @@ namespace ShinyBotHunter.Tests
                 HasWishmakerJirachi: true,
                 HasWildRunChecks: true);
 
-            var disabled = WildStart.DisabledByCapabilities(caps);
+            var disabled = WildStart.DisabledByCapabilities(GameFlavor.RS, caps);
 
             Assert.Equal(["EncounterType"], disabled.Keys);
             Assert.Equal(["Headbutt"], disabled["EncounterType"].Keys);

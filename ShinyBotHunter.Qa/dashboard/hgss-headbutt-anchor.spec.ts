@@ -29,7 +29,7 @@ const TRAINER = ['2318286077', '15613']
 const STAND = ['73', '497', '278']
 // The shares on both rare trees (milestones.json.gz, 73-headbutt's and 36-headbutt's RareTree slots): Hoothoot 50 + 15 + 15
 // = 80, Exeggcute 10 + 5 + 5 = 20; Pineco is in the CommonTree slots only. The lead Metapod's Shed Skin matches no rule in
-// HgssRates.Compute and a Repel is cleared for headbutt, so live and not live are the plain table, and survive is 1.
+// Gen4Rates.Compute and a Repel is cleared for headbutt, so live and not live are the plain table, and survive is 1.
 const RARE: Record<number, number> = { 163: 0.8, 102: 0.2, 204: 0 }
 const NAMES: Record<number, string> = { 163: 'hoothoot', 102: 'exeggcute', 204: 'pineco' }
 const CARD_POLL = 150_000

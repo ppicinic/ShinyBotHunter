@@ -26,7 +26,7 @@ Not run:
 - **A failed escape.** The Piplup outlevels everything on Route 201, so every Run worked.
 - **A trainer's challenge, a Repel running out, poison, a level-up, a full party's Pickup.** Route 201 and this save give none of them.
 - **Very tall grass, caves, water, fishing.** The save cannot reach them.
-- **Other text speeds.** The save is on FAST. No press in the cycle advances text, so text speed can only change the waits, which end on state and not on time.
+- **Other text speeds.** The save is on FAST. The waits end on state and not on time, so another text speed changes how long they take. (Corrected 2026-12-29: this said that no press in the cycle advances text. That was not measured, and it is wrong: B does, see "B through the opening and after Run".)
 - **A second cold boot.** The gate granted one run; a soft reset stood in for the second boot.
 
 ## Pearl
@@ -49,7 +49,7 @@ Not run on Pearl: the soft reset, the touch sweep, and anything a Pearl-only enc
 ## What was found
 
 1. **Run and Spin both work on Diamond with the macros HGSS and RS already use.** Run needs B held (`H.B.1` joined to the first move, as RS does it). Spin is a 3-frame tap of a direction. Neither needed a change to ApiHawk.
-2. **The whole cycle needs one press: the Run touch.** The battle opens to the menu with no input, and after Run the game returns to the field with no input. HGSS's B mash before the menu has no counterpart here.
+2. **The whole cycle needs one press: the Run touch.** The battle opens to the menu with no input, and after Run the game returns to the field with no input. HGSS's B mash before the menu has no counterpart here. (Corrected 2026-12-29: no press is needed, but B makes both parts shorter, see "B through the opening and after Run".)
 3. **A cycle takes about 23.5 s at normal speed**, of which 15.5 s is the battle's opening and 5.6 s the escape. The seek is 1 to 4 s on Route 201.
 4. **Every read the hunt needs hangs off the field system static the starter hunt already uses.** The wild Pokémon is in the battle's setup block, which is new. See "Memory".
 5. **The ROM holds everything the milestone builder and the pathfinder need**: 559 map headers, 245 matrices, 578 land chunks, 512 event files and the two versions' encounter tables (both in each ROM). What was decoded matched the running game on Route 201 and in Sandgem Town. See "Game data".
@@ -166,6 +166,27 @@ Run on 2026-12-28 at the owner's word ("if one touch checked then do a single fr
 
 **The shiny.** Before battle 1 a state was saved; the battle gave personality value `65989001`. The state was loaded again, the secret ID in memory (`B + 0xD28A`) was changed from 16269 to 20493 so that this value is shiny for trainer ID 42388, and the same frames were replayed. The same 9 turns gave the same personality value. The opening took **1027 frames against 911: 116 frames (1.9 s) longer**, which is taken to be the sparkle. No press was needed, the menu read the same way, and Run worked. The Bidoof in the picture is a lighter gold than the brown one in `shots/03-stuck.png`. The trainer card, the save and the PC were not looked at with the changed ID, and nothing was saved.
 
+## B through the opening and after Run
+
+Run on 2026-12-29 on Diamond, from Lua, with no ApiHawk, unthrottled. The owner had asked for a faster cycle: "if i spam b until the menu i speed up the interaction until menu". For each of three encounters on Route 201 a state was saved when the battle started and one after a taken touch on RUN, and each was replayed with every pattern below.
+
+| B | Encounter to menu, 3 battles | From 5 frames after the touch on RUN to the free field |
+|---|---|---|
+| Not pressed | 913, 936, 913 frames | 343, 343, 343 |
+| 1 frame in 6 | 781, 936, 781 | 343, 343, 343 |
+| **2 frames in 4** | 775, 796, 775 | 205, 205, 205 |
+| Held | 913, 936, 913 | 343, 343, 343 |
+
+- **B for 2 frames in 4 passed the text every time**: 138 to 140 frames sooner at the menu, 138 sooner in the field. A 1-frame press can be missed, as the 1-frame touch was, and B held does nothing.
+- **B at the menu did nothing** for 90 frames with every pattern: the menu byte stayed 1.
+- **The touch on RUN** was taken from frame 18 after every pattern, as without B.
+- **Moving earlier gains nothing.** With the direction and B held from the touch on, the first step came on the same frame as with both held from the first free frame (10, 10 and 4 frames after it). Held 4 frames later, it came 4 frames later.
+- 276 to 278 frames is 4.6 s of a cycle. That is from these replays, not from a hunt.
+
+**The macro** is `H.B.3;W.1`, repeated. ApiHawk counts a hold down before it presses, so `H.B.3` is B down for 2 frames, and the frame that ends it and `W.1` are the 2 frames up. Read in `ApiHawk/CommandServer.cs`; the replays pressed from Lua.
+
+Not measured: a shiny's opening, a failed escape, a fainted Pokémon, Pearl, and a player on the Bicycle.
+
 ## Cycles
 
 | Hunt | Cycles | Seek | Encounter to menu | Touch to free | Whole cycle |
@@ -232,7 +253,120 @@ How each is entered:
 
 **Walking ranges are in the event data.** A person's record carries an x and a y range (the eleventh and twelfth u16): Sandgem has (171, 854) with range 2 by 0 and (187, 855) with 1 by 1; standing people have 0 by 0. The ranges were read from the file and not checked against where the people walk.
 
-Not seen: the east-side escalator's landing, cave mouths and other outdoor warps that are not doors (`0x62` to `0x64`, `0x6C` to `0x6F`), gatehouses, warp panels (`0x67`), lifts.
+Not seen in this run: the east-side escalator's landing, cave mouths and other outdoor warps that are not doors (`0x62` to `0x64`, `0x6C` to `0x6F`), gatehouses, warp panels (`0x67`), lifts. Most were seen later: "The other warp kinds", below.
+
+## The other warp kinds
+
+Run on 2026-12-28 after the owner ruled that the kinds not seen above go into the graph (#1443), in a run granted by the Emulator gate: Diamond, one EmuHawk beside another session's, ports 20620 and 20621, the same ROM and a copy of the same save, about 20 minutes.
+
+**How the places were reached.** The player walked from Route 201 to the Sandgem Pokémon Center's door, and that door's entry in the game's own event list (`[FS + 0x14]`, a copy of the map's event file from `+0x20`) was pointed at another warp before he went in. The game then made the warp itself. Each set began with a soft reset to the real save. A first try with the position edited in the save gave a black Route 201 with every person there twice; nothing from it is used here.
+
+| Destination tile | Taken from | Seen | Lands | Facing |
+|---|---|---|---|---|
+| `0x6C` | `0x6D`, `0x63` | 3 | On the tile | The way he was going |
+| `0x6D` | `0x6C`, `0x62` | 3 | On the tile | The same |
+| `0x62` | `0x6D` | 1 | On the tile | The same |
+| `0x63` | `0x6C` | 1 | On the tile | The same |
+| `0x6F` | `0x6E` | 3 | On the tile | Up |
+| `0x6E` | `0x6F`, and a mat (`0x65`) | 5 | **One tile south of it**: the game walks him there. Also with Down released after 12 frames, so it is the game's own step (2 of the 5) | Down |
+| `0x5E`, `0x5F` in a cave | Each other | 2 | On the stair tile, as in the house | The way he was going |
+| `0x6B`, the department store's escalators | `0x6B` | 4 | One tile past it, on the side he was moving to: west of it going left, east of it going right | The way he was going |
+| `0x67`, a warp panel | `0x67` | 1 | On the panel | Down |
+
+Places: Oreburgh City and Oreburgh Gate, Route 203, Oreburgh Mine, Hearthome City with the gatehouses to Routes 208 and 212 and the Foreign Building, Ravaged Path and Route 204, the Veilstone department store, the Galactic headquarters. The gatehouse to Route 209 and Amity Square were not visited.
+
+How each is entered, with B held:
+
+- **`0x6E`, `0x67` and `0x6B`:** walk onto the tile. The warp starts by itself (`0x6E` going up, 3 of 3).
+- **`0x6C`, `0x6D`, `0x6F`, `0x62`, `0x63` and the stairs `0x5E`, `0x5F`:** walking onto the tile does nothing. From the tile, its direction held warps: right for `0x6C`, `0x62` and `0x5E`; left for `0x6D`, `0x63` and `0x5F`; down for `0x6F`. One `M` aimed one tile past, with the map check and B held, did it every time (13 of 13). From a standstill on `0x6F`, 12 frames of Down did it too.
+- The map check cannot be used on a warp to the map the player is already on: it fires at once. The warp panel (map 305 to itself) was taken without it.
+- From the step to the free field: 1.8 to 3.6 s.
+
+**A scene can take the player.** In Oreburgh City a man starts a scene near (266, 748) and walks the player to the Gym (`shots/09.png`). While it ran, a soft reset did nothing.
+
+Not seen: `0x60` (Pal Park) and warps to plain ground (`0x00`): the League's rooms, unused houses, upper floors of houses, Pal Park. None leads to a map with land encounters. Lifts have no destination in the data.
+
+With the kinds seen now, 132 of the 154 maps with wild encounters can be entered from the overworld, against 54 before. This counts warps alone; HMs, blocked ground and story roads are ignored.
+
+## A forced shiny, the catch and both saves, for the QA scenarios
+
+Run on 2026-12-28 for #1456, in a run granted by the Emulator gate: Diamond, one EmuHawk, ports 20620 and 20621, a copy of the ROM and of `dppt/d-route201.SaveRAM`, about 16 minutes. Savestates were taken and loaded by a Lua script; loading one gives the frames before it back, so every sweep below started from the same frame.
+
+**The save boots** at (342, 147, 844) in the grass, with a level 6 Piplup, a level 2 Starly and 14 Poké Balls.
+
+**The bot's Run macro holds B.** With the exact string (`M.Right.148.…:H.B.1;M.Left.146.…`, repeated) the movement command was 90 or 91 on every read, never 12 to 15.
+
+**The shiny.** Six halfwords in overlay 6 send an ordinary grass encounter to the game's own shiny generator:
+
+| Address | Original | Patched |
+|---|---|---|
+| `0x0223CBB2` | `9600` | `9500` |
+| `0x0223CBB4` | `9001` | `9601` |
+| `0x0223CBC2` | `1C2B` | `682B` |
+| `0x0223CBC4` | `0400` | `9E0C` |
+| `0x0223CBC6` | `0C00` | `9602` |
+| `0x0223CBCA` | `FECE` | `FE44` |
+
+- They were written each frame, each only where its original was read, as a BizHawk cheat with `Equal` does. The `.cht` file and the hotkey were not used in this run; on 2026-12-29 they gave a shiny in four QA scenarios of four (#1509).
+- Six encounters with it on: six shinies for trainer 42388 / 16269 (shiny values 5, 2, 2, 7, 7 and 5; two of them were the same encounter from the same savestate), Starly or Bidoof at level 2 or 3, setup flags 0, one wild Pokémon, the menu reached with no press. One was checked for its checksum: good.
+- In a battle the six addresses hold the battle's code (`F854 6128 1C38 1C31 F000 60A8`), the same with it on as with it off. Turned off during the battle, they read their originals on the next free field.
+- Encounter to menu: 17.4 to 17.8 s for the shinies, 15.8 s for a plain one.
+
+**A full party by RAM writes.** Slot 1's 236 bytes into slots 3 to 6, then the count at `B + 0xD2A8` to 6. All six slots read good.
+- **With six in the party the game unpacks one slot in place, over and over, on a free field:** half of 40 reads of slot 3 failed their checksum, and the slot was whole again on the next. Read again until the checksum passes, as the bot does; never write a slot back from a failed read. The spike did that once and broke the slot for good.
+- Write the slots first and the count last.
+
+**The Master Ball.** Item 4 to 1 at `B + 0xDEF4`, on the field: the battle's bag then shows "Master Ball x14" first. Written after the battle had begun it changed nothing, and an ordinary Poké Ball was thrown (the Bidoof broke free).
+
+**The bag**, with `BS = [APP + 0x1C]` and `BAG = [BS + 0x19C]`: u8 `BAG + 0x114A` is the state, u8 `BAG + 0x114C` the page. `BAG` is a pointer to other data before the bag opens, so the menu byte leaving 1 is read with them.
+
+| Touch | Confirmed by | Taken from |
+|---|---|---|
+| BAG `S.40.170.3` | menu byte 1 → 7, state 1, page 0 | the first menu read of this sweep was late; the 20 frames of the Run touch hold |
+| POKé BALLS `S.192.50.3` | state 2, page 1 | frame 0 after page 0 read, at every delay tried (0, 4, 8, 12, 16, 20, 30) |
+| The ball `S.64.30.3` | state 3, page 2 | the same |
+| USE `S.100.180.3` | the catch's state 1 | 20 frames after page 2, taken 4 times of 4 |
+
+**The catch**, with `T = [CTX + 0x178]` and the state i32 `T + 0x28`:
+
+| State | What | The press |
+|---|---|---|
+| 1 to 12 | the ball, about 17 s | none |
+| 13 | the Pokédex page, only for a species not yet owned | A: not taken at 0 to 45 frames after the state first reads, taken at 60 and 90 |
+| 19 | "Give a nickname to the caught …?", Yes and No on the lower screen | one touch on No, `S.128.155.3`: not taken at 20 frames, taken from 30 on |
+| 24 | the message that it went to the PC, with a full party | none |
+| 32 | done; then the result byte reads 4, and the field is free about 2.5 s later | none |
+
+- One B did not answer the nickname question; two did. The touch needs one.
+- A press that was dropped left the state as it was, so sending it again is safe.
+- With room, the Pokémon was in party slot 3, shiny and whole. With six it was in box 1, slot 1.
+
+**The saves**, by the bot's order:
+
+| After | Text | Macro sent to free field | Longest unchanged reading | Counters |
+|---|---|---|---|---|
+| A catch into the party | ordinary | 10.7 s | 10.2 s | general (1, 9) → (1, 10), boxes not written |
+| A catch with a full party | "Saving a lot of data..." | 19.0 s | 18.5 s | general (1, 9) → (2, 10), boxes (1, 1) → (2, 2), the shiny in the written box |
+
+The unchanged reading counts from the macro's start, about 2.3 s before the wait begins. So the bot's own wait sees about 16 s of the big save unchanged: over the 10 s of the starter hunt, well under the 30 s.
+
+Not run: Pearl on this save, a second Pokémon in the box.
+
+## The clock and the Repel counter
+
+Run on 2026-12-29 for the live encounter rates (#1487), in a run granted by the Emulator gate: Diamond, one EmuHawk, the clock fixed at 2026-12-28 12:00, the same save, about 5 minutes.
+
+| What | Where | Seen |
+|---|---|---|
+| The clock (`sGFRTCWork`, `gf_rtc.c`) | static `0x021C4808`; the date at `+0x10` as four i32: year from 2000, month, day, weekday (0 Sunday); the time at `+0x20` as three i32: hour, minute, second | (26, 12, 28, 1) and (12, 0, 24), the second counting up. 2026-12-28 is a Monday. So weekday `0x021C4824`, hour `0x021C4828`. A second copy 0x1C further on is the game's own buffer |
+| Repel steps left | u8 `B + 0x145F4` (the general block's file offset `0x73E0`; save section `0x19`, `+0x110`) | Using a Repel from the bag changed this byte from 0 to 100, and nothing else in the general block but the play time's seconds |
+
+- **A Repel counts steps, not turns.** 25 s of the bot's Spin, about 190 turns on (147, 844), left it at 200. Standing still left it too. Running took it down one a tile.
+- **A tap towards the way the player already faces is a step.** A Spin that began with it stepped to and fro and used the Repel up. The bot's rotation begins with the direction after the one faced, so it does not.
+- **The Repel blocks:** with a level 6 Piplup leading and wild Pokémon of level 2 and 3, 25 s of Spin gave no battle; the same Spin without it gave one after 1.7 s. 11 s of running under it gave none either.
+- When it ran out during the run, the field was no longer free. The message was not looked at: the owner uses the Repel trick with Spin, where it does not run out ("you probably wont need to exit the text", 2026-12-29).
+
+Not run: these two reads on Pearl, a second boot, a lead whose level lets part of the wild Pokémon through, Keen Eye or Intimidate.
 
 ## Game data
 
@@ -280,7 +414,7 @@ Read from the code on `93f155a7`; a survey agent's findings, the profile and the
 - `Data/DP/` holds only `static-encounters.json`. There are no DP maps, map names, graph or wild milestones, and no DP map or milestone generator.
 - `SlotCondition` has morning, day and night. It has no swarm, Poké Radar or GBA-slot value.
 - `RunEncounterEvent` looks up a `RunHold` macro by flavor, so a DP `run_hold.yaml` gives the Run hunt its B. The HGSS navigator's `MacroWriter` has no hold; the RS route search joins `RunHold` to every segment.
-- Flee on HGSS is one of the four declared "repeat until" sites. The DP touch has a byte that proves a drop, so it does not need to be a fifth.
+- Flee on HGSS is one of the four declared "repeat until" sites. The DP touch has a byte that proves a drop, so it does not need to be a fifth. (2026-12-29: two B sites in the Diamond and Pearl battle joined the list, the fifth and sixth, by the owner's ruling. The touch is still not on it.)
 
 ## Decided by the owner
 
@@ -300,7 +434,7 @@ Read from the code on `93f155a7`; a survey agent's findings, the profile and the
 
 ## Files
 
-In `ShinyBotHunter.Qa/dashboard/qa-runs/20261228-dp-wild-spike/` (not committed):
+"B through the opening and after Run" is from `speed.lua` and `speed.log` in `ShinyBotHunter.Qa/dashboard/qa-runs/20261229-dp-speed-spike/` (not committed). The rest is in `ShinyBotHunter.Qa/dashboard/qa-runs/20261228-dp-wild-spike/` (not committed):
 
 | File | What it did |
 |---|---|
@@ -319,7 +453,7 @@ In `ShinyBotHunter.Qa/dashboard/qa-runs/20261228-dp-wild-spike/` (not committed)
 | `stateserver.lua`, `state.py`, `launch-both.ps1`, `states/` | Savestates on request beside ApiHawk |
 | `sv.py`, `save.py` | The start menu and footer reads; the bot's save order with its log |
 | `warptest.py`, `warps.log` | The warp landings and their log |
-| `saves/after-save-tests.SaveRAM` | The save copy after the catch, the deposit and the saves |
+| `saves/after-save-tests.SaveRAM` | The save copy after the catch and the ordinary saves: (147, 844) on Route 201's grass, Piplup and the Starly in the party, 14 Poké Balls, general block (1, 9), no big save. The deposit and the big saves were made from savestates and are not in it (read from the file on 2026-12-28; the row said otherwise before) |
 | `P-Wild.nds`, `pearl.log` | The Pearl ROM copy and the log of its run |
 | `shots/` | Five screenshots |
 

@@ -30,7 +30,7 @@ namespace ShinyBotHunter.Generators.Milestones
         {
             var tiles = milestoneMaps.Select(m => (m.Id, Tiles(m.Id, m.Internal, m.Overworld, kind))).ToList();
             var first = kind == Constant.MAP_Surf ? new Capability { CanSurf = true } : new Capability();
-            return await FindAsync(tiles, first) ?? await FindAsync(tiles, new Capability { CapabilityMask = 0xFF });
+            return await FindAsync(pathfinding, tiles, first) ?? await FindAsync(pathfinding, tiles, new Capability { CapabilityMask = 0xFF });
         }
 
         // No HM fallback, and no stand on water, a Cut tile or a Rock Smash tile: headbutt while surfing is not run.
@@ -54,7 +54,7 @@ namespace ShinyBotHunter.Generators.Milestones
                 {
                     if (!costs.TryGetValue((stand.X, stand.Y), out int? cost))
                     {
-                        cost = costs[(stand.X, stand.Y)] = await CenterCost(id, stand.X, stand.Y, new Capability());
+                        cost = costs[(stand.X, stand.Y)] = await CenterCost(pathfinding, id, stand.X, stand.Y, new Capability());
                     }
                     if (cost < bestCost)
                     {
@@ -168,7 +168,7 @@ namespace ShinyBotHunter.Generators.Milestones
             return tiles;
         }
 
-        private async Task<Anchor?> FindAsync(List<(int Map, HashSet<(int X, int Y)> Tiles)> tiles, Capability capability)
+        internal static async Task<Anchor?> FindAsync(PathfindingService pathfinding, List<(int Map, HashSet<(int X, int Y)> Tiles)> tiles, Capability capability)
         {
             var runs = tiles.SelectMany(t => Runs(t.Tiles).Where(r => r.Length >= 3).Select(r => (t.Map, r.X, r.Y, r.Length, r.Horizontal)));
             // Tier 0 left-right of range 3 or more, 1 left-right of range 1 or 2, 2 and 3 the same for up-down.
@@ -180,7 +180,7 @@ namespace ShinyBotHunter.Generators.Milestones
                 {
                     int range = (run.Length - 1) / 2;
                     var anchor = run.Horizontal ? new Anchor(run.Map, run.X + range, run.Y, range, 0) : new Anchor(run.Map, run.X, run.Y + range, 0, range);
-                    int? nearest = await CenterCost(anchor.Map, anchor.X, anchor.Y, capability);
+                    int? nearest = await CenterCost(pathfinding, anchor.Map, anchor.X, anchor.Y, capability);
                     if (nearest is null)
                     {
                         continue;
@@ -207,16 +207,16 @@ namespace ShinyBotHunter.Generators.Milestones
                     return best;
                 }
             }
-            return await Cheapest(tiles.SelectMany(t => t.Tiles.OrderBy(p => p.Y).ThenBy(p => p.X).Select(p => new Anchor(t.Map, p.X, p.Y, 0, 0))), capability);
+            return await Cheapest(pathfinding, tiles.SelectMany(t => t.Tiles.OrderBy(p => p.Y).ThenBy(p => p.X).Select(p => new Anchor(t.Map, p.X, p.Y, 0, 0))), capability);
         }
 
-        private async Task<Anchor?> Cheapest(IEnumerable<Anchor> anchors, Capability capability)
+        private static async Task<Anchor?> Cheapest(PathfindingService pathfinding, IEnumerable<Anchor> anchors, Capability capability)
         {
             Anchor? best = null;
             int bestCost = int.MaxValue;
             foreach (var anchor in anchors)
             {
-                int? cost = await CenterCost(anchor.Map, anchor.X, anchor.Y, capability);
+                int? cost = await CenterCost(pathfinding, anchor.Map, anchor.X, anchor.Y, capability);
                 if (cost < bestCost)
                 {
                     best = anchor;
@@ -226,7 +226,7 @@ namespace ShinyBotHunter.Generators.Milestones
             return best;
         }
 
-        private async Task<int?> CenterCost(int map, int x, int y, Capability capability)
+        private static async Task<int?> CenterCost(PathfindingService pathfinding, int map, int x, int y, Capability capability)
         {
             var toCenter = await pathfinding.FindClosestPokemonCenter(map, x, y, capability, (byte)Direction.Down);
             if (toCenter is null)

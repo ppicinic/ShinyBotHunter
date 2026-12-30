@@ -4,6 +4,7 @@ import type { Draft } from './milestoneSaveRules'
 
 // Ruby and Sapphire have no female forms preset; Platinum, with no paired version, no version exclusives.
 export function presetsFor(game: string): GoalPreset[] {
+  if (game === 'DP') return ['None', 'LivingDex', 'LivingDexFemale', 'VersionExclusives']
   const all: GoalPreset[] = ['None', 'LivingDex', 'FemaleForms', 'VersionExclusives']
   return all.filter((p) => !(game === 'RS' && p === 'FemaleForms') && !(game === 'Pt' && p === 'VersionExclusives'))
 }
@@ -32,7 +33,12 @@ const PRESET_LABELS: Record<GoalPreset, string> = {
   None: 'None (all 0)',
   LivingDex: 'Living dex',
   FemaleForms: 'Female forms',
-  VersionExclusives: 'Version exclusives'
+  VersionExclusives: 'Version exclusives',
+  LivingDexFemale: 'LivingDex (female sprites)'
+}
+
+export function presetLabel(game: string, preset: GoalPreset): string {
+  return game === 'DP' && preset === 'LivingDex' ? 'LivingDex (male sprites)' : PRESET_LABELS[preset]
 }
 
 export const INPUT = 'bg-card-border text-white text-xs rounded px-2 py-1 border border-slate-600 focus:outline-none focus:border-indigo-500 placeholder-slate-500 disabled:opacity-50'
@@ -153,7 +159,7 @@ export function MilestoneSelectSection({
               className={SELECT}
             >
               {presetsFor(selectedGame).map((p) => (
-                <option key={p} value={p}>{PRESET_LABELS[p]}</option>
+                <option key={p} value={p}>{presetLabel(selectedGame, p)}</option>
               ))}
             </select>
             <span className="text-xs text-slate-500">Fills the amounts and the Hide ticks. One you changed yourself is kept.</span>

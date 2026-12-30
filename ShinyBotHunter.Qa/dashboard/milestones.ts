@@ -153,15 +153,14 @@ export function unstage(handle: string): void {
 // --- the clock: a Sound On launch reads <BizHawk>config_sound_on.ini (BizHawkApiHawkLauncher), so that file carries it ---
 
 /**
- * Writes `<BizHawkBaseDirectory>config_sound_on.ini` as the QA install's config.ini with, in its NDS+NDSSyncSettings section
- * only, `"UseRealTime": false` and `"InitialTime": "<initialTime>"` (QA_CLOCK_START overrides it), each replaced exactly
- * once. An existing file is moved aside to `.qa-aside` and put back by removeClockConfig; a `.qa-aside` left by an earlier
- * run, or an existing file with a fixed clock (this helper's own, left by a killed run), refuses the start. config.ini is
- * only read; its "SoundEnabled": false is kept, so a Sound On launch plays nothing.
+ * Writes `<BizHawkBaseDirectory>config_sound_on.ini` from the QA install's config.ini, which is only read (its sound stays off).
+ * A clock replaces `UseRealTime` and `InitialTime` in the NDS+NDSSyncSettings section, each exactly once (QA_CLOCK_START
+ * overrides it). `cheatKey` puts Toggle All Cheats on F24, lets background keys in and empties every other hotkey and NDS binding.
+ * An existing file is moved aside to `.qa-aside` and put back by removeClockConfig; a `.qa-aside` left by an earlier run, or
+ * an existing file with a fixed clock or that F24 (this helper's own, left by a killed run), refuses the start.
  */
-export function clockConfig(initialTime: string): void {
+export function clockConfig(initialTime: string | null, cheatKey = false): void {
   requireLocal()
-  const time = process.env.QA_CLOCK_START ?? initialTime
   const dir = config().bizHawkDir
   const target = path.join(dir, 'config_sound_on.ini')
   const aside = target + '.qa-aside'
@@ -170,15 +169,24 @@ export function clockConfig(initialTime: string): void {
     const from = text.indexOf('NDS+NDSSyncSettings')
     return [from, text.indexOf('}', from)]
   }
-  const src = fs.readFileSync(path.join(dir, 'config.ini'), 'utf8')
-  const [from, to] = section(src)
-  expect(from, 'config.ini has no NDS+NDSSyncSettings section').toBeGreaterThan(-1)
-  let body = src.slice(from, to)
-  for (const [pattern, replacement] of [[/"InitialTime": "[^"]*"/g, `"InitialTime": "${time}"`], [/"UseRealTime": true/g, '"UseRealTime": false']] as const) {
-    expect(body.match(pattern)?.length ?? 0, `config.ini's NDS sync settings: ${pattern} not found exactly once`).toBe(1)
-    body = body.replace(pattern, replacement)
+  let text = fs.readFileSync(path.join(dir, 'config.ini'), 'utf8')
+  const changes: string[] = []
+  if (initialTime !== null) {
+    const time = process.env.QA_CLOCK_START ?? initialTime
+    const [from, to] = section(text)
+    expect(from, 'config.ini has no NDS+NDSSyncSettings section').toBeGreaterThan(-1)
+    let body = text.slice(from, to)
+    for (const [pattern, replacement] of [[/"InitialTime": "[^"]*"/g, `"InitialTime": "${time}"`], [/"UseRealTime": true/g, '"UseRealTime": false']] as const) {
+      expect(body.match(pattern)?.length ?? 0, `config.ini's NDS sync settings: ${pattern} not found exactly once`).toBe(1)
+      body = body.replace(pattern, replacement)
+    }
+    text = text.slice(0, from) + body + text.slice(to)
+    changes.push(`InitialTime ${time}${process.env.QA_CLOCK_START ? ' (QA_CLOCK_START)' : ''}`)
   }
-  const text = src.slice(0, from) + body + src.slice(to)
+  if (cheatKey) {
+    text = withCheatKey(text)
+    changes.push('Toggle All Cheats on F24, no other hotkey or NDS binding')
+  }
   let asideSha: string | null = null
   if (fs.existsSync(target)) {
     const existing = fs.readFileSync(target, 'utf8')
@@ -186,16 +194,34 @@ export function clockConfig(initialTime: string): void {
     if (at !== -1 && existing.slice(at, end).includes('"UseRealTime": false')) {
       throw new Error(`${target} has a fixed clock ("UseRealTime": false): a leftover of a killed run? Delete it by hand`)
     }
+    if (existing.includes('"Toggle All Cheats": "F24"')) {
+      throw new Error(`${target} has Toggle All Cheats on F24: a leftover of a killed run? Delete it by hand`)
+    }
     asideSha = sha256(target)
     record('replaced', target, textSha(text), aside, asideSha)
     fs.renameSync(target, aside)
-    step(`clock: the existing ${target} moved aside (sha256 ${asideSha})`)
+    step(`the existing ${target} moved aside (sha256 ${asideSha})`)
   } else {
     record('file', target, textSha(text))
   }
   made.clock = { config: target, aside, asideSha }
   fs.writeFileSync(target, text)
-  step(`clock: ${target} written with InitialTime ${time}${process.env.QA_CLOCK_START ? ' (QA_CLOCK_START)' : ''}`)
+  step(`${target} written with ${changes.join('; ')}`)
+}
+
+function withCheatKey(text: string): string {
+  const c = JSON.parse(text)
+  c.AcceptBackgroundInput = true
+  c.AcceptBackgroundInputControllerOnly = false
+  for (const name of Object.keys(c.HotkeyBindings)) c.HotkeyBindings[name] = ''
+  c.HotkeyBindings['Toggle All Cheats'] = 'F24'
+  for (const bindings of [c.AllTrollers['NDS Controller'], c.AllTrollersAutoFire['NDS Controller']]) {
+    for (const button of Object.keys(bindings)) bindings[button] = ''
+  }
+  for (const axis of Object.values<Json>(c.AllTrollersAnalog['NDS Controller'])) {
+    axis.Value = axis.ButtonBindPositive = axis.ButtonBindNegative = ''
+  }
+  return JSON.stringify(c, null, 2)
 }
 
 /** Deletes this run's config_sound_on.ini and puts a moved-aside one back, checked byte for byte by its sha256. */
@@ -209,7 +235,7 @@ export function removeClockConfig(): void {
   }
   drop(asideSha === null ? 'file' : 'replaced', target)
   made.clock = null
-  step(`clock: config_sound_on.ini ${asideSha === null ? 'deleted' : 'restored'}`)
+  step(`config_sound_on.ini ${asideSha === null ? 'deleted' : 'restored'}`)
 }
 
 // --- the frame -------------------------------------------------------------------------------------------------
@@ -735,7 +761,7 @@ export function removePhases(ids: string[]): void {
 
 type SeededCatch = { species: number; name: string; formCode: string; gender: 1 | 2 } & ({ n: number } | { pid: number })
 // Before the backend starts: it reads the caught records once. The TID makes any PID shiny, and is 0 for n's PID of n * 0x10001; n's low byte must agree with the gender.
-export function seedCaught(game: 'HGSS' | 'RS' | 'Pt', file: string, milestone: string, catches: SeededCatch[]): void {
+export function seedCaught(game: Game, file: string, milestone: string, catches: SeededCatch[]): void {
   requireLocal()
   const pidOf = (c: SeededCatch): number => ('pid' in c ? c.pid : c.n * 0x10001)
   const long = (pid: number): string => `NumberLong('${pid}')`
@@ -745,7 +771,7 @@ export function seedCaught(game: 'HGSS' | 'RS' | 'Pt', file: string, milestone: 
   const left = mongo(`db.CaughtPokemon.deleteMany(${filter}).deletedCount`)
   const docs = catches.map((c) =>
     `{ _id: UUID(), Pokemon: { PID: ${long(pidOf(c))}, Species: ${c.species}, Gender: ${c.gender}, FormCode: ${JSON.stringify(c.formCode)}, Name: ${JSON.stringify(c.name)}, ` +
-    `TID: ${(pidOf(c) >>> 16) ^ (pidOf(c) & 0xffff)}, SID: 0 }, Game: ${{ HGSS: 0, RS: 1, Pt: 3 }[game]}, Phase: ${JSON.stringify(milestone)}, GameFileName: ${JSON.stringify(file)} }`)
+    `TID: ${(pidOf(c) >>> 16) ^ (pidOf(c) & 0xffff)}, SID: 0 }, Game: ${{ HGSS: 0, RS: 1, DP: 2, Pt: 3 }[game]}, Phase: ${JSON.stringify(milestone)}, GameFileName: ${JSON.stringify(file)} }`)
   mongo(`db.CaughtPokemon.insertMany([${docs.join(', ')}]).acknowledged`)
   step(`caught records seeded for ${file} (${left} left by an earlier run deleted): ${JSON.stringify(catches)}`)
 }

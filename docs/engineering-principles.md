@@ -107,7 +107,7 @@ An input into the emulator is a single press or a whole predetermined macro, and
 
 Nothing is sent twice unless a read proves the first was dropped. For a single press, the byte it changes still holding its value past the window the research doc's pacing section measured is that proof, and only then is the press sent again. A press whose drop no read can prove is a named exception in the [game session spec](specs/game-session.md), ruled on site by site; it is not given an invented byte. For a macro of more than one press an unchanged byte proves nothing, since earlier inputs in it may have landed: a whole macro is sent once, and on a failed check its caller decides, by a reset it already owns (soft reset and try again) or by stopping with what it saw. A gate on the wrong byte is not "working through the retry": the retry lands a second press the game also acts on, which is a doubled press and a bug whatever the log says (#260: the Confirm A of the easy-chat app was gated on a handler that never changes, so its retry was the Yes). Every wait ends in the awaited state, cancellation, or a stale-timeout that names what it waited for and what it saw.
 
-One declared list holds the only inputs with no check after them, each site named in the [game session spec](specs/game-session.md): "repeat until", a press repeated until a read shows the screen left, at four sites where a surplus press is harmless. A new site needs the owner's ruling.
+One declared list holds the only inputs with no check after them, each site named in the [game session spec](specs/game-session.md): "repeat until", a press repeated until a read shows the screen left, at six sites where a surplus press is harmless. A new site needs the owner's ruling.
 
 - Test: for every input in a plan, name the byte that proves it landed and where that was observed, or the declared list it is on. A press repeated until something changes is a loop of gated presses only if each press has its own byte; otherwise it is "repeat until", and joining that list needs the owner's ruling.
 
@@ -143,3 +143,4 @@ Edit this file in the PR that needs the exception, with a one-line reason in the
 - 2026-12-16: 2.5, 2.9 and 2.10 updated for the comment and logging decisions.
 - 2026-12-17: 2.19: "repeat until" is at four sites, not three, since the owner's Headbutt ruling of 2026-12-17 (a fact correction, #1190).
 - 2026-12-20: 2.19: the "stable macro" list is closed (Phase 7, #1234, every site given a check), so one declared list remains. Approved by the owner on 2026-12-20: "Yes, update them".
+- 2026-12-29: 2.19: "repeat until" is at six sites, not four, since the owner's ruling of 2026-12-29 on B in the Diamond and Pearl battle, "Yes, both" (a fact correction, #1513).

@@ -21,7 +21,7 @@ namespace ShinyBotHunter.Tests
         [InlineData(EncounterType.Headbutt, typeof(HgssHeadbuttEncounterEvent))]
         public void BuildEncounterPicksTheEventForTheType(EncounterType type, Type expected)
         {
-            IBotEvent encounter = OrchestratorEvent.BuildEncounter(new FakeBot(Task.CompletedTask), new EncounterParams(type), NullLoggerFactory.Instance);
+            IBotEvent encounter = OrchestratorEvent.BuildEncounter(new FakeBot(Task.CompletedTask), new EncounterParams(type), NullLoggerFactory.Instance, _ => Task.CompletedTask);
 
             Assert.IsType(expected, encounter);
         }

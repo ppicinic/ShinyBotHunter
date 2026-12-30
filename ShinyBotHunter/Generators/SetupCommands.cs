@@ -38,9 +38,7 @@ namespace ShinyBotHunter.Generators
                 case "--generatemapdatahgss":
                     if (args.Length < 5)
                     {
-                        Console.Error.WriteLine("Usage: --generatemapdatahgss <romDataDir> <decompDir> <headerCsv> <outputDir>");
-                        Environment.ExitCode = 1;
-                        return true;
+                        return Usage("--generatemapdatahgss <romDataDir> <decompDir> <headerCsv> <outputDir>");
                     }
                     string romDataDir = args[1];
                     string decompDir = args[2];
@@ -59,30 +57,36 @@ namespace ShinyBotHunter.Generators
                 case "--generatemapdatars":
                     if (args.Length < 3)
                     {
-                        Console.Error.WriteLine("Usage: --generatemapdatars <pokerubyDir> <outputDir>");
-                        Environment.ExitCode = 1;
-                        return true;
+                        return Usage("--generatemapdatars <pokerubyDir> <outputDir>");
                     }
                     new RsMapProcessor(args[1], args[2]).Generate();
                     return true;
+                case "--generatemapdatadp":
+                    if (args.Length < 3)
+                    {
+                        return Usage("--generatemapdatadp <pokediamondDir> <outputDir>");
+                    }
+                    return Print(new DpMapProcessor(args[1], args[2]).Generate());
                 case "--generatemilestoneshgss":
                     if (args.Length < 3)
                     {
-                        Console.Error.WriteLine("Usage: --generatemilestoneshgss <pokeheartgoldDir> <outputDir>");
-                        Environment.ExitCode = 1;
-                        return true;
+                        return Usage("--generatemilestoneshgss <pokeheartgoldDir> <outputDir>");
                     }
                     await new HgssMilestoneProcessor(args[1], args[2]).Generate();
                     return true;
                 case "--generatemilestoners":
                     if (args.Length < 3)
                     {
-                        Console.Error.WriteLine("Usage: --generatemilestoners <pokerubyDir> <outputDir>");
-                        Environment.ExitCode = 1;
-                        return true;
+                        return Usage("--generatemilestoners <pokerubyDir> <outputDir>");
                     }
                     new RsMilestoneProcessor(args[1], args[2]).Generate();
                     return true;
+                case "--generatemilestonesdp":
+                    if (args.Length < 3)
+                    {
+                        return Usage("--generatemilestonesdp <pokediamondDir> <outputDir>");
+                    }
+                    return Print(await new DpMilestoneProcessor(args[1], args[2]).Generate());
                 case "--rebuildcounts":
                     var countsConfig = readConfiguration(args[1..]);
                     using (var loggerFactory = LoggerFactory.Create(b => configureLogging(b, countsConfig)))
@@ -98,6 +102,19 @@ namespace ShinyBotHunter.Generators
                 default:
                     return false;
             }
+        }
+
+        private static bool Print(string report)
+        {
+            Console.WriteLine(report);
+            return true;
+        }
+
+        private static bool Usage(string line)
+        {
+            Console.Error.WriteLine($"Usage: {line}");
+            Environment.ExitCode = 1;
+            return true;
         }
     }
 }

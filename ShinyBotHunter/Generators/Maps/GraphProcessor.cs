@@ -123,6 +123,11 @@ namespace ShinyBotHunter.Generators.Maps
             string edgeJson = JsonConvert.SerializeObject(edges);
             File.WriteAllText(Path.Combine(outputDir, "edges.json"), edgeJson);
 
+            WriteGraph(outputDir, nodes, edges);
+        }
+
+        internal static void WriteGraph(string outputDir, List<NodeData> nodes, List<EdgeData> edges)
+        {
             using (FileStream fileStream = new FileStream(Path.Combine(outputDir, "graph.bin"),FileMode.Create, FileAccess.Write))
             using (GZipStream compressionStream = new GZipStream(fileStream, CompressionLevel.Optimal))
             using (BinaryWriter streamWriter = new BinaryWriter(compressionStream))
