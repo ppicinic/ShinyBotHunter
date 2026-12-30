@@ -1,0 +1,8 @@
+# The touch on RUN, sent once the battle menu byte reads 1. The byte turns before the menu is drawn: a touch is dropped
+# 0 to 18 frames after it and taken from frame 19 on, and a 1-frame touch is unreliable. docs/research/pt-wild-hunt.md,
+# "The single-frame sweep and a shiny opening".
+name: BattleRun
+flavor: Pt
+steps:
+  - W.25
+  - S.128.170.3

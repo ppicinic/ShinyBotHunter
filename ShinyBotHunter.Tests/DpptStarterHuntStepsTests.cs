@@ -680,7 +680,15 @@ namespace ShinyBotHunter.Tests
         }
 
         private Task<string?> SaveAfterCatch(FakeBot bot, ILogger? logger = null) => DpptStarterHuntSteps.SaveAfterCatchAsync(bot, DpptPointerService.Dp,
-            file, DropWindow, Stale, DpptStarterHuntSteps.CatchSaveStale / 100, logger ?? NullLogger.Instance, CancellationToken.None);
+            file, DropWindow, Stale, DpptStarterHuntSteps.CatchSaveStale(GameFlavor.DP) / 100, logger ?? NullLogger.Instance, CancellationToken.None);
+
+        [Theory]
+        [InlineData(GameFlavor.DP, 30)]
+        [InlineData(GameFlavor.Pt, 45)]
+        public void CatchSaveStale_IsLongerOnPlatinum(GameFlavor flavor, int seconds)
+        {
+            Assert.Equal(TimeSpan.FromSeconds(seconds), DpptStarterHuntSteps.CatchSaveStale(flavor));
+        }
 
         [Theory]
         [InlineData(10.8, 0, 1)]

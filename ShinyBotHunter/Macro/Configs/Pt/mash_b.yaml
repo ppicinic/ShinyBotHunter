@@ -1,0 +1,6 @@
+# B down 2 frames, up 2, the measured pattern (H.B.n holds n - 1 frames); repeated. docs/research/pt-wild-hunt.md, "B through the opening and after Run".
+name: MashB
+flavor: Pt
+steps:
+  - H.B.3
+  - W.1

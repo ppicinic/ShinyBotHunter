@@ -1,5 +1,6 @@
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Emulators;
+using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Pokedex;
@@ -10,7 +11,8 @@ namespace ShinyBotHunter.Tests
     [Collection("macro-registry")]
     public class DpptBattleEventTests
     {
-        private const uint FieldSystem = 0x021C5A08;
+        private const uint DpFieldSystem = 0x021C5A08;
+        private const uint PtFieldSystem = 0x021C07DC;
         private const string FlagsHops = "0,4,24,0";
         private const string WildPartyHops = "0,4,24,8,4";
         private const string MenuHops = "0,4,28,48,0";
@@ -91,6 +93,9 @@ namespace ShinyBotHunter.Tests
 
         private sealed class Battle
         {
+            private readonly DpptPointerService table;
+            private readonly uint fieldSystem;
+
             public GameState State { get; }
             public List<(string Macro, GameScreen At, int Logged)> Presses { get; } = [];
             public List<string> Sent => ((FakeBot)State.Bot).Macros;
@@ -102,12 +107,18 @@ namespace ShinyBotHunter.Tests
             public Queue<ChainBlockResult> Wild { get; init; } = new([Party(Plain)]);
             public ChainBlockResult[] MenuBytes { get; init; } = [];
 
-            public Battle(params GameSnapshot[][] stages)
+            public Battle(params GameSnapshot[][] stages) : this(GameFlavor.DP, stages)
             {
+            }
+
+            public Battle(GameFlavor flavor, params GameSnapshot[][] stages)
+            {
+                table = flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp;
+                fieldSystem = flavor == GameFlavor.Pt ? PtFieldSystem : DpFieldSystem;
                 PokemonMetadataService metadata = new(null!);
                 metadata.Seed(new PokemonMetadata { Id = Bidoof, PokemonName = "Bidoof", PokeApiName = "bidoof" });
                 StagedReader reader = new(stages);
-                FakeBot bot = new(Task.CompletedTask, DpptProfile.CreateDp(metadata))
+                FakeBot bot = new(Task.CompletedTask, flavor == GameFlavor.Pt ? DpptProfile.CreatePt(metadata) : DpptProfile.CreateDp(metadata))
                 {
                     ChainBlocks = blocks => [.. blocks.Select(block => Answer(block, reader.Stage))],
                     Pressed = macro =>
@@ -130,7 +141,7 @@ namespace ShinyBotHunter.Tests
 
             private ChainBlockResult Answer(ChainBlockRequest block, int touches)
             {
-                Assert.Equal(FieldSystem, block.Anchor);
+                Assert.Equal(fieldSystem, block.Anchor);
                 return (string.Join(',', block.Hops), block.Length) switch
                 {
                     (FlagsHops, 4) => Flags,
@@ -141,7 +152,7 @@ namespace ShinyBotHunter.Tests
             }
 
             public Task<string?> RunAsync(TimeSpan? stale = null, TimeSpan? checksum = null, TimeSpan? confirm = null, CancellationToken ct = default)
-                => DpptBattleEvent.RunAsync(State, DpptPointerService.Dp,
+                => DpptBattleEvent.RunAsync(State, table,
                     p => { Logged.Add(p); return Task.CompletedTask; },
                     p => { Alerted.Add(p); return Task.CompletedTask; },
                     s => { StopMessages.Add(s); return Task.CompletedTask; },
@@ -323,6 +334,39 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal([EventState.BattleStart, EventState.ReturnToStart], battle.State.State);
             Assert.Equal([Mashed[0], "clear"], battle.Sent);
+            Assert.Empty(battle.StopMessages);
+        }
+
+        [Fact]
+        public async Task Platinum_NotATarget_OneTouchAfterTwentyFiveFramesThenComplete()
+        {
+            Battle battle = new(GameFlavor.Pt, [Task1, Opening, Menu], [Opening, Task1, Free]) { MenuBytes = [Read(16)] };
+
+            string? stop = await battle.RunAsync();
+
+            Assert.Null(stop);
+            Assert.Equal([("W.25;S.128.170.3", GameScreen.BattleMenu, 1)], battle.Presses);
+            Assert.Equal([.. Mashed, "W.25;S.128.170.3", "ended", .. Mashed], battle.Sent);
+            Assert.Equal(Bidoof, Assert.Single(battle.Logged).PokemonData.Species);
+            Assert.Empty(battle.Alerted);
+            Assert.Empty(battle.StopMessages);
+            Assert.Equal([EventState.BattleComplete, EventState.ReturnToStart], battle.State.State);
+            Assert.Contains(battle.Logger.Entries, e => e.Message.EndsWith("the menu byte 1 -> 16 (touches sent: 1)"));
+        }
+
+        [Fact]
+        public async Task Platinum_ShinyTarget_ParksWithNothingPressedAtTheMenu()
+        {
+            Battle battle = new(GameFlavor.Pt, [Task1, Opening, Menu]) { Wild = new([Party(Shiny)]) };
+
+            string? stop = await battle.RunAsync();
+
+            Assert.Null(stop);
+            PersistPokemonData logged = Assert.Single(battle.Logged);
+            Assert.True(logged.PokemonData.IsShiny);
+            Assert.Same(logged, Assert.Single(battle.Alerted));
+            Assert.Equal([EventState.Waiting, EventState.ReturnToStart], battle.State.State);
+            Assert.Equal(Mashed, battle.Sent);
             Assert.Empty(battle.StopMessages);
         }
     }

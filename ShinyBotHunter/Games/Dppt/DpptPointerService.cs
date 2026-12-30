@@ -25,9 +25,6 @@ namespace ShinyBotHunter.Games.Dppt
             IntroOverlayId = 59,
             OptionsOffset = 0x274,
             FacingHops = [0x38, 0x2C, 0x28],
-            BattleSetupFlagsHops = [0x00, 0x04, 0x18, 0x00],
-            WildPartyHops = [0x00, 0x04, 0x18, 0x08, 0x04],
-            BattleMenuHops = [0x00, 0x04, 0x1C, 0x30, 0x00],
             ClockHour = 0x021C4828,
             RepelSteps = 0x145F4,
         };
@@ -51,6 +48,9 @@ namespace ShinyBotHunter.Games.Dppt
             NameScreenIgnoresAfterA = 0,
             IntroOverlayId = 73,
             OptionsOffset = 0x78,
+            FacingHops = [0x3C, 0x30, 0x28],
+            ClockHour = 0x021BF5E8,
+            RepelSteps = 0x15067,
         };
 
         // Save base B, top app, save data a fixed distance on; moves each boot; root; observed Diamond and Platinum
@@ -101,22 +101,22 @@ namespace ShinyBotHunter.Games.Dppt
         // The options byte (text speed, low 4 bits) in SD = [FS + 0x0C]; offset; observed Diamond and Platinum
         public int OptionsOffset { get; private init; }
 
-        // Facing, 0 up, 1 down, 2 left, 3 right; hops from FieldSystem; playerAvatar; observed Diamond and Pearl
-        public int[] FacingHops { get => field ?? throw NotMapped(nameof(FacingHops)); private init; }
+        // Facing, 0 up, 1 down, 2 left, 3 right; hops from FieldSystem; playerAvatar; observed Diamond, Pearl and Platinum
+        public int[] FacingHops { get; private init; } = [];
 
-        // Battle setup flags (u32), in battle only; hops from FieldSystem; BattleSetup; observed Diamond and Pearl
-        public int[] BattleSetupFlagsHops { get => field ?? throw NotMapped(nameof(BattleSetupFlagsHops)); private init; }
+        // Battle setup flags (u32), in battle only; hops from FieldSystem; BattleSetup; observed Diamond, Pearl and Platinum
+        public int[] BattleSetupFlagsHops { get; } = [0x00, 0x04, 0x18, 0x00];
 
-        // Wild count (u32), then the first Pokemon; hops from FieldSystem; BattleSetup; observed Diamond and Pearl
-        public int[] WildPartyHops { get => field ?? throw NotMapped(nameof(WildPartyHops)); private init; }
+        // Wild count (u32), then the first Pokemon; hops from FieldSystem; BattleSetup; observed Diamond, Pearl and Platinum
+        public int[] WildPartyHops { get; } = [0x00, 0x04, 0x18, 0x08, 0x04];
 
-        // Battle menu byte, 1 at FIGHT/BAG/POKeMON/RUN; hops from FieldSystem; no symbol; observed Diamond and Pearl
-        public int[] BattleMenuHops { get => field ?? throw NotMapped(nameof(BattleMenuHops)); private init; }
+        // Battle menu byte, 1 at FIGHT/BAG/POKeMON/RUN; hops from FieldSystem; no symbol; observed Diamond, Pearl and Platinum
+        public int[] BattleMenuHops { get; } = [0x00, 0x04, 0x1C, 0x30, 0x00];
 
-        // The live clock's hour (i32, 0 to 23); sGFRTCWork + 0x20; static; observed Diamond
+        // The live clock's hour (i32, 0 to 23); sGFRTCWork + 0x20; static; observed Diamond and Platinum
         public uint ClockHour { get; private init; }
 
-        // Repel steps left (u8), 0 with no Repel, from B; no symbol; offset; observed Diamond
+        // Repel steps left (u8), 0 with no Repel, from B; no symbol; offset; observed Diamond and Platinum
         public int RepelSteps { get; private init; }
 
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;

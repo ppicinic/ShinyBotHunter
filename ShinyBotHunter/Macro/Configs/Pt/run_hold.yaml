@@ -1,0 +1,6 @@
+# Holds B for the whole Run walk. Joined with ":" to the first move's step, never sent as a step of its own and never
+# released in the macro: ApiHawk applies a hold or a release when it parses the string.
+name: RunHold
+flavor: Pt
+steps:
+  - H.B.1
