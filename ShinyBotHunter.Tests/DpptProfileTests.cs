@@ -3,13 +3,16 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using PKHeX.Core;
+using ShinyBotHunter.BotControl;
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.WildEncounter;
+using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.Discord;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
+using ShinyBotHunter.Macro;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
@@ -19,12 +22,18 @@ using System.Text.Json;
 
 namespace ShinyBotHunter.Tests
 {
+    [Collection("macro-registry")]
     public class DpptProfileTests
     {
         private static readonly PokemonMetadataService Metadata = new(null!);
         private static readonly MapService NoMaps = new(new Dictionary<int, Map>());
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Generated = MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "DP"));
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> GeneratedPlatinum = MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "Pt"));
+
+        public DpptProfileTests()
+        {
+            Directory.SetCurrentDirectory(RepoPaths.AppProject);
+        }
 
         private static GameProfile Dp(PokemonMetadataService metadata) => DpptProfile.CreateDp(metadata, NoMaps, milestones: Generated);
 
@@ -289,6 +298,51 @@ namespace ShinyBotHunter.Tests
         }
 
         private static FakeBot JournalBot(JournalGame game) => new(Task.CompletedTask, Dp(Metadata)) { State = game, Pressed = game.Press };
+
+        private static async Task<Dictionary<int, EmulatorState>> LaunchAndContinueAsync(string flavor, JournalGame game)
+        {
+            var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 1 } });
+            TaskCompletionSource launch = new();
+            FakeBotFactory factory = new(settings, launch.Task, flavor == "DP" ? Dp(Metadata) : Pt(Metadata));
+            BotService service = new(settings, factory, null!, null!, null!, null!, NullLogger<BotService>.Instance, NullLogger<BotEventRunner>.Instance);
+
+            var launching = service.ExecuteNewBotOrSpecialEvent(new NewEventArguments { EventName = "Launch Bot + Continue", GameName = "fake.nds" });
+            FakeBot bot = Assert.Single(factory.Bots);
+            bot.State = game;
+            bot.Pressed = game.Press;
+            launch.SetResult();
+            return await launching;
+        }
+
+        private const GameFlavor FakeFactoryFlavor = GameFlavor.HGSS;
+
+        private static string ContinueGame => MacroRegistry.Instance.GetMacro(FakeFactoryFlavor, "ContinueGame");
+
+        [Theory]
+        [InlineData("DP")]
+        [InlineData("Pt")]
+        public async Task LaunchAndContinue_JournalOpen_SendsOneStart(string flavor)
+        {
+            JournalGame game = new(startsToClose: 1, JournalClosing, Fading, Field);
+
+            var bots = await LaunchAndContinueAsync(flavor, game);
+
+            Assert.Equal([ContinueGame, "H.Start.4"], game.Sent);
+            Assert.Equal([1], game.StateAtEachStart);
+            Assert.Equal([0], bots.Keys);
+        }
+
+        [Theory]
+        [InlineData("DP")]
+        [InlineData("Pt")]
+        public async Task LaunchAndContinue_NoJournal_SendsNothingAfterContinue(string flavor)
+        {
+            JournalGame game = new(startsToClose: 0, Field);
+
+            await LaunchAndContinueAsync(flavor, game);
+
+            Assert.Equal([ContinueGame], game.Sent);
+        }
 
         [Fact]
         public async Task CloseJournal_DroppedStart_IsSentAgainWhileTheStateReadsOne()
