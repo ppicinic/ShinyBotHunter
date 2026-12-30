@@ -1,6 +1,6 @@
 # Spec: wild shiny hunting in Diamond and Pearl
 
-Status: Approved by the owner on 2026-12-28 ("Go ahead: the spec is approved"). Implemented on `feature/dp-wild-hunt` on 2026-12-29 (epic #1443); not merged to `main` yet. See "Evidence", "What diverged" and "Not verified".
+Status: Approved by the owner on 2026-12-28 ("Go ahead: the spec is approved"). Implemented on 2026-12-29 (epic #1443) and merged to `main` the same day with PR #1512. See "Evidence", "What diverged" and "Not verified".
 Last updated: 2026-12-29
 Owner: Phil
 Related: [research: the spike](../research/dp-wild-hunt.md) (the source for every address, timing and count here), [research: the starter hunt](../research/dppt-starter.md), [RS wild encounter spec](rs-wild-encounter.md) (the model for opening the shared hunt to another game), [milestone evolution coverage](milestone-evolution-coverage.md) (gender rows), [game profile spec](game-profile.md), [game session spec](game-session.md) (the "repeat until" list), the decision [Hunts act as a human would](../decisions/global.md), AGENTS rule 16. Follow-up epics: #28 (pathfinder gaps; the Diamond and Pearl ones this spec leaves open are listed in its comment of 2026-12-28) and, on hold, #1440 (resync saved milestones with regenerated data).
