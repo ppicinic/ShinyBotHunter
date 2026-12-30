@@ -151,6 +151,16 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void BlockedTiles_AreTheGames()
+        {
+            var data = PokediamondReader.Read(Fixture);
+            static byte Tile(DpMapProcessor.GameData game) => new DpMapProcessor(game, "unused").Build()[Overworld][844, 150];
+
+            Assert.Equal(Constant.MAP_Free, Tile(data));
+            Assert.Equal(Constant.MAP_Blocked, Tile(data with { BlockedTiles = [(Route201, 150, 844)] }));
+        }
+
+        [Fact]
         public void SandgemsFiveDoors_AreListedWithBothTiles()
         {
             var processor = Processor(Fixture);

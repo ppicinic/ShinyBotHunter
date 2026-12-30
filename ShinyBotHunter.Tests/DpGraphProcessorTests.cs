@@ -114,6 +114,18 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void WarpLeftOutByHand_IsListedWithItsReason()
+        {
+            var data = PokediamondReader.Read(Fixture) with { WarpsLeftOut = new() { [(Sandgem, 177, 842)] = "left out for the test" } };
+
+            WithGraph(data, warps => warps, (report, _, graph) =>
+            {
+                Assert.DoesNotContain(graph.GetNodesFromMap(Overworld), node => (node.X, node.Y) == (177, 843));
+                Assert.Contains("Left out, left out for the test: 2", report);
+            });
+        }
+
+        [Fact]
         public void Warps_CarryTheTileAndTheDirection()
         {
             WithGraph(warps => warps, (_, maps, _) =>
@@ -191,11 +203,13 @@ namespace ShinyBotHunter.Tests
         }
 
         private static void WithGraph(Func<List<DpMapProcessor.Warp>, List<DpMapProcessor.Warp>> change, Action<string, MapService, GraphService> check)
+            => WithGraph(PokediamondReader.Read(Fixture), change, check);
+
+        private static void WithGraph(DpMapProcessor.GameData data, Func<List<DpMapProcessor.Warp>, List<DpMapProcessor.Warp>> change, Action<string, MapService, GraphService> check)
         {
             string output = Path.Combine(Path.GetTempPath(), "dpgraph-" + Guid.NewGuid().ToString("N"));
             try
             {
-                var data = PokediamondReader.Read(Fixture);
                 var processor = new DpMapProcessor(data, output);
                 processor.Generate();
                 string report = DpGraphProcessor.Write(output, change(processor.Warps()), data.WarpsLeftOut);

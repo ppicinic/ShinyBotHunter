@@ -61,6 +61,17 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task PlaceWithoutAnchor_IsReportedWithItsReason()
+        {
+            var data = PokediamondReader.Read(Fixture) with { WithoutAnchor = new() { [342] = "left out for the test" } };
+
+            var (milestones, report) = await Generate(data);
+
+            Assert.All(milestones.Values, list => Assert.Null(list[0].Anchor));
+            Assert.Contains("none: 342-land Route 201: left out for the test", report);
+        }
+
+        [Fact]
         public async Task Route201_RunLeavesOutAFlaggedObjectsTile()
         {
             byte[] itsTile = [112, 0, 855 & 0xFF, 855 >> 8];
@@ -232,9 +243,10 @@ namespace ShinyBotHunter.Tests
         private static Milestone Find(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones, RomVersion version, string id)
             => milestones[version].Single(milestone => milestone.Id == id);
 
-        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> Generate(string checkout)
+        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> Generate(string checkout) => await Generate(PokediamondReader.Read(checkout));
+
+        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> Generate(DpMapProcessor.GameData data)
         {
-            var data = PokediamondReader.Read(checkout);
             string output = Path.Combine(Path.GetTempPath(), "dpmilestones-" + Guid.NewGuid().ToString("N"));
             try
             {
