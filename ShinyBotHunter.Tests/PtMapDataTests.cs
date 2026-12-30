@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using ShinyBotHunter.Generators.Maps;
 using ShinyBotHunter.Pathfinding;
 
@@ -15,10 +16,16 @@ namespace ShinyBotHunter.Tests
         private const int House = 9;
         private const int Overworld = Route201;
 
+        private const int OldChateau = 295;
+        private const int Route206 = 350;
+
         private const ushort Blocked = 0x8000;
         private const byte Mat = 0x65;
         private const byte Door = 0x69;
 
+        private static readonly int[] TurnbackCaveRoomsWithoutEncounters = [268, 269, 270, 532];
+
+        private static readonly string Committed = Path.Combine(RepoPaths.AppProject, "Data", "Pt");
         private static readonly string Fixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokeplatinum");
 
         private static DpMapProcessor.GameData Read() => PokeplatinumReader.Read(Fixture) with { BlockedTiles = [] };
@@ -92,6 +99,48 @@ namespace ShinyBotHunter.Tests
         {
             Assert.Equal(kind, DpMapProcessor.KindOf((ushort)tile));
             Assert.Equal(Constant.MAP_Blocked, DpMapProcessor.KindOf((ushort)(tile | Blocked)));
+        }
+
+        [Fact]
+        public void CommittedData_KeepsDiamondsMapIds()
+        {
+            var (platinum, diamond) = (new MapService(Committed), new MapService(Path.Combine(RepoPaths.AppProject, "Data", "DP")));
+            static (int, string) Ids(MapService maps, int id) => (maps.GetMapLookup(id).BotMapId, maps.GetMapLookup(id).InternalName);
+
+            Assert.All(Enumerable.Range(0, 559), id => Assert.Equal(Ids(diamond, id), Ids(platinum, id)));
+            Assert.All(Enumerable.Range(559, 34), id => Assert.Equal(id, platinum.GetMapLookup(id).BotMapId));
+        }
+
+        [Fact]
+        public void CommittedData_DistortionWorld_HasNoNode()
+        {
+            var maps = new MapService(Committed);
+            var graph = new GraphService(Committed, withMapsWithoutNodes: true);
+            var distortionWorld = Enumerable.Range(0, 593).Where(id => maps.GetMapLookup(id).Place!.StartsWith("Distortion World"));
+
+            Assert.Equal([570, .. Enumerable.Range(573, 11)], distortionWorld);
+            Assert.All(distortionWorld, id => Assert.Empty(graph.GetNodesFromMap(id)));
+        }
+
+        [Fact]
+        public void CommittedData_HandMadeExceptions()
+        {
+            var maps = new MapService(Committed, withEvents: true);
+            var route206 = maps.GetMap(Route206);
+
+            Assert.Equal(Constant.MAP_Blocked, maps.GetMap(OldChateau)[4, 9]);
+            Assert.Equal(45, maps.GetMapLookup(Route206).BotMapId);
+            Assert.Equal(Constant.MAP_Portal1, route206[611, 299]);
+            Assert.DoesNotContain(route206.Events.Warps, warp => (warp.X, warp.Y) == (299, 611));
+        }
+
+        [Fact]
+        public void CommittedData_Names_LeaveOutTheMapsWithEncountersSwitchedOff()
+        {
+            var names = JObject.Parse(File.ReadAllText(Path.Combine(Committed, "map-names.json")))["Maps"]!.ToObject<Dictionary<int, string>>()!;
+
+            Assert.Equal(154, names.Count);
+            Assert.All(TurnbackCaveRoomsWithoutEncounters, id => Assert.DoesNotContain(id, names.Keys));
         }
     }
 }
