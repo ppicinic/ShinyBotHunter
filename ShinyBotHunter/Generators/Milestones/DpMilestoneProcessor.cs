@@ -2,7 +2,6 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
 using ShinyBotHunter.GameIdentity;
-using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Generators.Maps;
 using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
@@ -12,7 +11,7 @@ using System.Text;
 
 namespace ShinyBotHunter.Generators.Milestones
 {
-    // Weights and slot rules, in pret/pokediamond b623abef: ov06_0223C5AC, _0223C648, _0223C694 and _0223B944.
+    // Weights and slot rules, in pret/pokediamond b623abef: ov06_0223C5AC, _0223C648, _0223C694 and _0223B944. Platinum's wild_encounters.c has the same.
     public class DpMilestoneProcessor
     {
         private const int FirstReplacedSlot = 2;
@@ -30,17 +29,18 @@ namespace ShinyBotHunter.Generators.Milestones
             (Modality.GoodRod, GoodAndSuperRodWeights),
             (Modality.SuperRod, GoodAndSuperRodWeights),
         ];
-        private static readonly RomVersion[] Versions = [RomVersion.Diamond, RomVersion.Pearl];
         private static readonly StringComparer NaturalOrder = StringComparer.Create(CultureInfo.InvariantCulture, CompareOptions.NumericOrdering);
 
         private record Entry(DpMapProcessor.Header Header, Modality Modality, bool HasGrass, Dictionary<RomVersion, Slot[]> Slots);
 
         private readonly DpMapProcessor.GameData data;
+        private readonly RomVersion[] versions;
         private readonly string outputDir;
 
         internal DpMilestoneProcessor(DpMapProcessor.GameData data, string outputDir)
         {
             this.data = data;
+            versions = [.. data.Encounters.Values.First().Keys];
             this.outputDir = outputDir;
         }
 
@@ -50,12 +50,12 @@ namespace ShinyBotHunter.Generators.Milestones
             var entries = ReadEntries(maps);
             var kept = entries.Where(entry => entry.Header.Area != LeftOutArea).ToList();
             var groups = kept
-                .GroupBy(entry => (entry.Header.Area, entry.Modality, Slots: string.Join(';', Versions.SelectMany(version => entry.Slots[version]))))
+                .GroupBy(entry => (entry.Header.Area, entry.Modality, Slots: string.Join(';', versions.SelectMany(version => entry.Slots[version]))))
                 .Select(group => group.ToArray())
                 .OrderBy(group => group[0].Header.Id).ThenBy(group => group[0].Modality)
                 .ToList();
             var anchors = await FindAnchors(maps, groups.Where(group => group[0].Modality == Modality.Land));
-            var milestones = Versions.ToDictionary(version => version, version => groups.Select(group => new Milestone(
+            var milestones = versions.ToDictionary(version => version, version => groups.Select(group => new Milestone(
                 group.Select(entry => entry.Header.Id).ToArray(), group[0].Modality, group.Any(entry => entry.HasGrass), group[0].Slots[version], [],
                 anchors.GetValueOrDefault(group))).ToList());
             using (var gzip = new GZipStream(File.Create(Path.Combine(outputDir, "milestones.json.gz")), CompressionLevel.SmallestSize))
@@ -65,13 +65,13 @@ namespace ShinyBotHunter.Generators.Milestones
 
             string namesPath = Path.Combine(outputDir, "map-names.json");
             var names = JObject.Parse(File.ReadAllText(namesPath));
-            var merged = milestones[RomVersion.Diamond].Zip(groups)
+            var merged = milestones[versions[0]].Zip(groups)
                 .Where(pair => pair.Second.Length > 1)
                 .ToDictionary(pair => pair.First.Id, pair => MergedName(pair.Second, kept, names["Maps"]!));
             names["Groups"] = JObject.FromObject(merged);
             File.WriteAllText(namesPath, names.ToString(Formatting.Indented));
 
-            var withoutAnchor = milestones[RomVersion.Diamond].Where(milestone => milestone is { Modality: Modality.Land, Anchor: null })
+            var withoutAnchor = milestones[versions[0]].Where(milestone => milestone is { Modality: Modality.Land, Anchor: null })
                 .Select(milestone => $"{milestone.Id} {merged.GetValueOrDefault(milestone.Id) ?? (string)names["Maps"]![milestone.Maps[0].ToString()]!}"
                     + (data.WithoutAnchor.TryGetValue(milestone.Maps[0], out string? reason) ? $": {reason}" : ""));
             return Report(entries, kept, milestones, merged) + AnchorReport(anchors.Values, withoutAnchor);
@@ -79,8 +79,7 @@ namespace ShinyBotHunter.Generators.Milestones
 
         private async Task<Dictionary<Entry[], Anchor?>> FindAnchors(MapService maps, IEnumerable<Entry[]> landGroups)
         {
-            var table = DpptPointerService.Dp;
-            var pathfinding = new PathfindingService(maps, new GraphService(outputDir, withMapsWithoutNodes: true), table.RunWatchX, table.RunWatchY, table.Anchor, table.MapAndTileOffset);
+            var pathfinding = new PathfindingService(maps, new GraphService(outputDir, withMapsWithoutNodes: true), 0, 0, 0, 0);
             var owners = data.Grids[Overworld].Owners!;
             var anchors = new Dictionary<Entry[], Anchor?>();
             foreach (var group in landGroups)
@@ -123,13 +122,13 @@ namespace ShinyBotHunter.Generators.Milestones
                     continue;
                 }
                 var tables = data.Encounters[number];
-                var diamond = tables[RomVersion.Diamond];
-                if (diamond.LandRate > 0)
+                var first = tables[versions[0]];
+                if (first.LandRate > 0)
                 {
                     bool hasGrass = header.Matrix == Overworld || maps.GetMap(header.Id).Tiles.Any(row => row.Contains(Constant.MAP_Grass));
                     entries.Add(new Entry(header, Modality.Land, hasGrass, tables.ToDictionary(table => table.Key, table => LandSlots(table.Value))));
                 }
-                foreach (var (modality, weights) in RangeTables.Where(range => diamond.Water[range.Modality].Rate > 0))
+                foreach (var (modality, weights) in RangeTables.Where(range => first.Water[range.Modality].Rate > 0))
                 {
                     entries.Add(new Entry(header, modality, false, tables.ToDictionary(table => table.Key, table => RangeSlots(table.Value.Water[modality].Slots, weights))));
                 }
@@ -169,7 +168,7 @@ namespace ShinyBotHunter.Generators.Milestones
             return $"{area} {string.Join(", ", parts[..^1])} and {parts[^1]}";
         }
 
-        private static string Report(List<Entry> entries, List<Entry> kept, Dictionary<RomVersion, List<Milestone>> milestones, Dictionary<string, string> merged)
+        private string Report(List<Entry> entries, List<Entry> kept, Dictionary<RomVersion, List<Milestone>> milestones, Dictionary<string, string> merged)
         {
             var report = new StringBuilder();
             report.AppendLine($"Encounter files: {PerKind(entries.DistinctBy(entry => (entry.Modality, entry.Header.Encounters)).Select(entry => entry.Modality))}");
@@ -179,13 +178,16 @@ namespace ShinyBotHunter.Generators.Milestones
                 report.AppendLine($"{version}: {list.Count} milestones ({PerKind(list.Select(milestone => milestone.Modality))})");
             }
             report.AppendLine($"Merged: {merged.Count}");
-            foreach (var milestone in milestones[RomVersion.Diamond].Where(milestone => merged.ContainsKey(milestone.Id)))
+            foreach (var milestone in milestones[versions[0]].Where(milestone => merged.ContainsKey(milestone.Id)))
             {
                 report.AppendLine($"  {milestone.Id}: {string.Join(", ", milestone.Maps)}: {merged[milestone.Id]}");
             }
             var species = milestones.ToDictionary(version => version.Key, version => version.Value.SelectMany(milestone => milestone.Slots).Select(slot => slot.Species).ToHashSet());
-            report.AppendLine($"Only in Diamond: {string.Join(", ", species[RomVersion.Diamond].Except(species[RomVersion.Pearl]).Order())}");
-            report.AppendLine($"Only in Pearl: {string.Join(", ", species[RomVersion.Pearl].Except(species[RomVersion.Diamond]).Order())}");
+            if (versions is [var first, var second])
+            {
+                report.AppendLine($"Only in {first}: {string.Join(", ", species[first].Except(species[second]).Order())}");
+                report.AppendLine($"Only in {second}: {string.Join(", ", species[second].Except(species[first]).Order())}");
+            }
             return report.ToString();
         }
 
