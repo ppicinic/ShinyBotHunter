@@ -77,7 +77,7 @@ Every Old, Good and Super Rod milestone gets an anchor and a facing from `--gene
 
 From the dry run ([research](../research/hgss-fishing.md#generated-anchors)), per rod, HeartGold: 38 locations reachable without HMs, 12 only with HMs, 7 given without the walk check, 1 or 2 with none. The anchors do not depend on the version.
 
-- **12 need HMs.** The navigator walks with no HMs today, so from elsewhere these refuse with "no path". Standing on the anchor already, they hunt.
+- **12 need HMs.** The navigator uses no HM but Cut (#1541), so from elsewhere those that need another refuse with "no path". Standing on the anchor already, they hunt.
 - **7 are given without the walk check** (Route 45, Dragon's Den, Seafoam Islands B4F, Slowpoke Well B1F, Cliff Edge Gate, the two Mount Moon Squares). The Start still refuses when there is no path from where you are. On Route 45 a walk from Blackthorn works, but a heal trip cannot return and stops the hunt.
 - **Route 4 and Mount Silver's upper mountainside get none:** no floor beside water.
 - The gaps themselves are on [#28](https://github.com/ppicinic/ShinyBotHunter/issues/28) and are not part of this feature.
