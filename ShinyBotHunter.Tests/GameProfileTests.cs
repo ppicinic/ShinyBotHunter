@@ -205,7 +205,7 @@ namespace ShinyBotHunter.Tests
         {
             GameProfile rs = RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()));
 
-            Assert.All([rs, DpptProfile.CreateDp(Metadata()), DpptProfile.CreatePt(Metadata())], profile =>
+            Assert.All([rs, DpptProfile.CreateDp(Metadata(), new MapService(new Dictionary<int, Map>())), DpptProfile.CreatePt(Metadata(), new MapService(new Dictionary<int, Map>()))], profile =>
             {
                 Assert.False(profile.Capabilities.HasFishing);
                 Assert.Null(profile.CreateFishingEncounter);

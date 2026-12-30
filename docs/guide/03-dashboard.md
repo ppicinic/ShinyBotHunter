@@ -104,7 +104,7 @@ On an emulator's form, **Milestone** lists the milestones saved in the [Mileston
 
 Under the list, **Incomplete only** hides the milestones that are complete on this game file.
 
-A milestone the bot cannot hunt yet reads `(no hunt yet)` after its name: one whose location is met by surfing or rock smash, and on Ruby and Sapphire by a rod too. You can pick it, but Run is refused with the reason. On HeartGold and SoulSilver most surf places now have a generated anchor, which the anchor line shows and the form fills from, but Run is still refused at them.
+A milestone the bot cannot hunt yet reads `(no hunt yet)` after its name: one whose location is met by surfing or rock smash, and by a rod too on every game but HeartGold and SoulSilver. You can pick it, but Run is refused with the reason. On HeartGold and SoulSilver most surf places now have a generated anchor, which the anchor line shows and the form fills from, but Run is still refused at them.
 
 On **Wild Encounter**, a line under the settings shows the picked milestone's anchor, the tile its hunt starts from, or `No anchor: hunted where the bot stands`. At a rod milestone on HeartGold and SoulSilver with no fishing spot it reads `No fishing spot: Run is refused until one is set in the Milestone Editor.` instead. It ends `set on this milestone` for an anchor set in the [Milestone Editor](#the-anchor) or `generated` for the place's own. The anchor is set and cleared in the Milestone Editor, not here; [Where the hunt starts: the anchor](04-hunts/01-wild-encounter.md#where-the-hunt-starts-the-anchor) explains it.
 
@@ -518,7 +518,7 @@ Move and resize the windows with the mouse; positions and sizes are saved as you
 ## If something on this screen goes wrong
 
 - **You see** Start or Run greyed out. **It means** a field the action needs is empty. **Do** fill in every field.
-- **You see** a red message "NAME: no hunt yet." after Run. **It means** the milestone is met by surfing or rock smash, or on Ruby and Sapphire by fishing, which the bot cannot do yet, even where the card shows a generated anchor for a surf place. **Do** pick a grass or cave milestone, or on HeartGold and SoulSilver a headbutt or rod one.
+- **You see** a red message "NAME: no hunt yet." after Run. **It means** the milestone is met by surfing or rock smash, or by fishing on any game but HeartGold and SoulSilver, which the bot cannot do yet, even where the card shows a generated anchor for a surf place. **Do** pick a grass or cave milestone, or on HeartGold and SoulSilver a headbutt or rod one.
 - **You see** "Pick a game first" in **Milestone**. **It means** no game is chosen yet. **Do** pick the game first.
 - **You see** a red box under **Start Action**. **It means** the dashboard could not reach the bot. **Do** see [When something goes wrong](07-when-something-goes-wrong.md).
 - **You see** a red message after Start or Run. **It means** the bot refused, and the message is its reason, word for word. For example, a message of the form "ACTION needs CAPABILITY, which GAME does not have." means that action does not exist for that game. **Do** what the message asks, then try again.
