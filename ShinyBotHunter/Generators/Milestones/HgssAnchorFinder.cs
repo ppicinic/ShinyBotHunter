@@ -37,7 +37,7 @@ namespace ShinyBotHunter.Generators.Milestones
         {
             List<(int Map, int X, int Y, Direction Facing)> Stands(byte kind) => milestoneMaps
                 .SelectMany(m => Shores(maps.GetMap(m.Id), Tiles(m.Id, m.Internal, m.Overworld, kind)).Select(s => (m.Id, s.X, s.Y, s.Facing))).ToList();
-            return await BestShore(Stands(Constant.MAP_Free), Stands(Constant.MAP_Grass), CenterCost);
+            return await BestShore(Stands(Constant.MAP_Free), Stands(Constant.MAP_Grass), (map, x, y, capability) => CenterCost(pathfinding, map, x, y, capability));
         }
 
         internal static List<(int X, int Y, Direction Facing)> Shores(Map map, IReadOnlySet<(int X, int Y)> tiles)

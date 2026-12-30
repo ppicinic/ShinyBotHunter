@@ -70,7 +70,7 @@ namespace ShinyBotHunter.Tests
                 createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
                 createFishingEncounter: (bot, r, loggers) => { rods.Add(r); return hgss.CreateFishingEncounter!(bot, r, loggers); }, readRodsInBag: hgss.ReadRodsInBag);
 
-            IBotEvent encounter = OrchestratorEvent.BuildEncounter(new FakeBot(Task.CompletedTask, profile), new EncounterParams(type), NullLoggerFactory.Instance);
+            IBotEvent encounter = OrchestratorEvent.BuildEncounter(new FakeBot(Task.CompletedTask, profile), new EncounterParams(type), NullLoggerFactory.Instance, _ => Task.CompletedTask);
 
             Assert.IsType<HgssFishingEncounterEvent>(encounter);
             Assert.Equal([rod], rods);
