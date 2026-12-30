@@ -498,3 +498,18 @@ It was proven on the emulator on 2026-12-29 with EmuHawk never in front: the che
 - The HGSS and RS scenarios still focus EmuHawk and press Ctrl+Shift+F12, so what the older section says about focus stays true for them until #1436 moves them over.
 - Nothing is added to `ShinyBotHunter/`, ApiHawk or the fork.
 - A killed run can leave the config copy behind. The next start refuses it, naming the file.
+
+## Three HGSS and RS scenarios send the cheat key through the pipe too
+
+Status: Accepted; widens [The Diamond scenarios send the cheat hotkey without keyboard focus](#the-diamond-scenarios-send-the-cheat-hotkey-without-keyboard-focus)
+Date: 2026-12-30 (#1436)
+
+### Context
+The section above left the HGSS and RS scenarios on the focused hotkey until #1436. In the fishing hunt's QA three of them failed because another window had the keyboard. The owner, on 2026-12-29: "shinybot orchestrator figured out how to the hotkey runs so you should do those".
+
+### Decision
+`hgss-wild-catch-resume`, `rs-milestone-gender` and `rs-wild-shiny` send F24 through the key pipe, from the same kind of config copy. In that copy the GBA controller's bindings are empty as well as the NDS ones.
+
+### Consequences
+- These three no longer need EmuHawk in front.
+- The other HGSS and RS cheat scenarios, `hgss-fishing-shiny` among them, still focus EmuHawk and press Ctrl+Shift+F12. #1436 stays open for them.

@@ -17,8 +17,8 @@ The value belongs to this save's trainer IDs, 39541 / 17794 (`rs.qa-route101`), 
 ## How the scenarios use it
 
 - **Installed under the game's name**, not the ROM file's: `C:\BizHawk-2.11\GBA\Cheats\Pokemon - Sapphire Version (USA, Europe) (Rev 2).cht` for `SA-Wild` and `…\Pokemon - Ruby Version (USA, Europe) (Rev 2).cht` for `RU-Wild`. `SA-Wild.cht` and `RU-Wild.cht` are not loaded. `dashboard/rs-wild.ts` (`installCheat`, `removeCheats`) writes the file before launch and deletes both names in teardown.
-- **Loads disabled.** The QA install has `DisableOnLoad`, so the line's enabled `1` does not arm it; the Toggle All Cheats hotkey (Ctrl+Shift+F12) does. `assertUnarmed` checks at launch that three reads of `gRngValue` 200 ms apart differ.
-- **Armed and disarmed during a battle only.** The QA install binds the GBA's Select to Shift, so the hotkey also presses Select. In the free field Select shows "An item in the BAG can be registered on SELECT", which locks the field until A. At a battle's action menu it does nothing. `armCheat` reads the battle bit after the hotkey and fails at once if the hotkey landed outside the battle.
+- **Loads disabled.** The QA install has `DisableOnLoad`, so the line's enabled `1` does not arm it; the Toggle All Cheats hotkey does: Ctrl+Shift+F12, or F24 through EmuHawk's key pipe in `rs-wild-shiny` and `rs-milestone-gender`. `assertUnarmed` checks at launch that three reads of `gRngValue` 200 ms apart differ.
+- **Armed and disarmed during a battle only.** The QA install binds the GBA's Select to Shift, so Ctrl+Shift+F12 also presses Select (F24 does not: that run's config copy has no GBA bindings). In the free field Select shows "An item in the BAG can be registered on SELECT", which locks the field until A. At a battle's action menu it does nothing. `armCheat` reads the battle bit after the hotkey and fails at once if the hotkey landed outside the battle.
 - **The armed check** is `gRngValue` reading `67F18FB9` on three reads in a row, 200 ms apart; unarmed it differs on every read.
 
 ## Verified
