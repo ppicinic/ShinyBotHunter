@@ -276,7 +276,7 @@ To set one:
 
 A set anchor is read when a hunt starts: one set or cleared during a hunt or a plan applies from the next **Run**. The tile is not checked when you set it; **Run** checks it. The refusals are listed in [When something goes wrong](07-when-something-goes-wrong.md#the-anchor-in-the-milestone-editor).
 
-On Diamond and Pearl many places have no generated anchor, and the bot cannot walk everywhere: see [Hunt from an anchor](04-hunts/11-dp-wild-encounter.md#hunt-from-an-anchor). On Platinum, **Set anchor here** is refused with `Pt cannot walk to an anchor.`
+On Diamond, Pearl and Platinum many places have no generated anchor, and the bot cannot walk everywhere: see [Hunt from an anchor](04-hunts/11-dp-wild-encounter.md#hunt-from-an-anchor).
 
 **At a static place** the section shows one line, the anchor from the game's data, such as `Anchor: map 158 (12, 12), facing up, from the game data`, and the hint "No bot, Run, Spin, range, Set or Clear here: the tile is fixed by the encounter. The bot walks to it, turns, and saves once before the first attempt." There is nothing to set: **Static Encounter** always starts from the data's tile, and one set on the milestone is not used. **Set anchor here** sent for a milestone at a static place is refused with `<milestone> is at a static location; its anchor is the game data's.` A milestone saved before these places existed, such as a hand-typed `Dialga` milestone, can be attached to one with **Attach to a location**; its name and counts stay.
 

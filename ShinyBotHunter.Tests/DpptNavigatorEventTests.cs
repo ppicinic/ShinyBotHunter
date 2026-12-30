@@ -15,7 +15,8 @@ namespace ShinyBotHunter.Tests
     [Collection("macro-registry")]
     public class DpptNavigatorEventTests
     {
-        private const uint PositionX = 0x021CEF70;
+        private const uint DpPositionX = 0x021CEF70;
+        private const uint PtPositionX = 0x021C5CE4;
         private const int Moving = 0xC000;
         private const int UntilCleared = -1;
         private const int Route201 = 342, Sandgem = 418, Center = 420, CenterUpstairs = 421, House = 423, HouseUpstairs = 424, CoronetPeak = 211;
@@ -29,6 +30,8 @@ namespace ShinyBotHunter.Tests
         private static readonly (int Map, int X, int Y) Grass = (Route201, 150, 844);
         private static readonly MapService Dp = new(Path.Combine(RepoPaths.AppProject, "Data", "DP"), withEvents: true);
         private static readonly GraphService Graph = new(Path.Combine(RepoPaths.AppProject, "Data", "DP"), withMapsWithoutNodes: true);
+        private static readonly MapService Pt = new(Path.Combine(RepoPaths.AppProject, "Data", "Pt"), withEvents: true);
+        private static readonly GraphService PtGraph = new(Path.Combine(RepoPaths.AppProject, "Data", "Pt"), withMapsWithoutNodes: true);
         private static readonly string OverworldIds = string.Join('.', Dp.GetGameMapIds(3));
 
         private readonly ITestOutputHelper output;
@@ -53,6 +56,7 @@ namespace ShinyBotHunter.Tests
         {
             private readonly Queue<Read>[] stages;
             private readonly DpptNavigatorEvent navigator;
+            private readonly uint positionX;
             private TaskCompletionSource macro = new();
             private int reads;
 
@@ -66,14 +70,21 @@ namespace ShinyBotHunter.Tests
             public int MacroRunsForReads { get; init; }
             public Action Reading { get; init; } = () => { };
 
-            public Walk((int Map, int X, int Y) goal, TimeSpan stale, params Read[][] stages)
+            public Walk((int Map, int X, int Y) goal, TimeSpan stale, params Read[][] stages) : this(GameFlavor.DP, goal, stale, stages)
             {
+            }
+
+            public Walk(GameFlavor flavor, (int Map, int X, int Y) goal, TimeSpan stale, params Read[][] stages)
+            {
+                bool platinum = flavor == GameFlavor.Pt;
+                (MapService maps, GraphService graph) = platinum ? (Pt, PtGraph) : (Dp, Graph);
+                positionX = platinum ? PtPositionX : DpPositionX;
                 this.stages = [.. stages.Select(stage => new Queue<Read>(stage))];
-                DpptPointerService table = DpptPointerService.Dp;
-                PathfindingService pathfinding = new(Dp, Graph, table.RunWatchX, table.RunWatchY, table.Anchor, table.MapAndTileOffset,
-                    ":" + MacroRegistry.Instance.GetMacro(GameFlavor.DP, "RunHold"));
-                Bot = new FakeBot(Task.CompletedTask, new GameProfile(GameFlavor.DP, new GameCapabilities(false, false, false, false, false, false, false, false),
-                    [], (_, _) => table, new Gen4PokemonParser(new PokemonMetadataService(null!)), null, maps: Dp, graph: Graph, pathfinding: pathfinding))
+                DpptPointerService table = platinum ? DpptPointerService.Pt : DpptPointerService.Dp;
+                PathfindingService pathfinding = new(maps, graph, table.RunWatchX, table.RunWatchY, table.Anchor, table.MapAndTileOffset,
+                    ":" + MacroRegistry.Instance.GetMacro(flavor, "RunHold"));
+                Bot = new FakeBot(Task.CompletedTask, new GameProfile(flavor, new GameCapabilities(false, false, false, false, false, false, false, false),
+                    [], (_, _) => table, new Gen4PokemonParser(new PokemonMetadataService(null!)), null, maps: maps, graph: graph, pathfinding: pathfinding))
                 {
                     Pressed = sent =>
                     {
@@ -100,7 +111,7 @@ namespace ShinyBotHunter.Tests
             // What the four bytes between x and y hold is not known, so here they change on every read.
             private byte[] Position(uint address, int length)
             {
-                Assert.Equal((PositionX, 12), (address, length));
+                Assert.Equal((positionX, 12), (address, length));
                 Read read = stages[Bot.Macros.Count].Peek();
                 (_, int x, int y) = read.Game.Tile ?? default;
                 return [.. BitConverter.GetBytes((x << 16) | read.LowX), .. BitConverter.GetBytes(++reads), .. BitConverter.GetBytes((y << 16) | read.LowY)];
@@ -170,6 +181,49 @@ namespace ShinyBotHunter.Tests
             await walk.RunAsync();
 
             Assert.EndsWith($";M.Left.8.35450736{MapCheck}424:H.B.1", walk.Bot.Macros[0]);
+        }
+
+        [Fact]
+        public async Task Platinum_DoorThenEscalator_OnItsOwnAddresses()
+        {
+            Walk walk = new(GameFlavor.Pt, (CenterUpstairs, 3, 10), TimeSpan.FromSeconds(20), [Free(Route201, 150, 844)], [Free(Center, 8, 12)], [Free(CenterUpstairs, 3, 10)]);
+
+            await walk.RunAsync();
+
+            Assert.Equal(
+                [
+                    "M.Right.177.35413220:H.B.1;M.Up.842.35413228.34610476.4294909324.420:H.B.1",
+                    "M.Left.3.35413220:H.B.1;M.Up.10.35413228:H.B.1;M.Left.1.35413220.34610476.4294909324.421:H.B.1",
+                    "clear",
+                ], walk.Bot.Macros);
+            Assert.Equal([EventState.DecideOverworldAction], walk.State.State);
+        }
+
+        [Fact]
+        public async Task Platinum_EscalatorMatThenThePlainRun_OnItsOwnAddresses()
+        {
+            Walk walk = new(GameFlavor.Pt, Grass, TimeSpan.FromSeconds(20), [Free(CenterUpstairs, 3, 10)], [Free(Center, 3, 10)], [Free(Sandgem, 177, 843)], [Free(Route201, 150, 844)]);
+
+            await walk.RunAsync();
+
+            Assert.Equal(
+                [
+                    "M.Left.1.35413220.34610476.4294909324.420:H.B.1",
+                    "M.Right.8.35413220:H.B.1;M.Down.13.35413228.34610476.4294909324.3.334.342.343.344.345.391.392.411.418.467:H.B.1",
+                    "M.Left.166.35413220:H.B.1;M.Down.844.35413228:H.B.1;M.Left.150.35413220:H.B.1",
+                    "clear",
+                ], walk.Bot.Macros);
+            Assert.Equal([EventState.DecideOverworldAction], walk.State.State);
+        }
+
+        [Fact]
+        public async Task Platinum_Stairs_HoldTheirDirection()
+        {
+            Walk walk = new(GameFlavor.Pt, (HouseUpstairs, 6, 5), TimeSpan.FromSeconds(20), [Free(House, 5, 8)], [Battle]);
+
+            await walk.RunAsync();
+
+            Assert.Equal("M.Right.9.35413220:H.B.1;M.Up.3.35413228:H.B.1;M.Left.8.35413220.34610476.4294909324.424:H.B.1", walk.Bot.Macros[0]);
         }
 
         [Theory]
@@ -412,18 +466,22 @@ namespace ShinyBotHunter.Tests
             Assert.Equal([EventState.ReturnToStart], walk.State.State);
         }
 
-        [Fact]
-        public async Task Plan_BetweenTheFarthestAnchors_IsQuick()
+        [Theory]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public async Task Plan_BetweenTheFarthestAnchors_IsQuick(GameFlavor flavor)
         {
-            GameProfile dp = DpptProfile.CreateDp(new PokemonMetadataService(null!));
+            PokemonMetadataService metadata = new(null!);
+            GameProfile dp = DpptProfile.CreateDp(metadata);
+            PathfindingService pathfinding = (flavor == GameFlavor.Pt ? DpptProfile.CreatePt(metadata) : dp).Pathfinding!;
             Anchor ravagedPath = dp.Milestones![RomVersion.Diamond].Single(m => m.Id == "254-land").Anchor!;
             Anchor route213 = dp.Milestones[RomVersion.Diamond].Single(m => m.Id == "373-land").Anchor!;
 
             Stopwatch planning = Stopwatch.StartNew();
-            IEnumerable<NodePoint>? route = await dp.Pathfinding!.FindNodePath(ravagedPath.Map, ravagedPath.X, ravagedPath.Y, route213.Map, route213.X, route213.Y, new Capability(), (byte)Direction.None);
+            IEnumerable<NodePoint>? route = await pathfinding.FindNodePath(ravagedPath.Map, ravagedPath.X, ravagedPath.Y, route213.Map, route213.X, route213.Y, new Capability(), (byte)Direction.None);
             planning.Stop();
 
-            string took = $"{ravagedPath} to {route213} was planned in {planning.Elapsed.TotalMilliseconds:0} ms";
+            string took = $"{flavor}: {ravagedPath} to {route213} was planned in {planning.Elapsed.TotalMilliseconds:0} ms";
             output.WriteLine(took);
             Assert.NotNull(route);
             Assert.True(planning.Elapsed < TimeSpan.FromSeconds(2), took);
