@@ -40,6 +40,15 @@ The spike found no difference in behaviour, only in numbers. So this spec is the
 
 New `DpptPointerService.Pt` members (the overworld reader's offsets, the wild Pokémon, the hour, the Repel steps); Platinum macros under `Macro/Configs/Pt/` (`SpinUp`, `SpinLeft`, `SpinDown`, `SpinRight`, `RunHold`, `MashB` as `H.B.3;W.1`, the Run touch); `Data/Pt/` maps, graph, events, lookup, names and milestones; the two generator switches; a Platinum cheat file for QA. The readers, battle event and navigator are the Diamond and Pearl ones, taking their offsets and ids from the address table. No package, project, config key or interface.
 
+## The journal at the launch
+
+Found by the QA run of 2026-12-30 (#1536), and the same on Diamond and Pearl in `main`: a save with the journal whose newest entry is two or more days old opens the journal on Continue, and "Launch Bot + Continue" gives up there after 10 s ([research](../research/dp-wild-hunt.md#the-journal-on-continue)).
+
+- After `ContinueGame` on Diamond, Pearl and Platinum the launch waits for the free field or an app in state 1. On the app it sends START, confirmed by the state leaving 1, and then waits for the free field. With no journal it sends nothing.
+- START may be sent again only while the state still reads 1, which proves the press was dropped.
+- HeartGold, SoulSilver, Ruby and Sapphire are unchanged.
+- Not seen on Platinum: there the state and START are from the source.
+
 ## Accepted limits
 
 The Diamond and Pearl spec's non-goals and stops, unchanged: no fighting or training; the operator catches; no surfing or fishing hunts; no swarms, Poké Radar or GBA slot; no HMs or story flags in routes; places behind HMs get no anchor and the hunt starts where the player stands (#28); the bot stops on a trainer's challenge, a Repel running out, poison, a failed escape or a double battle. The follow-up saves are the same list, once for each game (`D:\Code\_spike_notes\dp-wild-followup-saves.md`).
