@@ -536,4 +536,14 @@ function checkFile({ handle, staged }: Scene, save: 'ordinary' | 'big', shiny: E
   expect(boxes.counters[0], '"Saving a lot of data" writes the boxes: the newest box footer rose').toBeGreaterThan(boxesBefore.counters[0])
   const pids = [0, 1, 2, 3, 4, 5].map((i) => hex8(file.readUInt32LE(general.live + GAME.fileParty + i * MON_SIZE)))
   expect([file[general.live + GAME.filePartyCount], pids.includes(shiny.pid)], `the file's party is six others: ${pids.join(', ')}`).toEqual([6, false])
+  if (GAME === PLATINUM) {
+    const [start, size] = GAME.boxBlock
+    const block = file.subarray(boxes.live + start, boxes.live + start + size)
+    const pid = Buffer.alloc(4)
+    pid.writeUInt32LE(parseInt(shiny.pid, 16))
+    const at = block.indexOf(pid)
+    expect(at, `the newer box block, in the copy at 0x${boxes.live.toString(16)}, holds the shiny ${shiny.pid}`).toBeGreaterThan(-1)
+    const boxed = decodeMon(block.subarray(at, at + BOXES.size))
+    expect([boxed.checksumValid, boxed.isShiny], 'the boxed record in the file: its checksum, shiny').toEqual([true, true])
+  }
 }
