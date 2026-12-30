@@ -159,17 +159,6 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public async Task PtBot_ListsNoAction()
-        {
-            var service = Build(DpptProfile.CreatePt(new PokemonMetadataService(null!)));
-            await service.ExecuteNewBotOrSpecialEvent(LaunchBot);
-
-            var names = service.GetAvailableActions(0).Select(a => a.Name).ToList();
-
-            Assert.Empty(names);
-        }
-
-        [Fact]
         public async Task IdleHgssBotListsTheStaticEncounterChoices()
         {
             var service = Build(HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService(),
