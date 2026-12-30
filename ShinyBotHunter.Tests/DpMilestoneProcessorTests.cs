@@ -18,9 +18,10 @@ namespace ShinyBotHunter.Tests
         private const string HouseLand = "423-land";
         private const string HouseSurf = "423-surf";
         private const int Pikachu = 25, Pichu = 172, Zubat = 41, Psyduck = 54, Gastly = 92, Goldeen = 118, Magikarp = 129, Gyarados = 130;
-        private const int Starly = 396, Staravia = 397, Bidoof = 399, Bibarel = 400, Bonsly = 438, MimeJr = 439;
+        private const int Starly = 396, Staravia = 397, Bidoof = 399, Bibarel = 400, Kricketot = 401, Bonsly = 438, MimeJr = 439;
 
         private static readonly string Fixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokediamond");
+        private static readonly string PlatinumFixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokeplatinum");
         private static readonly string Committed = Path.Combine(RepoPaths.AppProject, "Data", "DP");
 
         [Fact]
@@ -58,6 +59,30 @@ namespace ShinyBotHunter.Tests
 
             Assert.All(milestones.Values, list => Assert.Equal(new Anchor(342, 143, 844, 5, 0), list[0].Anchor));
             Assert.Contains("Land anchors: run left-right 1, run up-down 0, spin 0, none 0", report);
+        }
+
+        [Fact]
+        public async Task Platinum_Route201_IsStarlyBidoofAndKricketot()
+        {
+            var (milestones, report) = await Generate(ReadPlatinum());
+
+            Assert.Equal([RomVersion.Platinum], milestones.Keys);
+            var route = Assert.Single(milestones[RomVersion.Platinum]);
+            Assert.Equal("Route 201 - Grass", route.Name);
+            Assert.Equal([Starly, Bidoof, Kricketot], route.Slots.Select(slot => slot.Species).Distinct().Order());
+            Assert.Equal((2, 3), (route.Slots.Min(slot => slot.MinLevel), route.Slots.Max(slot => slot.MaxLevel)));
+            Assert.Equal([Starly, Starly, Kricketot], route.Slots.Where(slot => slot.Index == 2).Select(slot => slot.Species));
+            Assert.Equal([Kricketot, Bidoof, Bidoof], route.Slots.Where(slot => slot.Index == 3).Select(slot => slot.Species));
+            Assert.DoesNotContain("Only in", report);
+        }
+
+        [Fact]
+        public async Task Platinum_Route201_AnchorIsALeftRightRun()
+        {
+            var (milestones, _) = await Generate(ReadPlatinum());
+
+            var route = Assert.Single(milestones[RomVersion.Platinum]);
+            Assert.Equal(new Anchor(route.Maps[0], 143, 844, 5, 0), route.Anchor);
         }
 
         [Fact]
@@ -239,6 +264,8 @@ namespace ShinyBotHunter.Tests
             var center = toCenter!.Last().Node;
             return (toCenter, await search.FindNodePath(center.MapId, center.X, center.Y, map, x, y, new Capability(), 0, startInternalId: true));
         }
+
+        private static DpMapProcessor.GameData ReadPlatinum() => PokeplatinumReader.Read(PlatinumFixture) with { BlockedTiles = [] };
 
         private static Milestone Find(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones, RomVersion version, string id)
             => milestones[version].Single(milestone => milestone.Id == id);
