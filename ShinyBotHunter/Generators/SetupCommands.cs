@@ -93,6 +93,12 @@ namespace ShinyBotHunter.Generators
                         return Usage("--generatemilestonesdp <pokediamondDir> <outputDir>");
                     }
                     return Print(await new DpMilestoneProcessor(PokediamondReader.Read(args[1]), args[2]).Generate());
+                case "--generatemilestonespt":
+                    if (args.Length < 3)
+                    {
+                        return Usage("--generatemilestonespt <pokeplatinumDir> <outputDir>");
+                    }
+                    return Print(await new DpMilestoneProcessor(PokeplatinumReader.Read(args[1]), args[2]).Generate());
                 case "--rebuildcounts":
                     var countsConfig = readConfiguration(args[1..]);
                     using (var loggerFactory = LoggerFactory.Create(b => configureLogging(b, countsConfig)))

@@ -1,4 +1,6 @@
 using Newtonsoft.Json.Linq;
+using ShinyBotHunter.GameIdentity;
+using ShinyBotHunter.Milestones;
 using System.Text;
 using static ShinyBotHunter.Generators.Maps.DpMapProcessor;
 
@@ -31,6 +33,15 @@ namespace ShinyBotHunter.Generators.Maps
             [513] = "Ruin Maniac Cave Stage 3 (Maniac Tunnel)",
         };
 
+        private static readonly Dictionary<int, string> WithoutAnchor = new()
+        {
+            [225] = "each room has its own Unown, and the one the rule picks is behind the Maniac Tunnel",
+            [245] = "the way through 1F goes under a bridge and on along its top",
+            [246] = "the way through 1F goes under a bridge and on along its top",
+            [247] = "the way through 1F goes under a bridge and on along its top",
+            [248] = "the way through 1F goes under a bridge and on along its top",
+        };
+
         internal static GameData Read(string pokeplatinumDir)
         {
             string[] labels = File.ReadLines(Path.Combine(pokeplatinumDir, "generated", "map_headers.txt"))
@@ -40,6 +51,7 @@ namespace ShinyBotHunter.Generators.Maps
             ids.Add(LiftLabel, LiftDestination);
             var groups = JArray.Parse(File.ReadAllText(Path.Combine(pokeplatinumDir, "res", "field", "maps", "groups.json")));
             var headers = ReadHeaders(pokeplatinumDir, labels, groups);
+            var species = File.ReadLines(Path.Combine(pokeplatinumDir, "generated", "species.txt")).Index().ToDictionary(line => line.Item, line => line.Index);
             return new GameData(
                 headers,
                 headers.Select(header => header.Matrix).Distinct().ToDictionary(number => number, number => ReadGrid(pokeplatinumDir, groups[number], ids)),
@@ -47,8 +59,11 @@ namespace ShinyBotHunter.Generators.Maps
                 [GalleryOverTheDiningRoomDoor],
                 StagesOfTheStory,
                 new() { [MouthUnderTheBridge] = "Wayward Cave's mouth, under the Cycling Road bridge" },
-                new(),
-                new());
+                WithoutAnchor,
+                headers.Select(header => header.Encounters).OfType<int>().ToDictionary(id => id, id => new Dictionary<RomVersion, EncounterTable>
+                {
+                    [RomVersion.Platinum] = ReadEncounters(MapFile(pokeplatinumDir, labels[id], "encounters.json"), species),
+                }));
         }
 
         private static List<Header> ReadHeaders(string pokeplatinumDir, string[] labels, JArray groups)
@@ -104,6 +119,27 @@ namespace ShinyBotHunter.Generators.Maps
             (int)person["movement_range_z"]!,
             ObstacleScripts.Contains((string?)person["script"]),
             MayBeHidden: (string?)person["hidden_flag"] != NoFlag);
+
+        private static EncounterTable ReadEncounters(string file, Dictionary<string, int> species)
+        {
+            var table = JObject.Parse(File.ReadAllText(file));
+            int SpeciesId(JToken name) => species[(string)name!];
+            (int Rate, (int Species, int MinLevel, int MaxLevel)[] Slots) Water(string kind) => (
+                (int)table[$"{kind}_rate"]!,
+                table[$"{kind}_encounters"]!.Select(slot => (SpeciesId(slot["species"]!), (int)slot["level_min"]!, (int)slot["level_max"]!)).ToArray());
+            return new EncounterTable(
+                (int)table["land_rate"]!,
+                table["land_encounters"]!.Select(slot => (SpeciesId(slot["species"]!), (int)slot["level"]!)).ToArray(),
+                table["day"]!.Select(SpeciesId).ToArray(),
+                table["night"]!.Select(SpeciesId).ToArray(),
+                new()
+                {
+                    [Modality.Surf] = Water("surf"),
+                    [Modality.OldRod] = Water("old_rod"),
+                    [Modality.GoodRod] = Water("good_rod"),
+                    [Modality.SuperRod] = Water("super_rod"),
+                });
+        }
 
         private static string MapFile(string pokeplatinumDir, string label, string file) =>
             Path.Combine(pokeplatinumDir, "res", "field", "maps", label[LabelPrefix.Length..].ToLowerInvariant(), file);

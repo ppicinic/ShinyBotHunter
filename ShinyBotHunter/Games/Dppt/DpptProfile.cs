@@ -28,11 +28,12 @@ namespace ShinyBotHunter.Games.Dppt
         public static GameProfile CreatePt(PokemonMetadataService metadata)
         {
             var (maps, graph, pathfinding) = LoadMaps(GameFlavor.Pt, DpptPointerService.Pt, PtDataDirectory);
-            return CreatePt(metadata, maps, graph, pathfinding);
+            return CreatePt(metadata, maps, graph, pathfinding, MilestoneFile.Load(PtDataDirectory));
         }
 
-        internal static GameProfile CreatePt(PokemonMetadataService metadata, MapService maps, GraphService? graph = null, PathfindingService? pathfinding = null)
-            => Create(GameFlavor.Pt, DpptPointerService.Pt, 1, metadata, MilestoneFile.LoadStatic(PtDataDirectory, [RomVersion.Platinum]), maps, graph, pathfinding);
+        internal static GameProfile CreatePt(PokemonMetadataService metadata, MapService maps, GraphService? graph = null, PathfindingService? pathfinding = null,
+            IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null)
+            => Create(GameFlavor.Pt, DpptPointerService.Pt, 1, metadata, milestones ?? MilestoneFile.LoadStatic(PtDataDirectory, [RomVersion.Platinum]), maps, graph, pathfinding);
 
         private static (MapService Maps, GraphService Graph, PathfindingService Pathfinding) LoadMaps(GameFlavor flavor, DpptPointerService table, string directory)
         {
