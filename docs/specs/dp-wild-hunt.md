@@ -183,7 +183,7 @@ Emulator QA on 2026-12-29, one run of `qa.ps1` for each grant of the Emulator ga
 | `dp-save-big` | `71da4838` | Passed | Caught with six in the party, found in box 1, saved in 19.3 s, in the file |
 | `dp-wild-milestone` | `71da4838` | Passed | A milestone made with + ♀, the walk to its anchor, the hunt, a shiny, and Complete with its Discord message |
 
-With the B presses, on `98ef3aad`: `dp-wild-spin`, `:p`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary` and `dp-walk` passed again. `dp-save-big`, `dp-wild-milestone`, `dp-wild-rates` and `dp-walk:gate` were not run again.
+With the B presses, on `98ef3aad`: `dp-wild-spin`, `:p`, `dp-wild-run`, `dp-wild-shiny`, `dp-save-ordinary` and `dp-walk` passed again, and on `5795ed9d` (docs only since) `dp-save-big`, its save in 19.2 s, and `dp-wild-milestone`. `dp-wild-rates` and `dp-walk:gate` were not run again.
 
 One hour of Run on Route 201 with Battle Scene on, on the same commit: 191 encounters in 60.3 minutes, 190 an hour. Before the presses it was 154 (39 encounters in 14.8 minutes). A battle took 15.4 s on average and 18.3 s at most, and every one ended on its first Run touch. HGSS Run made 193 an hour.
 
