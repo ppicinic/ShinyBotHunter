@@ -245,6 +245,7 @@ The dashboard shows the reason in red, and nothing was pressed in the game.
 | `<place> is hunted with Static Encounter.` | The milestone is attached to a starter's place, such as `Lake Verity - Turtwig`, or `Route 201 - Turtwig` on Platinum. | Pick one with no location. |
 | `DP:<milestone> does not exist`, or `Pt:<milestone> does not exist` | The bot no longer has that milestone. | Pick another. |
 | `Diamond and Pearl have no Headbutt trees.`, or `Platinum has no Headbutt trees.` | Encounter Type is Headbutt, which is greyed out with this sentence in brackets. | Pick **Spin** or **Run**. |
+| `This game has no fishing hunt yet.` | Encounter Type is Fishing (Old Rod), Fishing (Good Rod) or Fishing (Super Rod). All three are greyed out with this sentence in brackets. | Pick **Spin** or **Run**. |
 
 For anything else, see [When something goes wrong](../07-when-something-goes-wrong.md).
 

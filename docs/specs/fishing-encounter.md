@@ -139,6 +139,8 @@ Regression, held to what the change can break (owner, 2026-12-29: "only doing wh
 
 Failed on keyboard focus, not on the code: `hgss-wild-catch-resume:menu-open` and `rs-milestone-gender` (the cheat hotkey was not sent: Discord, then a RemoteRipple window, was in front) and `rs-wild-shiny` (armed and found its shiny; the disarming hotkey did not land).
 
+The branch was rebased onto `main` after these runs, over the Diamond and Pearl hunt (#1512), which changed the same Wild Encounter start and `BuildEncounter`. Nothing has run on the emulator since; the owner put that QA off on 2026-12-29 to put other features first.
+
 Not run: the other scenarios `qa.ps1 select` names for this change (battles, catching, speed, trainers, walks, static hunts, phone stones, rates, Jirachi), whose code the feature did not change.
 
 Not covered by any scenario: a cast refused by the game during a hunt (the two B presses were read on both games, [research](../research/hgss-fishing.md#the-refused-cast-and-the-turn), but no scenario makes the bot send them), and a lead that follows with full friendship.
