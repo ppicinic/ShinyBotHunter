@@ -195,9 +195,10 @@ namespace ShinyBotHunter.Tests
             string output = Path.Combine(Path.GetTempPath(), "dpgraph-" + Guid.NewGuid().ToString("N"));
             try
             {
-                var processor = new DpMapProcessor(PokediamondReader.Read(Fixture), output);
+                var data = PokediamondReader.Read(Fixture);
+                var processor = new DpMapProcessor(data, output);
                 processor.Generate();
-                string report = DpGraphProcessor.Write(output, change(processor.Warps()));
+                string report = DpGraphProcessor.Write(output, change(processor.Warps()), data.WarpsLeftOut);
                 check(report, new MapService(output, withEvents: true), new GraphService(output));
             }
             finally

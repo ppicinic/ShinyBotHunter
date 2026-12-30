@@ -80,7 +80,8 @@ namespace ShinyBotHunter.Generators.Maps
             Dictionary<int, Grid> Grids,
             List<(Person[] People, WarpEvent[] Warps)> Events,
             (int Map, int X, int Y)[] BlockedTiles,
-            Dictionary<int, string> PlaceNamesByHand);
+            Dictionary<int, string> PlaceNamesByHand,
+            Dictionary<(int Map, int X, int Y), string> WarpsLeftOut);
 
         private readonly GameData data;
         private readonly string outputDir;
@@ -258,7 +259,7 @@ namespace ShinyBotHunter.Generators.Maps
             File.WriteAllText(Path.Combine(outputDir, "boulders.json"), "{}");
             var names = new { Maps = locationNames, Groups = new Dictionary<string, string>() };
             File.WriteAllText(Path.Combine(outputDir, "map-names.json"), JsonConvert.SerializeObject(names, Formatting.Indented));
-            return Report(maps, names.Maps.Count) + DpGraphProcessor.Write(outputDir, Warps());
+            return Report(maps, names.Maps.Count) + DpGraphProcessor.Write(outputDir, Warps(), data.WarpsLeftOut);
         }
 
         private string Report(Dictionary<int, Map> maps, int nameCount)

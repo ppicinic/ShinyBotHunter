@@ -11,8 +11,12 @@ namespace ShinyBotHunter.Generators.Maps
         private const int ScriptStrengthBoulder = 10002;
         private const ushort NoChunk = 0xFFFF;
         private const int MapNameBytes = 16;
+        private const int Route206 = 350;
 
         private static readonly (int Map, int X, int Y) GalleryOverTheDiningRoomDoor = (295, 9, 4);
+
+        // Wayward Cave's mouth lies under the Cycling Road bridge; the map is flat, so its node would join the bridge to the ground.
+        private static readonly (int Map, int X, int Y) MouthUnderTheBridge = (Route206, 299, 611);
 
         private static readonly Dictionary<int, string> RuinManiacCaveStages = new()
         {
@@ -31,7 +35,8 @@ namespace ShinyBotHunter.Generators.Maps
                 headers.Select(header => header.Matrix).Distinct().ToDictionary(number => number, number => ReadMatrix(fieldDataDir, number)),
                 rows.Select(row => ReadEvents(fieldDataDir, row.Events)).ToList(),
                 [GalleryOverTheDiningRoomDoor],
-                RuinManiacCaveStages);
+                RuinManiacCaveStages,
+                new() { [MouthUnderTheBridge] = "Wayward Cave's mouth, under the Cycling Road bridge" });
         }
 
         private static List<(Header Header, int Events)> ReadHeaders(string pokediamondDir)
