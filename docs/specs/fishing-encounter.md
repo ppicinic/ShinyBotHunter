@@ -104,7 +104,7 @@ What diverged from the text above when it was first final:
 
 - **Three encounter types, no Rod choice** (owner, during the build; above). `EncounterType` has `FishOldRod`, `FishGoodRod`, `FishSuperRod`; `EncounterParams.RodOf` gives a type's rod. There is no `Rod` parameter and no "Fish with no rod" refusal.
 - **A refused cast takes two B presses**, each on its own value, read on both games after the plan review found none in the research doc ([research](../research/hgss-fishing.md#the-refused-cast-and-the-turn)). The park message says to stop the hunt, face the water and Start again: Resume would turn back to the facing captured at Start.
-- **The Start's path check counts no field move at all, Cut included**, as "Walks that need an HM are out of scope" says, although the navigator can cut since #1437. A walk that needs only Cut is refused at Start.
+- **The Start's path check counts Cut as the walk does** (#1541; owner, 2026-12-30: "cut is supported. not sure why this is a limit"): with the move on a hatched party member and the Hive Badge, by the one rule in `HgssFieldMove.ReadCapabilityAsync`. A walk that needs any other HM is refused at Start.
 - **A Start from a map with no path nodes** is refused with the "no path" sentence (`GraphService.HasNodes`); the navigator's own failure from such maps is on #28.
 - **"With no milestone"** means a milestone with no location and no anchor: Start has always needed a milestone name. Such a Start takes any type and keeps the facing it has.
 - **A greyed type behaves as Headbutt does**: its label carries the reason in brackets and a greyed selection clears, so after a rod milestone fills a type whose rod is not in the bag, the reason shows only when the list is opened.

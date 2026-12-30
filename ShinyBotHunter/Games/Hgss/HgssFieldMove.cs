@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ShinyBotHunter.Pathfinding;
+using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Games.Hgss
 {
@@ -10,6 +11,19 @@ namespace ShinyBotHunter.Games.Hgss
         // A one-frame A did not start a field-move script (docs/research/pathfinder-maps-flags-hms.md).
         private const string HeldA = "H.A.4";
         private const int PressAttempts = 3;
+        private const int MoveCut = 15;
+
+        internal static async Task<Capability> ReadCapabilityAsync(PokemonState? party, HgssSession session, Stopwatch sinceStart, ILogger logger, CancellationToken ct)
+        {
+            bool knowsCut = party is not null && party.PartyPokemon.Any(p => p is { IsEgg: false } && p.Moves.Any(m => m.Id == MoveCut));
+            bool? hiveBadge = knowsCut ? await session.HasHiveBadgeAsync(ct) : null;
+            Capability capability = new() { CanCut = hiveBadge == true };
+            logger.LogInformation("[Navigator] Cut is {Available} (party move: {PartyMove}, Hive Badge: {HiveBadge}), read in {Ms} ms",
+                capability.CanCut ? "available" : "not available",
+                party is null ? "party not read" : knowsCut ? "yes" : "no",
+                hiveBadge switch { null => "not read", true => "yes", false => "no" }, sinceStart.ElapsedMilliseconds);
+            return capability;
+        }
 
         internal static async Task<(bool Gone, string? Stop)> CutAsync(
             IBot bot, HgssSession session, (int X, int Y) tree, Direction direction,

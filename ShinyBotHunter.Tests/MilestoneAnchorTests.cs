@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Bson;
@@ -13,6 +14,7 @@ using ShinyBotHunter.Milestones;
 using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
+using PK4 = PKHeX.Core.PK4;
 
 namespace ShinyBotHunter.Tests
 {
@@ -270,7 +272,7 @@ namespace ShinyBotHunter.Tests
             Assert.All(Enum.GetValues<EncounterType>(), type => Assert.Null(WildStart.RodMilestoneRefusal(null, null, type)));
         }
 
-        private static FakeBot HgssBotAt(int map, int x, int y, Direction facing)
+        private static FakeBot HgssBotAt(int map, int x, int y, Direction facing, bool cut = false, bool badge = false)
         {
             FakeMemoryClient memory = new();
             memory.Place(Table.Anchor, BitConverter.GetBytes(FieldSystem));
@@ -278,14 +280,31 @@ namespace ShinyBotHunter.Tests
             memory.Place((uint)(FieldSystem + Table.FacingOffset), [(byte)facing]);
             memory.Place(Table.TrainerX, BitConverter.GetBytes((uint)x << 16));
             memory.Place(Table.TrainerY, BitConverter.GetBytes((uint)y << 16));
-            GameProfile profile = HgssProfile.Create(new PokemonMetadataService(null!), HgssMaps, new GraphService(HgssDirectory));
-            return new FakeBot(Task.CompletedTask, profile) { Overworld = new HgssOverworldReader(memory, Table) };
+            memory.Place((uint)(FieldSystem + Table.SaveDataOffset), BitConverter.GetBytes(SaveData));
+            memory.Place((uint)(SaveData + Table.JohtoBadgesOffset), [(byte)(badge ? 0x02 : 0)]);
+            PK4 member = new() { PID = 1, Species = 155, Move1 = (ushort)(cut ? 15 : 33) };
+            member.RefreshChecksum();
+            byte[] block = member.Data.ToArray();
+            PKHeX.Core.PokeCrypto.Encrypt45(block);
+            PokemonMetadataService metadata = new(null!);
+            metadata.Seed(new PokemonMetadata { Id = 155, PokemonName = "Cyndaquil", PokeApiName = "cyndaquil" });
+            GameProfile profile = HgssProfile.Create(metadata, HgssMaps, new GraphService(HgssDirectory));
+            return new FakeBot(Task.CompletedTask, profile)
+            {
+                Overworld = new HgssOverworldReader(memory, Table),
+                ChainBlocks = blocks => memory.ReadChainBlocksAsync(blocks).Result,
+                PartyBlocks = [block],
+            };
         }
+
+        private static Task<string?> FishingSpot(FakeBot bot, Milestone milestone, MilestoneAnchor? anchor)
+            => new WildStart(new ServiceCollection().AddSingleton<PokemonStateReader>().BuildServiceProvider(), NullLogger.Instance)
+                .FishingSpotRefusalAsync(bot, milestone, anchor);
 
         private static Milestone Route32OldRod => SoulSilver.Single(m => m.Id == "36-oldrod");
 
         private static Task<string?> FishingSpot(Milestone milestone, MilestoneAnchor? anchor)
-            => WildStart.FishingSpotRefusalAsync(HgssBotAt(36, 474, 294, Direction.Down), milestone, anchor);
+            => FishingSpot(HgssBotAt(36, 474, 294, Direction.Down), milestone, anchor);
 
         [Fact]
         public async Task FishingSpot_GeneratedAnchor_IsAccepted()
@@ -328,23 +347,50 @@ namespace ShinyBotHunter.Tests
         {
             Milestone well = SoulSilver.Single(m => m.Id == "177-oldrod");
 
-            Assert.Equal($"{well.Name}: no path without an HM from where the bot stands to the anchor (21, 20). Standing on the anchor, the hunt can start.",
+            Assert.Equal($"{well.Name}: no path from where the bot stands to the anchor (21, 20). The only HM the bot uses is Cut, with the move in the party and the Hive Badge. Standing on the anchor, the hunt can start.",
                 await FishingSpot(well, MilestoneAnchor.For(null, null, well)));
         }
 
         [Fact]
         public async Task FishingSpot_BotOnAMapWithNoNodes_Refused()
         {
-            Assert.Equal("Route 32 - Old Rod: no path without an HM from where the bot stands to the anchor (467, 392). Standing on the anchor, the hunt can start.",
-                await WildStart.FishingSpotRefusalAsync(HgssBotAt(357, 10, 10, Direction.Down), Route32OldRod, MilestoneAnchor.For(null, null, Route32OldRod)));
+            FakeBot bot = HgssBotAt(357, 10, 10, Direction.Down);
+
+            Assert.Equal("Route 32 - Old Rod: no path from where the bot stands to the anchor (467, 392). The only HM the bot uses is Cut, with the move in the party and the Hive Badge. Standing on the anchor, the hunt can start.",
+                await FishingSpot(bot, Route32OldRod, MilestoneAnchor.For(null, null, Route32OldRod)));
+            Assert.Equal(0, bot.PartyReads);
         }
 
         [Fact]
         public async Task FishingSpot_OnTheAnchor_NeedsNoPath()
         {
             Milestone well = SoulSilver.Single(m => m.Id == "177-oldrod");
+            FakeBot bot = HgssBotAt(177, 21, 20, Direction.Left);
 
-            Assert.Null(await WildStart.FishingSpotRefusalAsync(HgssBotAt(177, 21, 20, Direction.Left), well, MilestoneAnchor.For(null, null, well)));
+            Assert.Null(await FishingSpot(bot, well, MilestoneAnchor.For(null, null, well)));
+            Assert.Equal(0, bot.PartyReads);
+        }
+
+        [Theory]
+        [InlineData(true, true, true)]
+        [InlineData(false, true, false)]
+        [InlineData(true, false, false)]
+        public async Task FishingSpot_PathOnlyThroughACutTree_NeedsTheMoveAndTheHiveBadge(bool cut, bool badge, bool accepted)
+        {
+            Milestone vermilion = SoulSilver.Single(m => m.Id == "54-oldrod");
+
+            Assert.Equal(accepted ? null : "Vermilion City - Old Rod: no path from where the bot stands to the anchor (1297, 299). The only HM the bot uses is Cut, with the move in the party and the Hive Badge. Standing on the anchor, the hunt can start.",
+                await FishingSpot(HgssBotAt(16, 1380, 242, Direction.Down, cut, badge), vermilion, MilestoneAnchor.For(null, null, vermilion)));
+        }
+
+        [Fact]
+        public async Task FishingSpot_PartyNotRead_CountsAsNoCut()
+        {
+            Milestone vermilion = SoulSilver.Single(m => m.Id == "54-oldrod");
+            FakeBot bot = HgssBotAt(16, 1380, 242, Direction.Down, cut: true, badge: true);
+            bot.PartyReadError = new HttpRequestException("refused");
+
+            Assert.StartsWith("Vermilion City - Old Rod: no path from where the bot stands", await FishingSpot(bot, vermilion, MilestoneAnchor.For(null, null, vermilion)));
         }
 
         private static GameState Captured() => new() { Profile = FakeBot.DefaultProfile(), StartMapId = 33, StartX = 10, StartY = 11, StartFacing = Direction.Down, BattleMode = BattleMode.Battle };

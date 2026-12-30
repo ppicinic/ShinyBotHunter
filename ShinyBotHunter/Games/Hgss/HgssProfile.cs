@@ -79,6 +79,7 @@ namespace ShinyBotHunter.Games.Hgss
             readTrainerId: HgssSession.ReadTrainerIdAsync,
             isTrainerChallenge: s => HgssFieldScript.IsTrainerChallenge(s, Table),
             createFishingEncounter: (bot, rod, loggers) => new HgssFishingEncounterEvent(bot, rod, loggers.CreateLogger<HgssFishingEncounterEvent>()),
-            readRodsInBag: HgssSession.ReadRodsInBagAsync);
+            readRodsInBag: HgssSession.ReadRodsInBagAsync,
+            readWalkCapability: (bot, party, sinceStart, logger, ct) => HgssFieldMove.ReadCapabilityAsync(party, new HgssSession(bot), sinceStart, logger, ct));
     }
 }

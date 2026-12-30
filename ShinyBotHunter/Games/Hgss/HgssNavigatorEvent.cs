@@ -22,7 +22,6 @@ namespace ShinyBotHunter.Games.Hgss
         private const int StuckTilePenalty = 25;
 
         private const int MaxBlockedRetries = 3;
-        private const int MoveCut = 15;
 
         // A warp wait whose screen and map id have not changed for this long parks the bot.
         private static readonly TimeSpan WarpStale = TimeSpan.FromSeconds(15);
@@ -154,14 +153,7 @@ namespace ShinyBotHunter.Games.Hgss
         {
             Stopwatch sinceStart = Stopwatch.StartNew();
             PokemonState? party = await poisonWatch.ReadValidatedPartyWithRetriesAsync(bot, cancellationToken);
-            bool knowsCut = party is not null && party.PartyPokemon.Any(p => p is { IsEgg: false } && p.Moves.Any(m => m.Id == MoveCut));
-            bool? hiveBadge = knowsCut ? await session.HasHiveBadgeAsync(cancellationToken) : null;
-            Capability capability = new() { CanCut = hiveBadge == true };
-            logger.LogInformation("[Navigator] Cut is {Available} (party move: {PartyMove}, Hive Badge: {HiveBadge}), read in {Ms} ms",
-                capability.CanCut ? "available" : "not available",
-                party is null ? "party not read" : knowsCut ? "yes" : "no",
-                hiveBadge switch { null => "not read", true => "yes", false => "no" }, sinceStart.ElapsedMilliseconds);
-            return capability;
+            return await HgssFieldMove.ReadCapabilityAsync(party, session, sinceStart, logger, cancellationToken);
         }
 
         // A battle mid-segment leaves NavigationPathIndex on that segment, so its A* is recomputed on resume.
