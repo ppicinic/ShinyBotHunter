@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using PKHeX.Core;
@@ -253,6 +254,80 @@ namespace ShinyBotHunter.Tests
         private sealed class FreeField : IGameStateReader
         {
             public Task<GameSnapshot> ReadAsync(CancellationToken ct) => Task.FromResult(new GameSnapshot(GameScreen.FieldFree, null, null, null, null));
+        }
+
+        private static readonly GameSnapshot JournalOpen = new(GameScreen.OtherApp, null, null, null, null, AppState: 1);
+        private static readonly GameSnapshot JournalClosing = JournalOpen with { AppState = 4 };
+        private static readonly GameSnapshot Fading = new(GameScreen.Transitioning, null, null, null, null);
+        private static readonly GameSnapshot Field = new(GameScreen.FieldFree, null, null, null, null);
+        private static readonly TimeSpan ShortConfirm = TimeSpan.FromMilliseconds(50);
+
+        private sealed class JournalGame(int startsToClose, params GameSnapshot[] afterwards) : IGameStateReader
+        {
+            private int starts;
+            private int readsAfterwards;
+            private GameSnapshot last;
+
+            public List<string> Sent { get; } = [];
+            public List<int?> StateAtEachStart { get; } = [];
+
+            public Task<GameSnapshot> ReadAsync(CancellationToken ct)
+            {
+                last = starts < startsToClose ? JournalOpen : afterwards[Math.Min(readsAfterwards++, afterwards.Length - 1)];
+                return Task.FromResult(last);
+            }
+
+            public void Press(string macro)
+            {
+                Sent.Add(macro);
+                if (macro == "H.Start.4")
+                {
+                    starts++;
+                    StateAtEachStart.Add(last.AppState);
+                }
+            }
+        }
+
+        private static FakeBot JournalBot(JournalGame game) => new(Task.CompletedTask, Dp(Metadata)) { State = game, Pressed = game.Press };
+
+        [Fact]
+        public async Task CloseJournal_DroppedStart_IsSentAgainWhileTheStateReadsOne()
+        {
+            JournalGame game = new(startsToClose: 2, JournalClosing, Fading, Field);
+            RecordingLogger<DpptProfileTests> logger = new();
+
+            await DpptProfile.CloseJournalAsync(JournalBot(game), ShortConfirm, logger, CancellationToken.None);
+
+            Assert.Equal(["H.Start.4", "H.Start.4"], game.Sent);
+            Assert.Equal([1, 1], game.StateAtEachStart);
+            Assert.Contains("STARTs sent: 2", Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning).Message);
+        }
+
+        [Fact]
+        public async Task CloseJournal_StateLeftOne_SendsNoSecondStart()
+        {
+            JournalGame game = new(startsToClose: 1, [.. Enumerable.Repeat(JournalClosing, 6), Field]);
+            FakeBot bot = JournalBot(game);
+            RecordingLogger<DpptProfileTests> logger = new();
+
+            await DpptProfile.CloseJournalAsync(bot, ShortConfirm, logger, CancellationToken.None);
+            await Overworld.WaitForReadyAsync(bot.State, logger, CancellationToken.None);
+
+            Assert.Equal(["H.Start.4"], game.Sent);
+            Assert.DoesNotContain(logger.Entries, e => e.Level == LogLevel.Warning);
+        }
+
+        [Fact]
+        public async Task CloseJournal_StateNeverLeavesOne_TimesOutNamingIt()
+        {
+            JournalGame game = new(startsToClose: int.MaxValue);
+
+            var error = await Assert.ThrowsAsync<GameStateTimeoutException>(
+                () => DpptProfile.CloseJournalAsync(JournalBot(game), ShortConfirm, NullLogger.Instance, CancellationToken.None));
+
+            Assert.Contains("the journal to close", error.Message);
+            Assert.Contains("AppState = 1", error.Message);
+            Assert.Equal(["H.Start.4", "H.Start.4"], game.Sent);
         }
 
         [Fact]

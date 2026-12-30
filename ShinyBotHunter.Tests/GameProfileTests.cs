@@ -171,6 +171,15 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void OnlyDpptClosesAJournal()
+        {
+            Assert.Null(HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService()).CloseJournal);
+            Assert.Null(RsProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>())).CloseJournal);
+            Assert.NotNull(DpptProfile.CreateDp(Metadata(), new MapService(new Dictionary<int, Map>())).CloseJournal);
+            Assert.NotNull(DpptProfile.CreatePt(Metadata(), new MapService(new Dictionary<int, Map>())).CloseJournal);
+        }
+
+        [Fact]
         public void WildStartRefusalOnRsOnly_ReadTrainerIdOnHgssOnly()
         {
             var hgss = HgssProfile.Create(Metadata(), new MapService(new Dictionary<int, Map>()), new GraphService());
