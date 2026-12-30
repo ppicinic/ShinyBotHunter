@@ -1,6 +1,6 @@
 # Spec: wild shiny hunting in Platinum
 
-Status: Approved by the owner on 2026-12-30 ("Build it"). In progress on `feature/pt-wild-hunt`.
+Status: Approved by the owner on 2026-12-30 ("Build it"). Implemented on 2026-12-30 (epic #1517). See "Evidence", "What diverged" and "Not verified".
 Last updated: 2026-12-30
 Owner: Phil
 Related: [research: the Platinum spike](../research/pt-wild-hunt.md) (the source for every Platinum value here), the [Diamond and Pearl spec](dp-wild-hunt.md) and [research](../research/dp-wild-hunt.md) on `main` (merged with PR #1512, `202149f8`), [research: the starter hunt](../research/dppt-starter.md). Follow-up epic: #28 (pathfinder gaps).
@@ -47,7 +47,7 @@ Found by the QA run of 2026-12-30 (#1536), and the same on Diamond and Pearl in 
 - After `ContinueGame` on Diamond, Pearl and Platinum the launch waits for the free field or an app in state 1. On the app it sends START, confirmed by the state leaving 1, and then waits for the free field. With no journal it sends nothing.
 - START may be sent again only while the state still reads 1, which proves the press was dropped.
 - HeartGold, SoulSilver, Ruby and Sapphire are unchanged.
-- Not seen on Platinum: there the state and START are from the source.
+- Seen on Platinum in the QA run of the same day: the journal opened at seven launches, and one START closed it each time. With the clock set back to the save's own day it did not open.
 
 ## Accepted limits
 
@@ -71,7 +71,36 @@ Emulator QA runs once, on the feature tip.
 
 - **When** (owner, 2026-12-30): now, "Build it".
 - **One generator or two** (2026-12-30, a planning choice): one set of rules with a reader for each game, since the rules are the same and only the input differs.
+- **The QA save** (Q3; owner, 2026-12-30: "Yes"): the spike's `after-save-tests.SaveRAM` is in `shinybothunterqasaves\dppt` as `pt-route201.SaveRAM`.
 
-## Open questions
+## Evidence
 
-**Q3. The QA saves.** The QA scenarios need the spike's save in `shinybothunterqasaves\dppt` as `pt-route201.SaveRAM`. It is the spike's `after-save-tests.SaveRAM`, made from a copy of the owner's own Platinum save, and the owner has not said yes, so it is not copied. Nothing before the emulator QA needs it.
+Emulator QA on 2026-12-30, one run of `qa.ps1` for each grant of the Emulator gate.
+
+| Scenario | Commit | Result | What it showed |
+|---|---|---|---|
+| `dp-wild-spin:pt`, `dp-wild-run:pt` | `f9992216` | Passed | 20 battles fled, each with one Run touch |
+| `dp-wild-shiny:pt` | `f9992216` | Passed | A forced shiny parks the hunt with one Discord message and nothing pressed; fled, the hunt goes on without a save |
+| `dp-save-ordinary:pt` | `f9992216` | Passed | Caught into the party, recorded, saved, in the file |
+| `dp-save-big:pt` | `f9992216` | Passed | Caught with six in the party, found in box 1, saved, in the newer copy of the box block |
+| `dp-walk:pt` | `f9992216` | Passed | The grass to the Pokémon Center's second floor and back, with and without a battle on the way; a walk blocked by a person stops with one Discord message |
+| `dp-wild-milestone:pt` | `f9992216` | Passed | A milestone made with + ♀, the walk to its anchor, the hunt, a shiny, and Complete with its Discord message |
+| `dp-wild-rates:pt`, `:pt-repel` | `f9992216` | Passed | Starly 50 % and Bidoof 50 % by day; 40, 50 and 10 % with Kricketot after 20:00; the Repel trick |
+| `dp-wild-run`, `dp-wild-spin:p`, `dp-save-big`, `dp-walk`, `dp-wild-milestone` | `f9992216` | Passed | Diamond and Pearl on the shared code. All five failed on `0deeabb8` at the journal (#1536) |
+| `dp-wild-rates`, `dppt-starter-cycle`, `:dp` | `0deeabb8` | Passed | Before the journal fix, and not run again after it |
+
+Speed: 15.5 s an encounter with Run (10 battles) and 15.6 to 15.8 s with Spin (10 and 22), about 230 an hour. No hour-long run was made.
+
+## What diverged
+
+- The launch closes the journal (#1536). It was not in the plan, and it corrects Diamond and Pearl as well.
+- `dp-walk` has no `gate` on Platinum: a story scene takes the player in Hearthome.
+
+## Not verified
+
+- What "Accepted limits" lists as not seen on either game.
+- The change of the shares at 04:00 and at 10:00. The one at 20:00 was seen.
+- A milestone completed by a catch: the scenario completes it by lowering the amounts.
+- A walk stopped by anything but a person in the way.
+- The routes of the 45 anchors beyond Route 201's, and any side exit.
+- That the shares match the real encounters: the tests check what the bot shows.

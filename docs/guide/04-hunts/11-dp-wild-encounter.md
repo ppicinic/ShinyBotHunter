@@ -25,7 +25,7 @@ It was worked out and timed on Route 201's grass. Caves, very tall grass and wat
 
 ## On Platinum
 
-- How fast the bot hunts in Platinum has not been measured yet. The speed above is Diamond's.
+- One encounter takes about 16 s, or about 230 an hour (measured over 42 encounters with Spin and Run on Route 201, not over a whole hour).
 - The save after a catch takes about 11 s, or about 27 s when the Pokémon went to a box. The bot stops only when nothing in the game has changed for 45 s after it pressed save, not 30 s.
 
 ## Make the milestone
