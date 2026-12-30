@@ -6,6 +6,7 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
@@ -37,7 +38,7 @@ namespace ShinyBotHunter.Tests
 
         private static DpptStarterHuntSteps Steps(GameFlavor flavor, string trainerName = "Spike", string gender = "Boy", string rivalName = "Barry")
         {
-            var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata) : DpptProfile.CreateDp(Metadata);
+            var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata, new MapService(new Dictionary<int, Map>())) : DpptProfile.CreateDp(Metadata);
             var table = flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp;
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", trainerName, gender, rivalName);
             return new DpptStarterHuntSteps(new FakeBot(Task.CompletedTask, profile), table, entry, new StarterHuntConfig(), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance);
@@ -152,7 +153,7 @@ namespace ShinyBotHunter.Tests
             var pressed = new List<string>();
             var pressedAt = new List<GameSnapshot>();
             var countReads = new List<IReadOnlyList<ChainBlockRequest>>();
-            var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata) : DpptProfile.CreateDp(Metadata);
+            var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata, new MapService(new Dictionary<int, Map>())) : DpptProfile.CreateDp(Metadata);
             var bot = new FakeBot(Task.CompletedTask, profile)
             {
                 Pressed = m =>
@@ -353,7 +354,7 @@ namespace ShinyBotHunter.Tests
             var pressed = new List<string>();
             var reader = new StagedReader([Stage(0, at)]);
             reader.Advance();
-            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(Metadata))
+            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(Metadata, new MapService(new Dictionary<int, Map>())))
             {
                 Pressed = pressed.Add,
                 ChainBlocks = _ =>
@@ -411,7 +412,7 @@ namespace ShinyBotHunter.Tests
             Stopwatch clock = Stopwatch.StartNew();
             var reader = new StagedReader([Stage(0, Menu)]);
             reader.Advance();
-            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(Metadata))
+            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(Metadata, new MapService(new Dictionary<int, Map>())))
             {
                 ChainBlocks = _ =>
                 {
@@ -459,7 +460,7 @@ namespace ShinyBotHunter.Tests
             reader.Advance();
             var pressed = new List<string>();
             var pressedAt = new List<GameSnapshot>();
-            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(Metadata))
+            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(Metadata, new MapService(new Dictionary<int, Map>())))
             {
                 Pressed = m =>
                 {
@@ -824,7 +825,7 @@ namespace ShinyBotHunter.Tests
         {
             var table = flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp;
             var game = new NewSave(table, stages);
-            var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata) : DpptProfile.CreateDp(Metadata);
+            var profile = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(Metadata, new MapService(new Dictionary<int, Map>())) : DpptProfile.CreateDp(Metadata);
             var bot = new FakeBot(Task.CompletedTask, profile) { Pressed = game.Press, ChainBlocks = game.Read, State = game };
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
             return (new DpptStarterHuntSteps(bot, table, entry, Config(flavor), NullLogger<DpptStarterHuntSteps>.Instance, NullLogger<DpptNewGame>.Instance), game, bot);

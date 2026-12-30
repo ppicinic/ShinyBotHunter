@@ -26,18 +26,20 @@ namespace ShinyBotHunter.Tests
 
         private static GameProfile Dp(PokemonMetadataService metadata) => DpptProfile.CreateDp(metadata, NoMaps, milestones: Generated);
 
+        private static GameProfile Pt(PokemonMetadataService metadata) => DpptProfile.CreatePt(metadata, NoMaps);
+
         [Fact]
         public void Addresses_TestedRevision_ReturnsTheTable()
         {
             Assert.Same(DpptPointerService.Dp, Dp(Metadata).Addresses(null, 5));
-            Assert.Same(DpptPointerService.Pt, DpptProfile.CreatePt(Metadata).Addresses(null, 1));
+            Assert.Same(DpptPointerService.Pt, Pt(Metadata).Addresses(null, 1));
         }
 
         [Fact]
         public void Addresses_OtherRevision_ThrowsNamingFlavorAndRevision()
         {
             var dp = Assert.Throws<NotSupportedException>(() => Dp(Metadata).Addresses(null, 4));
-            var pt = Assert.Throws<NotSupportedException>(() => DpptProfile.CreatePt(Metadata).Addresses(null, 0));
+            var pt = Assert.Throws<NotSupportedException>(() => Pt(Metadata).Addresses(null, 0));
 
             Assert.Contains("DP revision 4", dp.Message);
             Assert.Contains("Pt revision 0", pt.Message);
@@ -47,7 +49,7 @@ namespace ShinyBotHunter.Tests
         public void Profiles_DeclareTheStarterHuntAndTheBoxRead_WithTheGen4Parser()
         {
             var shared = new GameCapabilities(
-                HasOverworldNavigation: false,
+                HasOverworldNavigation: true,
                 HasWildEncounters: true,
                 HasTraining: false,
                 HasEggs: false,
@@ -57,21 +59,21 @@ namespace ShinyBotHunter.Tests
                 HasWishmakerJirachi: false);
 
             GameProfile dp = Dp(Metadata);
-            GameProfile pt = DpptProfile.CreatePt(Metadata);
+            GameProfile pt = Pt(Metadata);
 
             Assert.Equal(GameFlavor.DP, dp.Flavor);
             Assert.Equal(GameFlavor.Pt, pt.Flavor);
-            Assert.Equal(shared with { HasOverworldNavigation = true }, dp.Capabilities);
+            Assert.Equal(shared, dp.Capabilities);
             Assert.Equal(shared, pt.Capabilities);
             Assert.IsType<Gen4PokemonParser>(dp.Parser);
             Assert.IsType<Gen4PokemonParser>(pt.Parser);
         }
 
         [Fact]
-        public void Profiles_HaveTheWildParts_PtHasNoMapsYet()
+        public void Profiles_HaveTheWildPartsAndTheMaps()
         {
             GameProfile dp = Dp(Metadata);
-            GameProfile pt = DpptProfile.CreatePt(Metadata);
+            GameProfile pt = Pt(Metadata);
             var alerts = new ShinyAlertService(null!, Options.Create(new ApplicationSettings()), NullLogger<ShinyAlertService>.Instance);
             var provider = new ServiceCollection().AddLogging().AddSingleton(new PokemonPersistenceService(null!, null!, null!)).AddSingleton(alerts).BuildServiceProvider();
 
@@ -79,6 +81,8 @@ namespace ShinyBotHunter.Tests
             {
                 Assert.IsType<DpptOverworldReader>(profile.CreateOverworldReader!(new FakeMemoryClient(), table));
                 Assert.IsType<DpptBattleEvent>(profile.CreateBattleEvent!(provider));
+                Assert.IsType<DpptNavigatorEvent>(profile.CreateNavigatorEvent!(provider));
+                Assert.Same(NoMaps, profile.Maps);
                 Assert.NotNull(profile.SaveGame);
                 Assert.NotNull(profile.Rates);
                 Assert.True(profile.TellsSeekStops);
@@ -87,18 +91,17 @@ namespace ShinyBotHunter.Tests
             }
             Assert.Equal("Diamond and Pearl have no training yet.", dp.TrainingRefusal!(DpptPointerService.Dp));
             Assert.Equal("Platinum has no training yet.", pt.TrainingRefusal!(DpptPointerService.Pt));
-            Assert.IsType<DpptNavigatorEvent>(dp.CreateNavigatorEvent!(provider));
-            Assert.Same(NoMaps, dp.Maps);
             Assert.Equal(Constant.MAP_Grass, dp.LandTileKind!(dp.Milestones![RomVersion.Diamond].Single(m => m.Id == "342-land")));
             Assert.Equal(Constant.MAP_CaveFloor, dp.LandTileKind(dp.Milestones[RomVersion.Diamond].Single(m => m.Id == "198-land")));
-            Assert.All(new object?[] { pt.CreateNavigatorEvent, pt.Maps, pt.Graph, pt.Pathfinding }, Assert.Null);
         }
 
-        [Fact]
-        public async Task Dp_FinishedHunt_WalksHomeFirst()
+        [Theory]
+        [InlineData("DP")]
+        [InlineData("Pt")]
+        public async Task FinishedHunt_WalksHomeFirst(string flavor)
         {
-            GameProfile dp = Dp(Metadata);
-            GameState state = new() { Bot = new FakeBot(Task.CompletedTask, dp), Profile = dp };
+            GameProfile profile = flavor == "DP" ? Dp(Metadata) : Pt(Metadata);
+            GameState state = new() { Bot = new FakeBot(Task.CompletedTask, profile), Profile = profile };
             state.State.Push(EventState.DecideOverworldAction);
 
             await OrchestratorEvent.FinishAsync(state);
@@ -107,12 +110,14 @@ namespace ShinyBotHunter.Tests
             Assert.True(state.CompleteAfterReturn);
         }
 
-        [Fact]
-        public void AnchorSetHere_IsForDpNotPt()
+        [Theory]
+        [InlineData("DP")]
+        [InlineData("Pt")]
+        public void AnchorSetHere_IsNotRefused(string flavor)
         {
-            Assert.Null(WildStart.AnchorRefusal(0, GameFlavor.DP, Dp(Metadata).Capabilities, GameFlavor.DP, "Route 201", null, EncounterType.Run, 3, 0));
-            Assert.Equal("Pt cannot walk to an anchor.",
-                WildStart.AnchorRefusal(0, GameFlavor.Pt, DpptProfile.CreatePt(Metadata).Capabilities, GameFlavor.Pt, "Route 201", null, EncounterType.Run, 3, 0));
+            GameProfile profile = flavor == "DP" ? Dp(Metadata) : Pt(Metadata);
+
+            Assert.Null(WildStart.AnchorRefusal(0, profile.Flavor, profile.Capabilities, profile.Flavor, "Route 201", null, EncounterType.Run, 3, 0));
         }
 
         [Theory]
@@ -120,7 +125,7 @@ namespace ShinyBotHunter.Tests
         [InlineData("Pt", 0x021BF5E8u, 0x02101D2Cu, 0x15067)]
         public async Task RateInputs_ReadTheHourAndTheRepel(string flavor, uint hour, uint anchor, int repelSteps)
         {
-            GameProfile profile = flavor == "DP" ? Dp(Metadata) : DpptProfile.CreatePt(Metadata);
+            GameProfile profile = flavor == "DP" ? Dp(Metadata) : Pt(Metadata);
             List<IReadOnlyList<ChainBlockRequest>> requests = [];
             var bot = new FakeBot(Task.CompletedTask, profile)
             {
@@ -220,7 +225,7 @@ namespace ShinyBotHunter.Tests
             string bizHawk = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
             var provider = new ServiceCollection().AddLogging().AddSingleton(Options.Create(new ApplicationSettings { BizHawkBaseDirectory = bizHawk })).BuildServiceProvider();
             List<string> pressed = [];
-            GameProfile profile = flavor == "DP" ? Dp(Metadata) : DpptProfile.CreatePt(Metadata);
+            GameProfile profile = flavor == "DP" ? Dp(Metadata) : Pt(Metadata);
             var bot = new FakeBot(Task.CompletedTask, profile) { Pressed = pressed.Add, State = new FreeField() };
 
             string? stop = await profile.SaveGame!(provider, bot);
@@ -238,7 +243,7 @@ namespace ShinyBotHunter.Tests
         public void Profiles_HaveStarterHuntSteps()
         {
             var entry = new StarterHuntEntry("copy", "Turtwig", "copy", false, "phase", "Spike", "Boy", "Barry");
-            foreach (GameProfile profile in new[] { Dp(Metadata), DpptProfile.CreatePt(Metadata) })
+            foreach (GameProfile profile in new[] { Dp(Metadata), Pt(Metadata) })
             {
                 Assert.IsType<DpptStarterHuntSteps>(profile.CreateStarterHuntSteps!(new ServiceCollection().AddLogging().BuildServiceProvider(), new FakeBot(Task.CompletedTask, profile), entry, new StarterHuntConfig()));
             }
@@ -248,7 +253,7 @@ namespace ShinyBotHunter.Tests
         public void Profiles_ExposeTheStaticEntriesAsMilestones()
         {
             GameProfile dp = Dp(Metadata);
-            GameProfile pt = DpptProfile.CreatePt(Metadata);
+            GameProfile pt = Pt(Metadata);
 
             Assert.Equal([RomVersion.Diamond, RomVersion.Pearl], dp.Milestones!.Keys.Order());
             Assert.Equal([RomVersion.Platinum], pt.Milestones!.Keys);
@@ -274,7 +279,7 @@ namespace ShinyBotHunter.Tests
             // for the macros (T5)").
             var metadata = new PokemonMetadataService(null!);
             metadata.Seed(new PokemonMetadata { Id = 387, PokemonName = "Turtwig", PokeApiName = "turtwig" });
-            GameProfile profile = flavor == "DP" ? Dp(metadata) : DpptProfile.CreatePt(metadata);
+            GameProfile profile = flavor == "DP" ? Dp(metadata) : Pt(metadata);
             byte[] raw = File.ReadAllBytes(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", file));
 
             var parsed = profile.Parser.Parse(raw);
@@ -294,7 +299,7 @@ namespace ShinyBotHunter.Tests
             const int BoxPokemonSize = 136;
             var metadata = new PokemonMetadataService(null!);
             metadata.Seed(new PokemonMetadata { Id = 387, PokemonName = "Turtwig", PokeApiName = "turtwig" });
-            GameProfile profile = flavor == "DP" ? Dp(metadata) : DpptProfile.CreatePt(metadata);
+            GameProfile profile = flavor == "DP" ? Dp(metadata) : Pt(metadata);
             byte[] boxed = File.ReadAllBytes(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", file))[..BoxPokemonSize];
             FakeMemoryClient memory = new(partySize: 0);
             memory.Place(anchor, BitConverter.GetBytes(SaveBase));
@@ -326,7 +331,7 @@ namespace ShinyBotHunter.Tests
             }
             var phase = JsonSerializer.Deserialize<PhaseInfo>(File.ReadAllText(Path.Combine(RepoPaths.AppProject, "Phases", flavor, file + ".json")))!;
             PhaseInfoService.Normalize(phase, metadata);
-            GameProfile profile = flavor == "DP" ? Dp(Metadata) : DpptProfile.CreatePt(Metadata);
+            GameProfile profile = flavor == "DP" ? Dp(Metadata) : Pt(Metadata);
 
             Assert.Equal(flavor, phase.GameName);
             var row = Assert.Single(phase.Pokemon);

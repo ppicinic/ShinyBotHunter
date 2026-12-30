@@ -13,30 +13,42 @@ namespace ShinyBotHunter.Games.Dppt
     public static class DpptProfile
     {
         private const string DpDataDirectory = ".\\data\\DP";
+        private const string PtDataDirectory = ".\\data\\Pt";
 
         public static GameProfile CreateDp(PokemonMetadataService metadata)
         {
-            DpptPointerService table = DpptPointerService.Dp;
-            MapService maps = new(DpDataDirectory, withEvents: true);
-            GraphService graph = new(DpDataDirectory, withMapsWithoutNodes: true);
-            return CreateDp(metadata, maps, graph, new PathfindingService(maps, graph, table.RunWatchX, table.RunWatchY, table.Anchor, table.MapAndTileOffset,
-                ":" + MacroRegistry.Instance.GetMacro(GameFlavor.DP, "RunHold")), MilestoneFile.Load(DpDataDirectory));
+            var (maps, graph, pathfinding) = LoadMaps(GameFlavor.DP, DpptPointerService.Dp, DpDataDirectory);
+            return CreateDp(metadata, maps, graph, pathfinding, MilestoneFile.Load(DpDataDirectory));
         }
 
         internal static GameProfile CreateDp(PokemonMetadataService metadata, MapService maps, GraphService? graph = null, PathfindingService? pathfinding = null,
             IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>>? milestones = null)
             => Create(GameFlavor.DP, DpptPointerService.Dp, 5, metadata, milestones ?? MilestoneFile.LoadStatic(DpDataDirectory, [RomVersion.Diamond, RomVersion.Pearl]), maps, graph, pathfinding);
 
-        public static GameProfile CreatePt(PokemonMetadataService metadata) => Create(GameFlavor.Pt, DpptPointerService.Pt, 1, metadata,
-            MilestoneFile.LoadStatic(".\\data\\Pt", [RomVersion.Platinum]));
+        public static GameProfile CreatePt(PokemonMetadataService metadata)
+        {
+            var (maps, graph, pathfinding) = LoadMaps(GameFlavor.Pt, DpptPointerService.Pt, PtDataDirectory);
+            return CreatePt(metadata, maps, graph, pathfinding);
+        }
+
+        internal static GameProfile CreatePt(PokemonMetadataService metadata, MapService maps, GraphService? graph = null, PathfindingService? pathfinding = null)
+            => Create(GameFlavor.Pt, DpptPointerService.Pt, 1, metadata, MilestoneFile.LoadStatic(PtDataDirectory, [RomVersion.Platinum]), maps, graph, pathfinding);
+
+        private static (MapService Maps, GraphService Graph, PathfindingService Pathfinding) LoadMaps(GameFlavor flavor, DpptPointerService table, string directory)
+        {
+            MapService maps = new(directory, withEvents: true);
+            GraphService graph = new(directory, withMapsWithoutNodes: true);
+            return (maps, graph, new PathfindingService(maps, graph, table.RunWatchX, table.RunWatchY, table.Anchor, table.MapAndTileOffset,
+                ":" + MacroRegistry.Instance.GetMacro(flavor, "RunHold")));
+        }
 
         private static GameProfile Create(GameFlavor flavor, DpptPointerService table, int testedRevision, PokemonMetadataService metadata,
-            IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones, MapService? maps = null, GraphService? graph = null, PathfindingService? pathfinding = null)
+            IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones, MapService maps, GraphService? graph, PathfindingService? pathfinding)
         {
             return new(
                 flavor,
                 new GameCapabilities(
-                    HasOverworldNavigation: maps is not null,
+                    HasOverworldNavigation: true,
                     HasWildEncounters: true,
                     HasTraining: false,
                     HasEggs: false,
@@ -60,10 +72,8 @@ namespace ShinyBotHunter.Games.Dppt
                 saveGame: (provider, bot) => DpptStarterHuntSteps.SaveAfterCatchAsync(bot, table,
                     GameContext.SaveRamFile(provider.GetRequiredService<IOptions<ApplicationSettings>>().Value.BizHawkBaseDirectory, ConsoleType.DS, bot.GameFileName),
                     provider.GetRequiredService<ILogger<DpptStarterHuntSteps>>(), CancellationToken.None),
-                createNavigatorEvent: maps is null
-                    ? null
-                    : provider => new DpptNavigatorEvent(provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync, table,
-                        provider.GetRequiredService<ILogger<DpptNavigatorEvent>>()),
+                createNavigatorEvent: provider => new DpptNavigatorEvent(provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync, table,
+                    provider.GetRequiredService<ILogger<DpptNavigatorEvent>>()),
                 trainingRefusal: _ => flavor == GameFlavor.Pt ? "Platinum has no training yet." : "Diamond and Pearl have no training yet.",
                 isPickupMember: _ => false,
                 milestones: milestones,
