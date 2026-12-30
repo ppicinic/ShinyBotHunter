@@ -1,0 +1,6 @@
+2241F0A	9500	9600	ARM9 System Bus	0	wild shiny: str r5,[sp]	w	h	0	Equal
+2241F0C	9601	9001	ARM9 System Bus	0	wild shiny: str r6,[sp,4]	w	h	0	Equal
+2241F1A	682B	1C2B	ARM9 System Bus	0	wild shiny: ldr r3,[r5]	w	h	0	Equal
+2241F1C	9E0C	0400	ARM9 System Bus	0	wild shiny: ldr r6,[sp,30h]	w	h	0	Equal
+2241F1E	9602	0C00	ARM9 System Bus	0	wild shiny: str r6,[sp,8]	w	h	0	Equal
+2241F22	FE44	FECE	ARM9 System Bus	0	wild shiny: bl lo half	w	h	0	Equal

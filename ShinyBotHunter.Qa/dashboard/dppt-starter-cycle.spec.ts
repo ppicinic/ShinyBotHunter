@@ -1,7 +1,7 @@
 // pt-starter-cycle and dp-starter-cycle (docs/specs/dppt-starter-hunt.md FR-4, FR-12, FR-13, FR-14, FR-22, NFR-1, NFR-3, QA;
 // #783). QA_DPPT_VARIANT `pt` (the default: Pt-Cycle from Pt-Starter with dppt.pt-briefcase) or `dp` (D-Cycle from D-Starter
 // with dppt.d-lakefront). `<handle>1` holds the staged save and is marked made, so the hunt continues it. First, Launch Bot +
-// Continue on `<handle>1` reaches the anchor and the card offers no action (FR-4, FR-22). Then three Starts, one per
+// Continue on `<handle>1` reaches the anchor and the card offers only Wild Encounter (FR-4, FR-22). Then three Starts, one per
 // starter, each under its `QA <flavor> <starter>` milestone at the shipped one's static entry, with the entry Spike / Boy /
 // Barry and recording name `<handle>`; each runs to 10 legality lines of that starter, then is cancelled. Asserts 30 times
 // and 30 legality lines, the chosen starter every time, 30 different PIDs and 30 rows (NFR-3); no stop and no new save;
@@ -16,6 +16,7 @@ import {
   startStarterHunt, TIMES, waitHunt, type Flavor, type Legality, type Screen, type Starter, type Times
 } from './dppt-starter'
 import { assertLocalStores, cardWindow, subscribe, teardown } from './milestones'
+import { ACTION, offered } from './rs-wild'
 import { MINUTE, saveOf, shutdown, startFrame, type Frame } from './static'
 
 const VARIANT = dpptVariant(['pt', 'dp'] as const)
@@ -36,12 +37,12 @@ const median = (v: number[]): number => {
   return s.length % 2 === 1 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
 }
 
-/** FR-4 and FR-22: Launch Bot + Continue on the copy reaches the anchor tile, and the bot is offered no action; then one Cancel. */
+/** FR-4 and FR-22: Launch Bot + Continue on the copy reaches the anchor tile, and the bot is offered only Wild Encounter; then one Cancel. */
 async function launchAndContinue(admin: Page, pages: Record<string, Page>): Promise<void> {
   const card = await launchDppt(admin, G.flavor, COPY, ANCHOR)
   const actions = await rest('GET', 'bot/getBotActions/0')
-  expect([actions.status, actions.json], 'the actions offered to a bot on this flavor').toEqual([200, []])
-  await expect(card.getByRole('button', { name: 'Run', exact: true }), 'the card offers an action').toHaveCount(0)
+  expect([actions.status, actions.json?.map((a: { name: string }) => a.name)], 'the actions offered to a bot on this flavor').toEqual([200, [ACTION]])
+  await expect(offered(card), 'the card shows the Wild Encounter form').toBeVisible({ timeout: MINUTE })
   await shotAll('01-continued', pages)
   await card.getByRole('button', { name: 'Cancel', exact: true }).click()
   await card.getByRole('button', { name: 'Yes', exact: true }).click()

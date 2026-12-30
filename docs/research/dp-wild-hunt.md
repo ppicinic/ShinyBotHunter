@@ -368,6 +368,24 @@ Run on 2026-12-29 for the live encounter rates (#1487), in a run granted by the 
 
 Not run: these two reads on Pearl, a second boot, a lead whose level lets part of the wild Pokémon through, Keen Eye or Intimidate.
 
+## The journal on Continue
+
+Run on 2026-12-30, after five QA scenarios stopped at "Launch Bot + Continue". One EmuHawk at a time at normal speed, clock fixed, QA's `d-route201` save (last journal entry 2026-12-28) on copies of Diamond and Pearl.
+
+| Game | Clock | After `ContinueGame` |
+|---|---|---|
+| Diamond | 2026-12-28 23:30 | No journal, the free field within 0.1 s of the macro's end |
+| Diamond | 2026-12-29 23:00 | The same |
+| Diamond | 2026-12-30 12:00 | The journal, three runs of three with a START after it, held 1 or 4 frames |
+| Pearl | 2026-12-30 12:00 | The journal, one run |
+
+- With the journal open, the app at `[slots + 4]` had overlay 67 (`+0x0C`) and state 1 (`+0x14`). It read so when the macro ended and stayed so for 15 s with nothing pressed: the launch never gets past it by itself. A screenshot shows the page "Dec. 28 Monday".
+- One START closed it, on all four presses: state 1 to 4 on the first read after the press (0.1 to 0.2 s), the app gone after 0.3 to 0.4 s, the free field after 1.8 to 1.9 s, on the save's own tile. No press was dropped.
+- Read from the Platinum decompilation, not Diamond's: `Journal_CheckOpenOnContinue` opens it when the player has the journal and its newest entry is two or more days from the clock's date, or from another year. State 1 takes input; START closes from any page, A turns the page, B turns back and closes only from the first.
+- **Platinum was not seen in this spike.** It was the same day, in the bot's QA run: the journal opened at seven launches of a save from two days before, and one START closed it each time. In the spike, QA's `pt-boxes` save has no journal and reached the free field. With the journal's flag set in RAM the game reset itself, with and without a dated entry written beside it; the cause was not found, and that is not a state a real save has.
+
+The rig is `ShinyBotHunter.Qa/dashboard/qa-runs/20261230-journal-spike/` (not committed): `probe.py` sends the macro, logs each change of the app and presses START once; `ptflag.py` is the Platinum attempt.
+
 ## Game data
 
 All of this was decoded from the ROM copy by the spike's scripts. The header table itself was taken from the decompilation's `map_header.c`, since it lives in the game's code and not in a file.

@@ -2,7 +2,7 @@ import * as fs from 'fs'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { backendLines, backendLog, clearMacro, dashboardState, runMacro, shotAll, step } from './driver'
 import {
-  anchoredMilestone, armAndPark, checkBattle, checkRows, ENCOUNTER, flee, OVER, parseEncounter, resume, waitDp, walkTo, WALKING, withHunt, writeRepel
+  anchoredMilestone, armAndPark, checkBattle, checkRows, ENCOUNTER, flee, GAME, OVER, parseEncounter, resume, waitDp, walkTo, WALKING, withHunt, writeRepel
 } from './dp-wild'
 import { readTile } from './dppt-starter'
 import {
@@ -11,23 +11,24 @@ import {
 import { battles, offered, startWild } from './rs-wild'
 import { MINUTE, saveOf, shutdown } from './static'
 
-const HANDLE = 'D-Milestone'
-const ROUTE_201 = { location: '342-land', place: 'Route 201 - Grass', name: 'QA DP Route 201', species: 'Starly', seededFemale: 'starly;f', amount: 2 }
-const MINE = { location: '198-land', place: 'Oreburgh Mine B1F - Cave', name: 'QA DP Mine', species: 'Geodude', seededFemale: null, amount: 1 }
-const SANDGEM = { name: 'QA DP Sandgem', tile: { map: 418, x: 177, y: 843 } }
+const HANDLE = `${GAME.handle}-Milestone`
+const ROUTE_201 = { location: '342-land', place: 'Route 201 - Grass', name: `QA ${GAME.flavor} Route 201`, species: 'Starly', seededFemale: 'starly;f', amount: 2 }
+const MINE = { location: '198-land', place: 'Oreburgh Mine B1F - Cave', name: `QA ${GAME.flavor} Mine`, species: 'Geodude', seededFemale: null, amount: 1 }
+const SANDGEM = { name: `QA ${GAME.flavor} Sandgem`, tile: { map: 418, x: 177, y: 843 } }
 
 const ANCHOR = { map: 342, x: 143, y: 844 }
-const RUN_MACRO = 'M.Right.148.35450736:H.B.1;M.Left.138.35450736'
+const RUN_MACRO = `M.Right.148.${GAME.xPosition}:H.B.1;M.Left.138.${GAME.xPosition}`
 const AWAY = { map: 342, x: 156, y: 844 }
-const HOME_MACRO = 'M.Left.143.35450736:H.B.1'
-const MOST_BATTLES = 20
+const HOME_MACRO = `M.Left.143.${GAME.xPosition}:H.B.1`
+const MOST_BATTLES = 30
 const FEMALE_BELOW = 127
+const PRESETS = ['None (all 0)', 'LivingDex (male sprites)', 'LivingDex (female sprites)', ...(GAME.flavor === 'DP' ? ['Version exclusives'] : [])]
 
 type Made = typeof ROUTE_201 | typeof MINE
 type EditorRow = { name: string; formCode: string; requireForm: boolean }
-type StoredRow = { Name: string; SpeciesId: number; Amount: number; FormCode: string; RequireSpecificForm: boolean; Gender?: 1 | 2 }
+type StoredRow = { Name: string; SpeciesId: number; Amount: number; FormCode: string; RequireSpecificForm: boolean; Hidden?: boolean; Gender?: 1 | 2 }
 
-const storedRows = (name: string): StoredRow[] => milestoneDoc('DP', name).Pokemon
+const storedRows = (name: string): StoredRow[] => milestoneDoc(GAME.flavor, name).Pokemon
 
 async function makeInTheEditor(admin: Page, { location, place, name, species, seededFemale, amount }: Made): Promise<void> {
   const milestones = admin.getByRole('heading', { name: 'Select Milestone', exact: true }).locator('xpath=following-sibling::div[1]').locator('select').nth(1)
@@ -41,6 +42,9 @@ async function makeInTheEditor(admin: Page, { location, place, name, species, se
 
   await admin.getByRole('button', { name: 'New from game data', exact: true }).click()
   await admin.locator(`select:has(option[value="${location}"])`).selectOption(location)
+  const preset = admin.locator('select:has(option[value="LivingDexFemale"])')
+  await expect(preset, 'the preset a new milestone starts with').toHaveValue('LivingDex')
+  await expect(preset.locator('option'), `the presets ${GAME.flavor} offers`).toHaveText(PRESETS)
   await expect(nameInput, `${location}: the name is prefilled`).toHaveValue(place)
   await expect.poll(() => indexOf(anyForm), { message: `${location}: a ${species} row`, timeout: 30_000 }).toBeGreaterThan(-1)
   if (seededFemale) {
@@ -53,7 +57,7 @@ async function makeInTheEditor(admin: Page, { location, place, name, species, se
   await expect(added.getByText('♀', { exact: true }), `+ ♀ adds ${species}'s female row last`).toBeVisible()
   await added.locator('td').nth(3).locator('input').fill(String(amount))
   await nameInput.fill(name)
-  claimMilestone('DP', name)
+  claimMilestone(GAME.flavor, name)
   await admin.getByRole('button', { name: 'Save Milestone', exact: true }).click()
   await expect(admin.getByText(`Saved "${name}" successfully`, { exact: true })).toBeVisible({ timeout: 30_000 })
   await expect(milestones, `the editor selects ${name} after its Save`).toHaveValue(name, { timeout: 30_000 })
@@ -75,24 +79,24 @@ const progressOf = async (page: Page, names: string[]): Promise<(string | undefi
 
 async function makeMilestones(admin: Page, app: ElectronApplication): Promise<Record<string, Page>> {
   await admin.getByRole('button', { name: 'Milestone Editor', exact: true }).click()
-  await admin.getByRole('heading', { name: 'Select Milestone', exact: true }).locator('xpath=following-sibling::div[1]').locator('select').first().selectOption('DP')
-  await expect(admin.getByRole('button', { name: 'New from game data', exact: true }), 'Diamond and Pearl\'s locations').toBeEnabled({ timeout: 30_000 })
+  await admin.getByRole('heading', { name: 'Select Milestone', exact: true }).locator('xpath=following-sibling::div[1]').locator('select').first().selectOption(GAME.flavor)
+  await expect(admin.getByRole('button', { name: 'New from game data', exact: true }), `${GAME.flavor}'s locations`).toBeEnabled({ timeout: 30_000 })
   await makeInTheEditor(admin, ROUTE_201)
   await shotAll('01-editor-route-201', { admin })
   await makeInTheEditor(admin, MINE)
   await shotAll('02-editor-mine', { admin })
 
-  expect(milestoneDoc('DP', ROUTE_201.name).Location, `${ROUTE_201.name}'s location`).toBe(ROUTE_201.location)
+  expect(milestoneDoc(GAME.flavor, ROUTE_201.name).Location, `${ROUTE_201.name}'s location`).toBe(ROUTE_201.location)
   expect(storedRows(ROUTE_201.name).filter((r) => r.FormCode === 'starly;f').map((r) => [r.Name, r.Amount, r.RequireSpecificForm]), 'one female Starly row, by its look')
     .toEqual([['Starly', 2, true]])
-  expect(milestoneDoc('DP', MINE.name).Location, `${MINE.name}'s location`).toBe(MINE.location)
+  expect(milestoneDoc(GAME.flavor, MINE.name).Location, `${MINE.name}'s location`).toBe(MINE.location)
   expect(storedRows(MINE.name).filter((r) => r.Gender !== undefined).map((r) => [r.Name, r.Gender, r.Amount, r.RequireSpecificForm]), 'one female Geodude row, by its gender')
     .toEqual([['Geodude', 2, 1, false]])
 
   const pages: Record<string, Page> = {}
   for (const [key, name, file] of [['card', ROUTE_201.name, 'card.webm'], ['mine', MINE.name, 'card-2.webm']] as const) {
-    expect((await subscribe({ game: 'DP', phase: name, gameName: HANDLE, followsHunt: false })).status, `subscribe ${name}`).toBe(200)
-    pages[key] = await cardWindow(app, `DP — ${name} (${HANDLE})`, file)
+    expect((await subscribe({ game: GAME.flavor, phase: name, gameName: HANDLE, followsHunt: false })).status, `subscribe ${name}`).toBe(200)
+    pages[key] = await cardWindow(app, `${GAME.flavor} — ${name} (${HANDLE})`, file)
   }
   await expect.poll(() => progressOf(pages.card, ['starly', 'starly ♂', 'starly ♀']), { message: 'the caught female counts for the any-form and the female row, not for the male one', timeout: 30_000 })
     .toEqual(['1/3', '0/3', '1/2'])
@@ -106,16 +110,16 @@ const starlyMet = (from: number): { all: number; female: number } => {
   return { all: met.length, female: met.filter((e) => (parseInt(e.pid, 16) & 0xff) < FEMALE_BELOW).length }
 }
 
-test('D-Milestone: a milestone made with + ♀, the walk to its anchor, the hunt, a shiny, and the walk home when it completes', async () => {
+test(`${HANDLE}: a milestone made with + ♀, the walk to its anchor, the hunt, a shiny, and the walk home when it completes`, async () => {
   test.setTimeout(30 * MINUTE)
   const before = (): void => {
     anchoredMilestone(HANDLE, SANDGEM.name, SANDGEM.tile)
-    seedCaught('DP', HANDLE, ROUTE_201.name, [
+    seedCaught(GAME.flavor, HANDLE, ROUTE_201.name, [
       { species: 396, name: 'Starly', formCode: 'starly;f', gender: 2, n: 1 },
       { species: 74, name: 'Geodude', formCode: 'geodude', gender: 2, n: 2 }
     ])
   }
-  await withHunt(HANDLE, 'D-Starter.nds', { cheat: true, before, open: makeMilestones }, async (s) => {
+  await withHunt(HANDLE, GAME.rom, { cheat: true, before, open: makeMilestones }, async (s) => {
     await walkTo(s, SANDGEM.name, SANDGEM.tile)
     await shotAll('03-in-sandgem', s.pages)
 
@@ -150,19 +154,19 @@ test('D-Milestone: a milestone made with + ♀, the walk to its anchor, the hunt
     const { shiny } = await armAndPark(s, false, at)
     await flee()
     await writeRepel(100)
-    await runMacro(`M.Right.${AWAY.x}.35450736:H.B.1`)
+    await runMacro(`M.Right.${AWAY.x}.${GAME.xPosition}:H.B.1`)
     await clearMacro()
-    await expect.poll(() => readTile('DP'), { message: 'the player 13 tiles from the anchor', timeout: 10_000, intervals: [250] }).toEqual(AWAY)
+    await expect.poll(() => readTile(GAME.flavor), { message: 'the player 13 tiles from the anchor', timeout: 10_000, intervals: [250] }).toEqual(AWAY)
     const emptied = storedRows(ROUTE_201.name).map((r): MilestoneRow =>
-      ({ name: r.Name, speciesId: r.SpeciesId, amount: 0, formCode: r.FormCode, requireSpecificForm: r.RequireSpecificForm, gender: r.Gender }))
-    expect((await putMilestone({ game: 'DP', name: ROUTE_201.name, location: ROUTE_201.location, gameFiles: [], archived: false, pokemon: emptied })).status, 'every amount saved as 0').toBe(200)
+      ({ name: r.Name, speciesId: r.SpeciesId, amount: 0, formCode: r.FormCode, requireSpecificForm: r.RequireSpecificForm, hidden: r.Hidden, gender: r.Gender }))
+    expect((await putMilestone({ game: GAME.flavor, name: ROUTE_201.name, location: ROUTE_201.location, gameFiles: [], archived: false, pokemon: emptied })).status, 'every amount saved as 0').toBe(200)
 
     const walks = backendLines(WALKING).length
     await resume(s, false)
     const home = WALKING.exec(await waitDp(WALKING, walks + 1, MINUTE, 'the walk home'))!
     expect([home[1], home[4]], 'the walk home').toEqual(['Route 201 (143, 844)', HOME_MACRO])
     await expect.poll(async () => (await dashboardState())?.eventState, { message: 'the hunt is Complete', timeout: 2 * MINUTE, intervals: [1000] }).toBe('Complete')
-    expect(await readTile('DP'), 'the player is back on the anchor').toEqual(ANCHOR)
+    expect(await readTile(GAME.flavor), 'the player is back on the anchor').toEqual(ANCHOR)
     await expect.poll(async () => (await milestoneMessages(at)).length, { message: 'the milestone message', timeout: MINUTE, intervals: [5000] }).toBeGreaterThan(0)
     const messages = await milestoneMessages(at)
     expect(messages.map((m) => m.endsWith(`${ROUTE_201.name} is complete on ${HANDLE}.`)), `one milestone message: ${JSON.stringify(messages)}`).toEqual([true])

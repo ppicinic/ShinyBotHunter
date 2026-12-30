@@ -494,7 +494,7 @@ The cheat files and Toggle All Cheats stay, as the owner allowed. How the key ge
 It was proven on the emulator on 2026-12-29 with EmuHawk never in front: the cheat went on and off, 17 other keys sent through the pipe did nothing, and the bot's button and touch macros worked with the bindings empty. Real typing and clicks at the PC were not tried.
 
 ### Consequences
-- The Diamond scenarios do not need EmuHawk in front. They still need the desktop unlocked for the recording.
+- The Diamond scenarios do not need EmuHawk in front. They still need the desktop unlocked for the recording. The Platinum scenarios (2026-12-30, #1525) send the key the same way.
 - The HGSS and RS scenarios still focus EmuHawk and press Ctrl+Shift+F12, so what the older section says about focus stays true for them until #1436 moves them over.
 - Nothing is added to `ShinyBotHunter/`, ApiHawk or the fork.
 - A killed run can leave the config copy behind. The next start refuses it, naming the file.

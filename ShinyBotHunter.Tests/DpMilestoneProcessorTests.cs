@@ -18,10 +18,12 @@ namespace ShinyBotHunter.Tests
         private const string HouseLand = "423-land";
         private const string HouseSurf = "423-surf";
         private const int Pikachu = 25, Pichu = 172, Zubat = 41, Psyduck = 54, Gastly = 92, Goldeen = 118, Magikarp = 129, Gyarados = 130;
-        private const int Starly = 396, Staravia = 397, Bidoof = 399, Bibarel = 400, Bonsly = 438, MimeJr = 439;
+        private const int Starly = 396, Staravia = 397, Bidoof = 399, Bibarel = 400, Kricketot = 401, Bonsly = 438, MimeJr = 439;
 
         private static readonly string Fixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokediamond");
+        private static readonly string PlatinumFixture = Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokeplatinum");
         private static readonly string Committed = Path.Combine(RepoPaths.AppProject, "Data", "DP");
+        private static readonly string CommittedPlatinum = Path.Combine(RepoPaths.AppProject, "Data", "Pt");
 
         [Fact]
         public async Task Route201_IsStarlyAndBidoof()
@@ -58,6 +60,41 @@ namespace ShinyBotHunter.Tests
 
             Assert.All(milestones.Values, list => Assert.Equal(new Anchor(342, 143, 844, 5, 0), list[0].Anchor));
             Assert.Contains("Land anchors: run left-right 1, run up-down 0, spin 0, none 0", report);
+        }
+
+        [Fact]
+        public async Task Platinum_Route201_IsStarlyBidoofAndKricketot()
+        {
+            var (milestones, report) = await Generate(ReadPlatinum());
+
+            Assert.Equal([RomVersion.Platinum], milestones.Keys);
+            var route = Assert.Single(milestones[RomVersion.Platinum]);
+            Assert.Equal("Route 201 - Grass", route.Name);
+            Assert.Equal([Starly, Bidoof, Kricketot], route.Slots.Select(slot => slot.Species).Distinct().Order());
+            Assert.Equal((2, 3), (route.Slots.Min(slot => slot.MinLevel), route.Slots.Max(slot => slot.MaxLevel)));
+            Assert.Equal([Starly, Starly, Kricketot], route.Slots.Where(slot => slot.Index == 2).Select(slot => slot.Species));
+            Assert.Equal([Kricketot, Bidoof, Bidoof], route.Slots.Where(slot => slot.Index == 3).Select(slot => slot.Species));
+            Assert.DoesNotContain("Only in", report);
+        }
+
+        [Fact]
+        public async Task Platinum_Route201_AnchorIsALeftRightRun()
+        {
+            var (milestones, _) = await Generate(ReadPlatinum());
+
+            var route = Assert.Single(milestones[RomVersion.Platinum]);
+            Assert.Equal(new Anchor(route.Maps[0], 143, 844, 5, 0), route.Anchor);
+        }
+
+        [Fact]
+        public async Task PlaceWithoutAnchor_IsReportedWithItsReason()
+        {
+            var data = PokediamondReader.Read(Fixture) with { WithoutAnchor = new() { [342] = "left out for the test" } };
+
+            var (milestones, report) = await Generate(data);
+
+            Assert.All(milestones.Values, list => Assert.Null(list[0].Anchor));
+            Assert.Contains("none: 342-land Route 201: left out for the test", report);
         }
 
         [Fact]
@@ -106,6 +143,18 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void Platinum_SurfAndRods_LevelsAndWeights()
+        {
+            var milestones = MilestoneFile.Load(CommittedPlatinum);
+            Slot SlotAt(string id, int index) => Find(milestones, RomVersion.Platinum, id).Slots[index];
+
+            Assert.Equal(new Slot(0, Psyduck, 20, 30, 60, SlotCondition.None), SlotAt("356-surf", 0));
+            Assert.Equal(new Slot(0, Magikarp, 4, 6, 60, SlotCondition.None), SlotAt("356-oldrod", 0));
+            Assert.Equal(new Slot(1, Goldeen, 15, 20, 40, SlotCondition.None), SlotAt("356-goodrod", 1));
+            Assert.Equal(new Slot(2, Gyarados, 40, 55, 15, SlotCondition.None), SlotAt("356-superrod", 2));
+        }
+
+        [Fact]
         public async Task EqualMaps_AreOneMilestone()
         {
             var (milestones, _) = await GenerateWithRoute209();
@@ -151,22 +200,39 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(new Anchor(198, 13, 4, 5, 0), mine.Anchor);
             Assert.Equal(Constant.MAP_CaveFloor, maps.GetMap(198)[4, 13]);
-            var (toCenter, back) = await ToACenterAndBack(maps, 198, 13, 4);
+            var (toCenter, back) = await ToACenterAndBack(Committed, maps, 198, 13, 4);
             Assert.NotNull(toCenter);
             Assert.NotNull(back);
         }
 
         [Fact]
-        public void Committed_EveryAnchorsRun_IsOnItsLocationsGround()
+        public async Task Platinum_OreburghMine_RunsOnItsCaveFloor()
         {
-            var maps = new MapService(Committed);
-            var landTileKind = DpptProfile.CreateDp(new PokemonMetadataService(null!), maps).LandTileKind!;
+            var mine = Find(MilestoneFile.Load(CommittedPlatinum), RomVersion.Platinum, "198-land");
+            var maps = new MapService(CommittedPlatinum);
 
-            Assert.All(MilestoneFile.Load(Committed).Values, list =>
+            Assert.Equal(new Anchor(198, 12, 7, 8, 0), mine.Anchor);
+            Assert.Equal(Constant.MAP_CaveFloor, maps.GetMap(198)[7, 12]);
+            var (toCenter, back) = await ToACenterAndBack(CommittedPlatinum, maps, 198, 12, 7);
+            Assert.NotNull(toCenter);
+            Assert.NotNull(back);
+        }
+
+        [Theory]
+        [InlineData("DP", 45, 41)]
+        [InlineData("Pt", 45, 45)]
+        public void Committed_EveryAnchorsRun_IsOnItsLocationsGround(string game, int with, int without)
+        {
+            string directory = game == "DP" ? Committed : CommittedPlatinum;
+            var maps = new MapService(directory);
+            var metadata = new PokemonMetadataService(null!);
+            var landTileKind = (game == "DP" ? DpptProfile.CreateDp(metadata, maps) : DpptProfile.CreatePt(metadata, maps)).LandTileKind!;
+
+            Assert.All(MilestoneFile.Load(directory).Values, list =>
             {
                 var land = list.Where(milestone => milestone.Modality == Modality.Land).ToList();
                 var anchored = land.Where(milestone => milestone.Anchor is not null).ToList();
-                Assert.Equal((45, 41), (anchored.Count, land.Count - anchored.Count));
+                Assert.Equal((with, without), (anchored.Count, land.Count - anchored.Count));
                 Assert.All(anchored, milestone =>
                 {
                     var anchor = milestone.Anchor!;
@@ -187,15 +253,17 @@ namespace ShinyBotHunter.Tests
 
             Assert.Null(fuegoIronworks.Anchor);
             Assert.Equal(Constant.MAP_Grass, maps.GetMap(204)[y, x]);
-            var (toCenter, back) = await ToACenterAndBack(maps, 204, x, y);
+            var (toCenter, back) = await ToACenterAndBack(Committed, maps, 204, x, y);
             Assert.NotNull(toCenter);
             Assert.Null(back);
         }
 
-        [Fact]
-        public void Committed_PlacesTheWalkCannotReallyReach_HaveNoAnchor()
+        [Theory]
+        [InlineData("DP")]
+        [InlineData("Pt")]
+        public void Committed_PlacesTheWalkCannotReallyReach_HaveNoAnchor(string game)
         {
-            Assert.All(MilestoneFile.Load(Committed).Values, list =>
+            Assert.All(MilestoneFile.Load(game == "DP" ? Committed : CommittedPlatinum).Values, list =>
             {
                 Assert.All(new[] { "225-land", "245-land", "246-land", "247-land", "248-land" }, id => Assert.Null(list.Single(milestone => milestone.Id == id).Anchor));
                 Assert.Equal(new Anchor(244, 32, 66, 4, 0), list.Single(milestone => milestone.Id == "244-land").Anchor);
@@ -214,31 +282,60 @@ namespace ShinyBotHunter.Tests
                 GoalPresets.Entries(GoalPreset.VersionExclusives, RomVersion.Pearl, milestones, metadata).Select(entry => (int)entry.Species));
         }
 
-        [Fact]
-        public void Committed_TrophyGarden_HasPichuAndPikachu()
+        [Theory]
+        [InlineData("DP")]
+        [InlineData("Pt")]
+        public void Committed_TrophyGarden_HasPichuAndPikachu(string game)
         {
-            Assert.All(MilestoneFile.Load(Committed).Values, list =>
+            Assert.All(MilestoneFile.Load(game == "DP" ? Committed : CommittedPlatinum).Values, list =>
                 Assert.Superset(new HashSet<int> { Pikachu, Pichu }, list.Single(milestone => milestone.Id == "287-land").Slots.Select(slot => slot.Species).ToHashSet()));
         }
 
-        private static async Task<(IEnumerable<NodePoint>? ToCenter, IEnumerable<NodePoint>? Back)> ToACenterAndBack(MapService maps, int map, int x, int y)
+        [Fact]
+        public void Platinum_GreatMarsh_IsLeftOut()
         {
-            var search = new GraphSearch(maps, new GraphService(Committed, withMapsWithoutNodes: true), new TileSearch(maps));
+            Assert.DoesNotContain(MilestoneFile.Load(CommittedPlatinum)[RomVersion.Platinum].SelectMany(milestone => milestone.Maps), map => map is >= 504 and <= 509);
+        }
+
+        [Fact]
+        public void Platinum_LakeVerity_IsTwoPlaces()
+        {
+            var milestones = MilestoneFile.Load(CommittedPlatinum);
+            var before = Find(milestones, RomVersion.Platinum, "311-land");
+            var after = Find(milestones, RomVersion.Platinum, "312-land");
+
+            Assert.Equal(("Lake Verity (before Saturn at Lake Valor) - Grass", new Anchor(311, 48, 46, 1, 0)), (before.Name, before.Anchor));
+            Assert.Equal(("Lake Verity (after Saturn at Lake Valor) - Grass", new Anchor(312, 48, 46, 1, 0)), (after.Name, after.Anchor));
+            Assert.All(new[] { ("311-surf", "Surf"), ("311-oldrod", "Old Rod"), ("311-goodrod", "Good Rod"), ("311-superrod", "Super Rod") }, water =>
+            {
+                var place = Find(milestones, RomVersion.Platinum, water.Item1);
+                Assert.Equal([311, 312], place.Maps);
+                Assert.Equal($"Lake Verity - {water.Item2}", place.Name);
+            });
+        }
+
+        private static async Task<(IEnumerable<NodePoint>? ToCenter, IEnumerable<NodePoint>? Back)> ToACenterAndBack(string directory, MapService maps, int map, int x, int y)
+        {
+            var search = new GraphSearch(maps, new GraphService(directory, withMapsWithoutNodes: true), new TileSearch(maps));
             var toCenter = await search.FindNodePath(map, x, y, new Capability(), 0, point => point.Node.IsPokemonCenter);
             var center = toCenter!.Last().Node;
             return (toCenter, await search.FindNodePath(center.MapId, center.X, center.Y, map, x, y, new Capability(), 0, startInternalId: true));
         }
 
+        private static DpMapProcessor.GameData ReadPlatinum() => PokeplatinumReader.Read(PlatinumFixture) with { BlockedTiles = [] };
+
         private static Milestone Find(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> milestones, RomVersion version, string id)
             => milestones[version].Single(milestone => milestone.Id == id);
 
-        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> Generate(string checkout)
+        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> Generate(string checkout) => await Generate(PokediamondReader.Read(checkout));
+
+        private static async Task<(IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Milestones, string Report)> Generate(DpMapProcessor.GameData data)
         {
             string output = Path.Combine(Path.GetTempPath(), "dpmilestones-" + Guid.NewGuid().ToString("N"));
             try
             {
-                new DpMapProcessor(checkout, output).Generate();
-                string report = await new DpMilestoneProcessor(checkout, output).Generate();
+                new DpMapProcessor(data, output).Generate();
+                string report = await new DpMilestoneProcessor(data, output).Generate();
                 return (MilestoneFile.Load(output), report);
             }
             finally

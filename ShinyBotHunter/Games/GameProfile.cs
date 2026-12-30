@@ -75,6 +75,8 @@ namespace ShinyBotHunter.Games
 
         public bool TellsSeekStops { get; init; }
 
+        public Func<IBot, ILogger, CancellationToken, Task>? CloseJournal { get; init; }
+
         public GameProfile(
             GameFlavor flavor,
             GameCapabilities capabilities,

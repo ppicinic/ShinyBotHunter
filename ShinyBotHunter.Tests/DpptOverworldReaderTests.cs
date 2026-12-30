@@ -94,14 +94,42 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void HopsMembers_AreNotMappedOnPlatinum()
+        public async Task Platinum_MapTileAndFacing_ReadFromTheResearchBytes()
+        {
+            FakeMemoryClient memory = new();
+            memory.Place(0x02101D2C, BitConverter.GetBytes(TopApp));
+            memory.Place(TopApp + 0xE274, BitConverter.GetBytes(342));
+            memory.Place(TopApp + 0xE278, BitConverter.GetBytes(-1));
+            memory.Place(TopApp + 0xE27C, BitConverter.GetBytes(149));
+            memory.Place(TopApp + 0xE280, BitConverter.GetBytes(844));
+            memory.Place(0x021C07DC, BitConverter.GetBytes(Fs));
+            memory.Place(Fs + 0x3C, BitConverter.GetBytes(Avatar));
+            memory.Place(Avatar + 0x30, BitConverter.GetBytes(MapObject));
+            memory.Place(MapObject + 0x28, BitConverter.GetBytes(2));
+            DpptOverworldReader reader = new(memory, DpptPointerService.Pt);
+
+            ushort mapId = await reader.GetMapIdAsync(CancellationToken.None);
+            (short X, short Y) tile = await reader.GetPositionAsync(CancellationToken.None);
+            Direction facing = await reader.GetFacingAsync(CancellationToken.None);
+
+            Assert.Equal(342, mapId);
+            Assert.Equal((149, 844), tile);
+            Assert.Equal(Direction.Left, facing);
+        }
+
+        [Fact]
+        public async Task Platinum_HourAndRepelSteps_AreReadFromTheirBytes()
         {
             DpptPointerService table = DpptPointerService.Pt;
+            FakeMemoryClient memory = new();
+            memory.Place(0x021BF5E8, BitConverter.GetBytes(12));
+            memory.Place(0x02101D2C, BitConverter.GetBytes(TopApp));
+            memory.Place(TopApp + 0x15067, [100]);
 
-            Assert.Throws<NotSupportedException>(() => table.FacingHops);
-            Assert.Throws<NotSupportedException>(() => table.BattleSetupFlagsHops);
-            Assert.Throws<NotSupportedException>(() => table.WildPartyHops);
-            Assert.Throws<NotSupportedException>(() => table.BattleMenuHops);
+            ChainBlockResult[] read = await memory.ReadChainBlocksAsync([new(table.ClockHour, [], 4), new(table.Anchor, [table.RepelSteps], 1)]);
+
+            Assert.Equal(12, BitConverter.ToInt32(read[0].Bytes));
+            Assert.Equal([100], read[1].Bytes);
         }
     }
 }

@@ -4,6 +4,7 @@ using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Macro;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Pokedex;
 
 namespace ShinyBotHunter.Tests
@@ -126,7 +127,7 @@ namespace ShinyBotHunter.Tests
         private static (DpptNewGame NewGame, Game Game) Make(DpptPointerService? table = null)
         {
             var game = new Game();
-            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(new PokemonMetadataService(null!)))
+            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())))
             {
                 ChainBlocks = game.Read,
                 Pressed = game.Press,
@@ -322,7 +323,7 @@ namespace ShinyBotHunter.Tests
         public async Task YesNo_NotOnYes_StopsWithNoPress()
         {
             var game = new Game();
-            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(new PokemonMetadataService(null!)))
+            var bot = new FakeBot(Task.CompletedTask, DpptProfile.CreatePt(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>())))
             {
                 ChainBlocks = game.Read,
                 Pressed = m => { game.Press(m); if (m == Macro("NewGameQuestion")) game.List = 1; },

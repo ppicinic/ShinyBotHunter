@@ -45,6 +45,10 @@ namespace ShinyBotHunter.Tests
             [RomVersion.Diamond] = [Land(Zubat, Chansey, Geodude, Unown, Murkrow)],
             [RomVersion.Pearl] = [Land(Zubat, Chansey, Geodude, Unown, Misdreavus)]
         };
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> PtLand = new Dictionary<RomVersion, IReadOnlyList<Milestone>>
+        {
+            [RomVersion.Platinum] = [Land(Zubat, Chansey, Geodude, Unown)]
+        };
 
         private static Milestone Land(params int[] species)
             => new([1], Modality.Land, true, [.. species.Select((s, i) => new Slot(i, s, 5, 5, 20, SlotCondition.None))], []);
@@ -249,10 +253,12 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData(RomVersion.Diamond)]
         [InlineData(RomVersion.Pearl)]
-        public void DpLivingDexFemale_FemaleInPlaceOfMale(RomVersion version)
+        [InlineData(RomVersion.Platinum)]
+        public void DpptLivingDexFemale_FemaleInPlaceOfMale(RomVersion version)
         {
-            var male = GoalPresets.Entries(GoalPreset.LivingDex, version, Dp, Metadata());
-            var female = GoalPresets.Entries(GoalPreset.LivingDexFemale, version, Dp, Metadata());
+            var places = version == RomVersion.Platinum ? Pt : Dp;
+            var male = GoalPresets.Entries(GoalPreset.LivingDex, version, places, Metadata());
+            var female = GoalPresets.Entries(GoalPreset.LivingDexFemale, version, places, Metadata());
 
             Assert.Equal(male.Where(e => e.FormCode is null || e.Species == Unown), female.Where(e => e.FormCode is null || e.Species == Unown));
             Assert.Equal([3, 2, 2], new[] { Zubat, Chansey, Combee }.Select(s => AnyForm(female, s)));
@@ -265,9 +271,10 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData(RomVersion.Diamond)]
         [InlineData(RomVersion.Pearl)]
-        public void DpLivingDexFemale_OneLookSpecies_NoGenderRow(RomVersion version)
+        [InlineData(RomVersion.Platinum)]
+        public void DpptLivingDexFemale_OneLookSpecies_NoGenderRow(RomVersion version)
         {
-            var entries = GoalPresets.Entries(GoalPreset.LivingDexFemale, version, Dp, Metadata());
+            var entries = GoalPresets.Entries(GoalPreset.LivingDexFemale, version, version == RomVersion.Platinum ? Pt : Dp, Metadata());
 
             Assert.Equal(HasFemaleForm.Append(Unown).Order(), entries.Where(e => e.FormCode is not null).Select(e => e.Species).Distinct().Order());
         }
@@ -275,11 +282,13 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData(RomVersion.Diamond, GoalPreset.LivingDex, 2, 0, 0, 0)]
         [InlineData(RomVersion.Pearl, GoalPreset.LivingDex, 2, 0, 0, 0)]
+        [InlineData(RomVersion.Platinum, GoalPreset.LivingDex, 2, 0, 0, 0)]
         [InlineData(RomVersion.Diamond, GoalPreset.LivingDexFemale, 0, 2, 0, 2)]
         [InlineData(RomVersion.Pearl, GoalPreset.LivingDexFemale, 0, 2, 0, 2)]
-        public void DpSeed_LivingDex_MaleAndFemaleSprites(RomVersion version, GoalPreset preset, int zubatMale, int zubatFemale, int chanseyMale, int chanseyFemale)
+        [InlineData(RomVersion.Platinum, GoalPreset.LivingDexFemale, 0, 2, 0, 2)]
+        public void DpptSeed_LivingDex_MaleAndFemaleSprites(RomVersion version, GoalPreset preset, int zubatMale, int zubatFemale, int chanseyMale, int chanseyFemale)
         {
-            var rows = PhaseInfoService.Seed(DpLand, "1-land", [version], preset, Metadata());
+            var rows = PhaseInfoService.Seed(version == RomVersion.Platinum ? PtLand : DpLand, "1-land", [version], preset, Metadata());
 
             GoalEntry[] Of(int species) => rows.Where(r => r.Entry.Species == species && !r.Hidden).Select(r => r.Entry).ToArray();
             Assert.Equal([new(Zubat, null, 3), new(Zubat, "zubat", zubatMale), new(Zubat, "zubat;f", zubatFemale)], Of(Zubat));

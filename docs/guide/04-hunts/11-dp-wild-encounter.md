@@ -1,13 +1,13 @@
-<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, rates, rateInputs, TellsSeekStops), ShinyBotHunter/Games/Gen4Rates.cs, ShinyBotHunter/Milestones/RateInputs.cs (Of), ShinyBotHunter/Milestones/MilestoneRows.cs (Shares), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs, ShinyBotHunter/Games/Overworld.cs (WaitForReadyAsync), ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, UseAnchor, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, RefuseNoHuntYet, AnchoredLeg, LocationValues, SetAnchorAsync, AnchorRefusal), ShinyBotHunter/Milestones/MilestoneFile.cs (AnchorTileStop, Word), ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), ShinyBotHunter/Data/DP/milestones.json.gz, ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ (spin_*.yaml, run_hold.yaml, battle_run.yaml, mash_b.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening", "B through the opening and after Run", "The clock and the Repel counter") -->
-# Diamond and Pearl wild encounters
+<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, rates, rateInputs, TellsSeekStops), ShinyBotHunter/Games/Gen4Rates.cs, ShinyBotHunter/Milestones/RateInputs.cs (Of), ShinyBotHunter/Milestones/MilestoneRows.cs (Shares), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs, ShinyBotHunter/Games/Overworld.cs (WaitForReadyAsync), ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (CatchSaveStale, SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, UseAnchor, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, RefuseNoHuntYet, AnchoredLeg, LocationValues, SetAnchorAsync, AnchorRefusal), ShinyBotHunter/Milestones/MilestoneFile.cs (AnchorTileStop, Word), ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), ShinyBotHunter/Data/DP/milestones.json.gz, ShinyBotHunter/Data/Pt/milestones.json.gz, ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ and ShinyBotHunter/Macro/Configs/Pt/ (spin_*.yaml, run_hold.yaml, battle_run.yaml, mash_b.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening", "B through the opening and after Run", "The clock and the Repel counter"), docs/research/pt-wild-hunt.md ("The two saves", "B through the opening and after Run") -->
+# Diamond, Pearl and Platinum wild encounters
 
 Part of the [ShinyBotHunter guide](../README.md)
 
 ## What does this hunt do?
 
-The bot turns on the spot, or runs back and forth along a short line, until a wild battle starts. It presses B to pass the battle's messages. At the FIGHT menu it stops pressing, reads the wild Pokémon, and writes it to the encounter log. Then it runs away, and presses B again until your character can walk. One encounter takes about 19 s, or 190 an hour (measured with Run on Route 201, Battle Scene on). When it finds a Pokémon you are hunting for, it stops with the battle on screen, tells you on [Discord](../05-discord.md), and you catch it.
+The bot turns on the spot, or runs back and forth along a short line, until a wild battle starts. It presses B to pass the battle's messages. At the FIGHT menu it stops pressing, reads the wild Pokémon, and writes it to the encounter log. Then it runs away, and presses B again until your character can walk. In Diamond, one encounter takes about 19 s, or 190 an hour (measured with Run on Route 201, Battle Scene on). When it finds a Pokémon you are hunting for, it stops with the battle on screen, tells you on [Discord](../05-discord.md), and you catch it.
 
-It works in Diamond and Pearl, not in Platinum, and only on revision 5 of the ROM.
+It works in Diamond, Pearl and Platinum, and only on revision 5 of the Diamond or Pearl ROM and revision 1 of the Platinum ROM.
 
 It was worked out and timed on Route 201's grass. Caves, very tall grass and water have not been tried.
 
@@ -23,12 +23,17 @@ It was worked out and timed on Route 201's grass. Caves, very tall grass and wat
 8. **Poké Balls**, for you to catch with.
 9. **A milestone**, made as below.
 
+## On Platinum
+
+- One encounter takes about 16 s, or about 230 an hour (measured over 42 encounters with Spin and Run on Route 201, not over a whole hour).
+- The save after a catch takes about 11 s, or about 27 s when the Pokémon went to a box. The bot stops only when nothing in the game has changed for 45 s after it pressed save, not 30 s.
+
 ## Make the milestone
 
-The hunt needs a milestone, and the three `Lake Verity` ones that come with the bot are for the starter hunt, so they are not offered here.
+The hunt needs a milestone, and the three `Lake Verity` ones that come with the bot (`Route 201` on Platinum) are for the starter hunt, so they are not offered here.
 
 1. In the Admin window, click the **Milestone Editor** tab.
-2. In the first list, pick **DP**.
+2. In the first list, pick **DP** for Diamond and Pearl, or **Pt** for Platinum.
 3. Click **New from game data**.
 4. In **Location**, pick a place under **Land**, for example `Route 201 - Grass`. The bot cannot hunt the places under **Surf** and the three rods yet.
 5. In **Preset**, pick what you want to catch there. [From the game's data](../03-dashboard.md#from-the-games-data) explains each one.
@@ -46,7 +51,7 @@ An anchor is a tile the hunt starts from. With one, **Run** first walks your cha
 
 A milestone made from the game's data has its place's own anchor when the bot knows a way on foot from there to a Pokémon Center and back. The card reads `Anchor: map 342 (143, 844), run left-right ±5, generated` for Route 201, and picking the milestone fills in **Encounter Type** and the ranges.
 
-**41 of the 86 grass and cave places have no anchor,** such as Lake Valor, Iron Island, Stark Mountain, Solaceon Ruins and every floor of Victory Road but 1F. The card then reads `No anchor: hunted where the bot stands`, and picking the milestone fills in nothing. Walk your character to the place yourself, pick **Spin**, or **Run** with a range, and press **Run**. In Solaceon Ruins, which Unown letters appear depends on the room, so walk to a room that has the ones you want.
+**41 of the 86 grass and cave places of Diamond and Pearl have no anchor, and 45 of the 90 of Platinum,** such as Lake Valor, Iron Island, Stark Mountain, Solaceon Ruins and every floor of Victory Road but 1F. The card then reads `No anchor: hunted where the bot stands`, and picking the milestone fills in nothing. Walk your character to the place yourself, pick **Spin**, or **Run** with a range, and press **Run**. In Solaceon Ruins, which Unown letters appear depends on the room, so walk to a room that has the ones you want.
 
 To hunt from another tile, or to give a place without an anchor one:
 
@@ -64,7 +69,8 @@ At three places the walk depends on the map or on your story. This comes from th
 
 - **Victory Road.** `Victory Road 1F - Cave` has an anchor; the other floors have none. The bot's map of 1F is flat, and its way through to the other floors goes under a bridge and carries on along the top of it, which your character cannot do. If you set an anchor on another floor, walk to it yourself before you press **Run**: a walk through 1F stops with `Stuck walking to`.
 - **Ruin Maniac Cave.** The door on Route 214 leads to one stage only, the one your save has reached: Stage 1 until you have seen 10 forms of Unown, Stage 2 from 10 to 25, and Stage 3 (Maniac Tunnel) from 26. Use the milestone of that stage. A walk to one of the other two stops with `Stuck walking to`.
-- **Lake Verity, late in the story.** From one point in the story on, after you beat Saturn in Valor Cavern, the way to the lake leads to a second map of it, and the anchor that comes with the bot is on the first. The walk then stops with `Stuck walking to`. Stand your character in the lake's grass and click **Set anchor here** once.
+- **Lake Verity in Diamond and Pearl, late in the story.** From one point in the story on, after you beat Saturn in Valor Cavern, the way to the lake leads to a second map of it, and the anchor that comes with the bot is on the first. The walk then stops with `Stuck walking to`. Stand your character in the lake's grass and click **Set anchor here** once.
+- **Lake Verity in Platinum.** The list has the lake twice, each with its own anchor: `Lake Verity (before Saturn at Lake Valor) - Grass` until you beat Saturn in Valor Cavern, and `Lake Verity (after Saturn at Lake Valor) - Grass` from then on. Use the milestone of the one your save has reached. A walk to the other stops with `Stuck walking to`.
 
 ## Start the hunt
 
@@ -88,7 +94,7 @@ A Repel keeps away every wild Pokémon of a lower level than your first Pokémon
 3. Use a Repel from the bag, and close every menu and message.
 4. [Start the hunt](#start-the-hunt) with **Encounter Type** on **Spin**.
 
-For example, Route 201 at night is 40 % Starly and 60 % Bidoof, at levels 2 and 3. With a Repel and a level 3 Pokémon first, it is 30 % Starly and 70 % Bidoof, all at level 3.
+For example, Route 201 in Diamond and Pearl at night is 40 % Starly and 60 % Bidoof, at levels 2 and 3. With a Repel and a level 3 Pokémon first, it is 30 % Starly and 70 % Bidoof, all at level 3. In Platinum the same place at night is 40 % Starly, 50 % Bidoof and 10 % Kricketot, and with that Repel 30 %, 50 % and 20 %.
 
 If that Pokémon's level is above every level of the place, no battle starts, the bot turns for ever, and the counts window has no rows.
 
@@ -112,7 +118,7 @@ On a **Run** hunt every tile uses up a step. When the Repel runs out, the game s
 2. Close every message until your character can walk.
 3. On the dashboard, press **Run** beside **Resume**.
 
-The bot looks for the Pokémon in your party and boxes, saves the game, and records the catch. The save takes about 11 s, or about 19 s when the Pokémon went to a box. Then the hunt goes on, or ends if the milestone is complete.
+The bot looks for the Pokémon in your party and boxes, saves the game, and records the catch. The save takes about 11 s, or about 19 s when the Pokémon went to a box (about 27 s [on Platinum](#on-platinum)). Then the hunt goes on, or ends if the milestone is complete.
 
 If you did not catch it (it fainted, or you ran), press **Resume** all the same: nothing is recorded as caught, and the hunt goes on.
 
@@ -211,7 +217,7 @@ If you press **Resume** before the battle is over, the bot can go back to waitin
 - `Waited for a free field to save from; the game state stayed <state>.`: a menu, a message or the battle was still open. Nothing was pressed.
 - `<game file>: the save file <path> could not be read before saving; nothing was pressed. Press Resume again.`
 - `<game file>: waited for <what>; the game stayed <state>. Nothing was saved.`, or `<game file>: the start menu shows no SAVE (4) in [<entries>]. Nothing was saved.`: the start menu did not open, or the bot did not reach SAVE in it.
-- `<game file>: SaveGame ran but the game stayed <state>.`: nothing changed for 30 s after the bot pressed save.
+- `<game file>: SaveGame ran but the game stayed <state>.`: nothing changed for 30 s (45 s on Platinum) after the bot pressed save.
 - `<game file>: the save counters did not rise (before <counters>, after <counters>).`: the save file holds no newer save.
 - `The emulator did not answer during the save (<error>).`
 
@@ -228,17 +234,17 @@ The dashboard shows the reason in red, and nothing was pressed in the game.
 | You see | It means | Do |
 |---|---|---|
 | `The emulator did not answer within 10 s. Check its window, then start again.` | The emulator is frozen, paused or closed. | Get it running again, then press **Run**. |
-| `Diamond and Pearl have no training yet.` | Train Type is Standard or Switch. Both are greyed out, but one you picked for another game on the same emulator entry can still be selected. | Set **Train Type** to None. |
-| `No Target needs a train mode, which Diamond and Pearl do not have yet.` | Target Type is NoTarget. It is greyed out, but can still be selected when you picked it for another game on the same emulator entry. | Pick **ShinyTarget** or **PhaseTarget**. |
+| `Diamond and Pearl have no training yet.`, or `Platinum has no training yet.` | Train Type is Standard or Switch. Both are greyed out, but one you picked for another game on the same emulator entry can still be selected. | Set **Train Type** to None. |
+| `No Target needs a train mode, which Diamond and Pearl do not have yet.`, or `which Platinum does not have yet.` | Target Type is NoTarget. It is greyed out, but can still be selected when you picked it for another game on the same emulator entry. | Pick **ShinyTarget** or **PhaseTarget**. |
 | `A x or y range must be supplied for Run Encounter Event` | Both ranges are 0. | Fill in **X Range** or **Y Range** with a number above 0. |
 | `Only x or y range must be supplied, not both.` | Both ranges are filled in. | Set one of them to 0. |
 | `X and Y range must be non-negative values` | A range is below 0. | Use a number above 0. |
 | `<place>: the anchor (<x>, <y>) is not Grass.`, or `is not Cave.` | The anchor set on the milestone is not on the place's grass or cave floor. | Stand on the grass or cave floor and click **Set anchor here** again, or click **Clear** in the Milestone Editor. |
 | `<place>: no hunt yet.` | The milestone's place is met by surfing or with a rod. | Pick one of a place under **Land**. |
 | `<milestone> is archived.` or `<milestone> is not ticked for <game file>.` | The milestone is not offered on this game file. | Change it in the [Milestone Editor](../03-dashboard.md#game-files-archived-and-the-location), or pick another. |
-| `<place> is hunted with Static Encounter.` | The milestone is attached to a starter's place. | Pick one with no location. |
-| `DP:<milestone> does not exist` | The bot no longer has that milestone. | Pick another. |
-| `Diamond and Pearl have no Headbutt trees.` | Encounter Type is Headbutt, which is greyed out with this sentence in brackets. | Pick **Spin** or **Run**. |
+| `<place> is hunted with Static Encounter.` | The milestone is attached to a starter's place, such as `Lake Verity - Turtwig`, or `Route 201 - Turtwig` on Platinum. | Pick one with no location. |
+| `DP:<milestone> does not exist`, or `Pt:<milestone> does not exist` | The bot no longer has that milestone. | Pick another. |
+| `Diamond and Pearl have no Headbutt trees.`, or `Platinum has no Headbutt trees.` | Encounter Type is Headbutt, which is greyed out with this sentence in brackets. | Pick **Spin** or **Run**. |
 
 For anything else, see [When something goes wrong](../07-when-something-goes-wrong.md).
 

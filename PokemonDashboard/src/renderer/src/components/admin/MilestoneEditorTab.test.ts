@@ -24,16 +24,18 @@ describe('presetsFor', () => {
     expect(presetsFor('DP')).toEqual(['None', 'LivingDex', 'LivingDexFemale', 'VersionExclusives'])
   })
 
-  it('gives Platinum no version exclusives preset', () => {
-    expect(presetsFor('Pt')).toEqual(['None', 'LivingDex', 'FemaleForms'])
+  it('gives Platinum both Living dex presets, no female forms and no version exclusives', () => {
+    expect(presetsFor('Pt')).toEqual(['None', 'LivingDex', 'LivingDexFemale'])
   })
 })
 
 describe('presetLabel', () => {
-  it('names the two sprite sets on Diamond and Pearl only', () => {
+  it('names the two sprite sets on Diamond, Pearl and Platinum only', () => {
     expect(presetLabel('DP', 'LivingDex')).toBe('LivingDex (male sprites)')
     expect(presetLabel('DP', 'LivingDexFemale')).toBe('LivingDex (female sprites)')
-    expect(['HGSS', 'RS', 'Pt'].map((game) => presetLabel(game, 'LivingDex'))).toEqual(['Living dex', 'Living dex', 'Living dex'])
+    expect(presetLabel('Pt', 'LivingDex')).toBe('LivingDex (male sprites)')
+    expect(presetLabel('Pt', 'LivingDexFemale')).toBe('LivingDex (female sprites)')
+    expect(['HGSS', 'RS'].map((game) => presetLabel(game, 'LivingDex'))).toEqual(['Living dex', 'Living dex'])
   })
 })
 

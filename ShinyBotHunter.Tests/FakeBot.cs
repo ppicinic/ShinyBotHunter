@@ -38,7 +38,7 @@ namespace ShinyBotHunter.Tests
         // What a test scripts: the chain reads, the party blocks, and a callback that sees each RunMacroString.
         public Func<IReadOnlyList<ChainBlockRequest>, ChainBlockResult[]> ChainBlocks { get; init; } = _ => Array.Empty<ChainBlockResult>();
         public byte[][] PartyBlocks { get; set; } = Array.Empty<byte[]>();
-        public Action<string> Pressed { get; init; } = _ => { };
+        public Action<string> Pressed { get; set; } = _ => { };
         public Func<Task> Flushed { get; init; } = () => Task.CompletedTask;
         public Func<uint, int, byte[]> Memory { get; set; } = (_, length) => new byte[length];
         // What WaitForMacroAsync waits on; a test that holds a walk macro until ClearMacro sets it.
