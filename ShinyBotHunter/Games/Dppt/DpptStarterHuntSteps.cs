@@ -22,11 +22,11 @@ namespace ShinyBotHunter.Games.Dppt
         private static readonly TimeSpan ResetPoll = TimeSpan.FromMilliseconds(250);
         private static readonly TimeSpan ResetStale = TimeSpan.FromSeconds(5);
 
-        // X, Down and Up change the snapshot on their last held frame; an ordinary write then holds it 5.8 s. The save
-        // of a lot of data reaches the free field 19.1 s after the macro is sent (dp-wild-hunt.md, "The two saves").
+        // X, Down and Up change the snapshot on their last held frame; an ordinary write then holds it 5.8 s. The save of a
+        // lot of data reaches the free field 19.1 s after the macro is sent, 27 s on Platinum (dp- and pt-wild-hunt.md).
         private static readonly TimeSpan DropWindow = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan SaveStale = TimeSpan.FromSeconds(10);
-        internal static readonly TimeSpan CatchSaveStale = TimeSpan.FromSeconds(30);
+        internal static TimeSpan CatchSaveStale(GameFlavor flavor) => TimeSpan.FromSeconds(flavor == GameFlavor.Pt ? 45 : 30);
 
         // The start menu's state while it takes input (research doc, "Memory": u16 +0x2A, seen on both games).
         private const int StartMenuTakingInput = 1;
@@ -400,7 +400,7 @@ namespace ShinyBotHunter.Games.Dppt
         }
 
         public static Task<string?> SaveAfterCatchAsync(IBot bot, DpptPointerService addresses, string saveRamFile, ILogger logger, CancellationToken cancellationToken)
-            => SaveAfterCatchAsync(bot, addresses, saveRamFile, DropWindow, SaveStale, CatchSaveStale, logger, cancellationToken);
+            => SaveAfterCatchAsync(bot, addresses, saveRamFile, DropWindow, SaveStale, CatchSaveStale(bot.GameFlavor), logger, cancellationToken);
 
         internal static async Task<string?> SaveAfterCatchAsync(IBot bot, DpptPointerService addresses, string saveRamFile, TimeSpan dropWindow,
             TimeSpan stale, TimeSpan saveStale, ILogger logger, CancellationToken cancellationToken)
