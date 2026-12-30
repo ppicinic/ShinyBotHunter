@@ -272,16 +272,18 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
 
         internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameFlavor flavor, GameCapabilities c)
         {
-            string games = string.Join(" and ", Enum.GetValues<RomVersion>().Where(v => GoalPresets.Flavor(v) == flavor));
+            RomVersion[] versions = [.. Enum.GetValues<RomVersion>().Where(v => GoalPresets.Flavor(v) == flavor)];
+            string games = string.Join(" and ", versions);
+            (string have, string doNotHave) = versions.Length == 1 ? ("has", "does not have") : ("have", "do not have");
             var disabled = new Dictionary<string, Dictionary<string, string>>();
             if (!c.HasHeadbuttTrees)
             {
-                disabled["EncounterType"] = new() { [nameof(EncounterType.Headbutt)] = $"{games} have no Headbutt trees." };
+                disabled["EncounterType"] = new() { [nameof(EncounterType.Headbutt)] = $"{games} {have} no Headbutt trees." };
             }
             if (!c.HasTraining)
             {
-                string noTraining = $"{games} have no training yet.";
-                disabled["TargetType"] = new() { [nameof(TargetType.NoTarget)] = $"No Target needs a train mode, which {games} do not have yet." };
+                string noTraining = $"{games} {have} no training yet.";
+                disabled["TargetType"] = new() { [nameof(TargetType.NoTarget)] = $"No Target needs a train mode, which {games} {doNotHave} yet." };
                 disabled["TrainType"] = new() { [nameof(TrainType.Standard)] = noTraining, [nameof(TrainType.Switch)] = noTraining };
                 disabled["Pickup"] = new() { ["true"] = noTraining };
             }

@@ -137,9 +137,9 @@ On a plan's Run the sentence starts with the step, such as `Rule 2: ` or `The de
 | `Only x or y range must be supplied, not both.` | Both ranges were entered. | Enter only one of them. |
 | `TargetLevel must be a positive value when a train mode is enabled.` | Training needs a level to stop at. | Enter a target level above zero. |
 | `A train mode must be supplied when TargetType is NoTarget, otherwise the event has no stopping condition.` | With no target, the hunt would never stop. | Pick a target, or a train mode. |
-| `Diamond and Pearl have no training yet.` | Train Type Standard or Switch was sent on Diamond or Pearl, though it is greyed out. | Set Train Type to None. |
-| `No Target needs a train mode, which Diamond and Pearl do not have yet.` | Target Type NoTarget was sent on Diamond or Pearl, though it is greyed out. | Pick ShinyTarget or PhaseTarget. |
-| `Diamond and Pearl have no Headbutt trees.` | Encounter Type Headbutt was sent on Diamond or Pearl, though it is greyed out. | Pick Spin or Run. |
+| `Diamond and Pearl have no training yet.`, or `Platinum has no training yet.` | Train Type Standard or Switch was sent on Diamond, Pearl or Platinum, though it is greyed out. | Set Train Type to None. |
+| `No Target needs a train mode, which Diamond and Pearl do not have yet.`, or `which Platinum does not have yet.` | Target Type NoTarget was sent on Diamond, Pearl or Platinum, though it is greyed out. | Pick ShinyTarget or PhaseTarget. |
+| `Diamond and Pearl have no Headbutt trees.`, or `Platinum has no Headbutt trees.` | Encounter Type Headbutt was sent on Diamond, Pearl or Platinum, though it is greyed out. | Pick Spin or Run. |
 | `SwitchSlot must be between 2 and 6 for Switch train mode.` | The switch slot is out of range. | Pick a slot from 2 to 6. |
 | `At least one leg must be supplied for Chained Encounter.` | The chained encounter has no legs. | Add at least one leg. |
 | `Party is full (<n>/<max>). The egg needs a free party slot or the NPC will not hand it over. Deposit or release a pokemon before starting this hunt.` | The egg needs a free party slot. | Put a Pokémon in the PC, save, and start again. |
@@ -221,7 +221,7 @@ Each message appears in the backend's window and stops the Jirachi hunt.
 
 On the dashboard, the bot shows as waiting, with **Resume**. A word in angle brackets stands for the value the bot fills in.
 
-This table is for HeartGold, SoulSilver, Ruby and Sapphire. A Diamond or Pearl hunt sends each of its stops to Discord with what to do; they are listed on [Diamond and Pearl wild encounters](04-hunts/11-dp-wild-encounter.md#when-it-stops-and-waits).
+This table is for HeartGold, SoulSilver, Ruby and Sapphire. A Diamond, Pearl or Platinum hunt sends each of its stops to Discord with what to do; they are listed on [Diamond, Pearl and Platinum wild encounters](04-hunts/11-dp-wild-encounter.md#when-it-stops-and-waits).
 
 | You see | It means | Do |
 |---|---|---|
@@ -306,7 +306,7 @@ The refusals training and Pickup can meet when you press **Run**, `Training need
 This is a stale timeout.
 
 - **You see:** in the backend's window, a line whose message starts with `[Battle]`, `[Navigator]`, `[Spin]`, `[Run]`, `[RsBattle]`, `[DpptBattle]` or `[Orchestrator]` and that contains `Waited for <what>; the game state stayed <state>`, in the message or, after the exception type, in that line's `Exception` field. On the dashboard, the bot shows as waiting, with **Resume**.
-- **It means:** the game did not reach the screen the bot expected, and nothing in the game changed for the time limit. The bot stops and waits for you rather than pressing on. This happens in wild and chained encounters in HeartGold and SoulSilver, in wild encounters in Ruby and Sapphire, training and walking included, and in wild encounters in Diamond and Pearl. The Ruby and Sapphire training and walk stops are listed one by one under [A Ruby or Sapphire hunt stops while training or walking](#a-ruby-or-sapphire-hunt-stops-while-training-or-walking).
+- **It means:** the game did not reach the screen the bot expected, and nothing in the game changed for the time limit. The bot stops and waits for you rather than pressing on. This happens in wild and chained encounters in HeartGold and SoulSilver, in wild encounters in Ruby and Sapphire, training and walking included, and in wild encounters in Diamond, Pearl and Platinum. The Ruby and Sapphire training and walk stops are listed one by one under [A Ruby or Sapphire hunt stops while training or walking](#a-ruby-or-sapphire-hunt-stops-while-training-or-walking).
 
 The time limits are:
 
@@ -322,7 +322,7 @@ The time limits are:
 | A script in the field, such as the nurse's | 20 s |
 | A battle, once the field stops being free while turning or walking for an encounter, whether or not the game changes | 15 s |
 | In a Ruby or Sapphire battle, the next screen | 30 s |
-| In a Diamond or Pearl battle, the battle menu, or the field after running away | 30 s |
+| In a Diamond, Pearl or Platinum battle, the battle menu, or the field after running away | 30 s |
 | In Ruby or Sapphire, the field free before a walk is planned | 10 s |
 | In Ruby or Sapphire, the nurse's next step | 10 s |
 | The free field when you press **Resume** after a trainer stop | 10 s |
