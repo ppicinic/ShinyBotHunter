@@ -26,7 +26,7 @@ const PRESETS = ['None (all 0)', 'LivingDex (male sprites)', 'LivingDex (female 
 
 type Made = typeof ROUTE_201 | typeof MINE
 type EditorRow = { name: string; formCode: string; requireForm: boolean }
-type StoredRow = { Name: string; SpeciesId: number; Amount: number; FormCode: string; RequireSpecificForm: boolean; Gender?: 1 | 2 }
+type StoredRow = { Name: string; SpeciesId: number; Amount: number; FormCode: string; RequireSpecificForm: boolean; Hidden?: boolean; Gender?: 1 | 2 }
 
 const storedRows = (name: string): StoredRow[] => milestoneDoc(GAME.flavor, name).Pokemon
 
@@ -158,7 +158,7 @@ test(`${HANDLE}: a milestone made with + ♀, the walk to its anchor, the hunt, 
     await clearMacro()
     await expect.poll(() => readTile(GAME.flavor), { message: 'the player 13 tiles from the anchor', timeout: 10_000, intervals: [250] }).toEqual(AWAY)
     const emptied = storedRows(ROUTE_201.name).map((r): MilestoneRow =>
-      ({ name: r.Name, speciesId: r.SpeciesId, amount: 0, formCode: r.FormCode, requireSpecificForm: r.RequireSpecificForm, gender: r.Gender }))
+      ({ name: r.Name, speciesId: r.SpeciesId, amount: 0, formCode: r.FormCode, requireSpecificForm: r.RequireSpecificForm, hidden: r.Hidden, gender: r.Gender }))
     expect((await putMilestone({ game: GAME.flavor, name: ROUTE_201.name, location: ROUTE_201.location, gameFiles: [], archived: false, pokemon: emptied })).status, 'every amount saved as 0').toBe(200)
 
     const walks = backendLines(WALKING).length
