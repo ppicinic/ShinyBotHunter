@@ -35,6 +35,10 @@ const DIAMOND = {
   avatar: 0x38,
   mapObject: 0x2c,
   xPosition: 35450736,
+  zPosition: 35450744,
+  mapCheck: '34631596.4294908852',
+  clock: 0x021c4808,
+  repel: 0x145f4,
   battleOverlay: 11,
   battleResult: 0x241c,
   menuWait: 20,
@@ -63,6 +67,10 @@ const PLATINUM: typeof DIAMOND = {
   avatar: 0x3c,
   mapObject: 0x30,
   xPosition: 35413220,
+  zPosition: 35413228,
+  mapCheck: '34610476.4294909324',
+  clock: 0x021bf5c8,
+  repel: 0x15067,
   battleOverlay: 16,
   battleResult: 0x2420,
   menuWait: 25,
@@ -74,14 +82,12 @@ const PLATINUM: typeof DIAMOND = {
   cheatFolder: 'platinum-usa-rev1',
   cheatTitle: 'Pokemon - Platinum Version (USA) (Rev 1)'
 }
-export const GAME = process.env.QA_DPPT_VARIANT === 'pt' ? PLATINUM : DIAMOND
+export const GAME = ['pt', 'pt-repel'].includes(process.env.QA_DPPT_VARIANT ?? '') ? PLATINUM : DIAMOND
 const NAMES = Object.keys(GAME.species).join(' or ')
 
 export const MILESTONE = `QA ${GAME.flavor} Wild`
 const BATTLES = 10
 const PARTY_PART = { at: 0x88, level: 4, speed: 14 }
-const REPEL = 0x145f4
-const CLOCK = 0x021c4808
 const BOXES = { count: 18, slots: 30, size: 136 }
 export const FIELD_SYSTEM = GAME.fieldSystem
 const NO_FACING = 5
@@ -248,10 +254,10 @@ export async function fleeTen(handle: string, rom: string, mode: Mode, meanwhile
 }
 
 export function anchoredMilestone(handle: string, name: string, tile: Tile): void {
-  claimMilestone('DP', name)
+  claimMilestone(GAME.flavor, name)
   const row = { Name: 'Starly', SpeciesId: GAME.species.Starly, Amount: 0, FormCode: 'starly', RequireSpecificForm: false }
   const anchor = { Anchor: { Map: tile.map, X: tile.x, Y: tile.y, XRange: 0, YRange: 0 }, Facing: NO_FACING }
-  const fields = { GameName: 'DP', Name: name, Pokemon: [row], IsStatic: false, Location: null, GameFiles: [handle], Archived: false, Anchor: anchor }
+  const fields = { GameName: GAME.flavor, Name: name, Pokemon: [row], IsStatic: false, Location: null, GameFiles: [handle], Archived: false, Anchor: anchor }
   mongo(`db.PhaseInfos.insertOne({ _id: UUID(), ...${JSON.stringify(fields)} }).acknowledged`)
   step(`milestone ${name}: anchored on ${JSON.stringify(tile)}, every amount 0`)
 }
@@ -262,20 +268,20 @@ export async function walkTo(s: Scene, name: string, tile: Tile, meanwhile?: () 
   await startWild(s.card, { mode: 'Spin' }, undefined, { milestone: name, target: 'PhaseTarget' })
   await waitDp(CLEARING, cleared + 1, 5 * MINUTE, `${name}: the walk to ${JSON.stringify(tile)}`, meanwhile)
   await expect.poll(async () => (await dashboardState())?.eventState, { message: `${name}: the hunt is Complete at its anchor`, timeout: MINUTE, intervals: [500] }).toBe('Complete')
-  expect(await readTile('DP'), `${name}: the tile the walk ends on`).toEqual(tile)
+  expect(await readTile(GAME.flavor), `${name}: the tile the walk ends on`).toEqual(tile)
   const lines = backendLog().slice(from)
   expect(lines.filter((l) => SPIN_LINE.test(l)), `${name}: no Spin on a complete milestone`).toEqual([])
   return lines
 }
 
 export async function readClock(): Promise<Clock> {
-  const [date, time] = [await readMemory(CLOCK + 0x10, 16), await readMemory(CLOCK + 0x20, 12)]
+  const [date, time] = [await readMemory(GAME.clock + 0x10, 16), await readMemory(GAME.clock + 0x20, 12)]
   const [year, month, day, weekday] = [0, 4, 8, 12].map((at) => date.readInt32LE(at))
   const [hour, minute, second] = [0, 4, 8].map((at) => time.readInt32LE(at))
   return { year, month, day, weekday, hour, minute, second }
 }
 
-const repelAt = async (): Promise<number> => (await readU32(DIAMOND.anchor)) + REPEL
+const repelAt = async (): Promise<number> => (await readU32(GAME.anchor)) + GAME.repel
 export const readRepel = async (): Promise<number> => readU8(await repelAt())
 export async function writeRepel(steps: number): Promise<void> {
   await writeBytes(await repelAt(), Buffer.from([steps]))
