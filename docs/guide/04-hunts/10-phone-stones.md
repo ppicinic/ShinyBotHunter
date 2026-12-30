@@ -156,4 +156,4 @@ A stop's message reads `<game file>: Phone Stones stopped <where>. <what the bot
 
 For anything else, see [When something goes wrong](../07-when-something-goes-wrong.md).
 
-Next: [Diamond and Pearl wild encounters](11-dp-wild-encounter.md)
+Next: [Diamond, Pearl and Platinum wild encounters](11-dp-wild-encounter.md)

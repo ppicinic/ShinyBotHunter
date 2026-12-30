@@ -154,7 +154,6 @@ On a plan's Run the sentence starts with the step, such as `Rule 2: ` or `The de
 | `Bot #<n> plays <game>; <milestone> is a <game> milestone.` | The bot plays the other game. | Pick a bot of the milestone's game. |
 | `<milestone> is at a headbutt location; pick a tree instead.` | A headbutt place takes a tree per game file, not an anchor. | Pick a tree for the file in the list instead. |
 | `<milestone> is at a static location; its anchor is the game data's.` | A static place's tile comes from the game's data, and **Static Encounter** always starts there; the editor shows no **Set anchor here** at such a place. | Nothing to set. |
-| `<game> cannot walk to an anchor.` | The game has no walking to an anchor. | Hunt where the bot stands. |
 | `A x or y range must be supplied for Run Encounter Event`, `Only x or y range must be supplied, not both.` or `X and Y range must be non-negative values` | A run needs a range above 0. | Enter a **Range** of 1 or more, or pick **Spin**. |
 | `Close any menu or message and stand in the field.` | The game was not in the free field when you clicked. | Close the menu or message and click again. |
 
