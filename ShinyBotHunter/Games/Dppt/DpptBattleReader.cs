@@ -15,6 +15,9 @@ namespace ShinyBotHunter.Games.Dppt
         // The battle's own copy, in the party's order after a switch too: the save's is stale until the battle and the evolution have closed.
         private static readonly int[] BattlePartyHops = [0x00, 0x04, 0x1C, 0x68, 0x00];
 
+        private static readonly int[] EvolvingPokemonHops = [0x00, 0x04, 0x18, 0x198, 0x28, 0x00];
+        private static readonly int[] EvolutionMoveHops = [0x00, 0x04, 0x18, 0x198, 0x6C];
+
         private static readonly Gen4BattlePokemonParser BattlerParser = new();
 
         public static Task<PokemonBattleState> ReadStateAsync(IBot bot, DpptPointerService addresses, TimeSpan window, CancellationToken ct)
@@ -25,6 +28,19 @@ namespace ShinyBotHunter.Games.Dppt
                 ("the battle's party", new(addresses.FieldSystem, BattlePartyHops, PartySlotsOffset + PokemonStateReader.MaxPartySize * addresses.PartyPokemonSize)),
                 ("the wild Pokémon", new(addresses.FieldSystem, addresses.WildPartyHops, WildSlotOffset + addresses.PartyPokemonSize)),
             ], blocks => State(bot, addresses, blocks), window, ct);
+        }
+
+        public static Task<(PokemonData Learner, int Move)> ReadEvolutionLearnerAsync(IBot bot, DpptPointerService addresses, TimeSpan window, CancellationToken ct)
+        {
+            return ReadUntilUsableAsync<(PokemonData Learner, int Move)>(bot, "the evolution's learner",
+            [
+                ("the evolving Pokémon", new(addresses.FieldSystem, EvolvingPokemonHops, addresses.PartyPokemonSize)),
+                ("the evolution's offered move", new(addresses.FieldSystem, EvolutionMoveHops, 2)),
+            ], blocks =>
+            {
+                PokemonData learner = bot.Profile.Parser.Parse(blocks[0])!;
+                return ((learner, BitConverter.ToUInt16(blocks[1])), learner.IsCorrupt ? "the evolving Pokémon failed its checksum" : null);
+            }, window, ct);
         }
 
         private static (PokemonBattleState Value, string? Unusable) State(IBot bot, DpptPointerService addresses, byte[][] blocks)

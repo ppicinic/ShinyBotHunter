@@ -27,6 +27,8 @@ namespace ShinyBotHunter.Tests
         private const uint BattleParty = 0x02150000;
         private const uint Setup = 0x02160000;
         private const uint WildParty = 0x02170000;
+        private const uint Scene = 0x02180000;
+        private const uint EvolvingPokemon = 0x02190000;
         private const uint Battler0 = BattleContext + 0x2D40;
         private const uint Battler1 = Battler0 + 0xC0;
         private const uint PartySlot0 = BattleParty + 0x08;
@@ -179,6 +181,26 @@ namespace ShinyBotHunter.Tests
                 () => DpptBattleReader.ReadStateAsync(bot, TableOf(game), TimeSpan.FromMilliseconds(1), CancellationToken.None));
 
             Assert.Equal("the battle state (the battlers did not read: NullPointer at hop 3)", thrown.WaitingFor);
+        }
+
+        [Theory]
+        [InlineData("Dp", 232, 55, 45, 33, 145)]
+        [InlineData("Pt", 183, 55, 45, 33, 52)]
+        public async Task EvolutionLearner_IsTheScenesPokemon(string game, int move, int move1, int move2, int move3, int move4)
+        {
+            FakeMemoryClient memory = OpenApp(game);
+            memory.Place(App + 0x18, BitConverter.GetBytes(Setup));
+            memory.Place(Setup + 0x198, BitConverter.GetBytes(Scene));
+            memory.Place(Scene + 0x28, BitConverter.GetBytes(EvolvingPokemon));
+            memory.Place(Scene + 0x6C, BitConverter.GetBytes(move));
+            memory.Place(EvolvingPokemon, Convert.FromBase64String(game == "Dp" ? DpParty : PtParty)[0x08..(0x08 + SlotSize)]);
+
+            (PokemonData learner, int offered) = await DpptBattleReader.ReadEvolutionLearnerAsync(BotOver(memory, game), TableOf(game), Window, CancellationToken.None);
+
+            Assert.Equal(move, offered);
+            Assert.Equal((LeadOf(game), 8), (learner.Species, learner.Level));
+            Assert.Equal([move1, move2, move3, move4], learner.Moves.Select(m => m.Id));
+            AssertOneRequestWithinTheLimits(memory);
         }
     }
 }
