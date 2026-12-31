@@ -19,6 +19,14 @@ namespace ShinyBotHunter.Tests
         private const string PtBattler1 = "KQAKAAgACQAIAAkAjQAwAAAAAADCDqIQBgYGBgYGBgZLAAAAAwIAJwAAAAAPEwAAAAAAAAVGRAE/ASwBKwE+Af//AAAAAAAAAAD//xMAAAATAAAAAAAAAAAAAAAAAAAAAAD//30AAADNkQCn";
         private const string PtWild = "AQAAAM2RAKcAABOYYaA+53xZsP5jzmNwQ/nOk7KkaYZp+S8LMq76uBXuow7MAaj6G+ZmtCy3Hgik5mHeQw6YDlgHwEVKT5VBBrzBzYun+m90FM8vQpdZd6gWzlQKPeCJKJe47/nSGdSuM2gtO7rGjCJVnoymDEdaU1XDOecIW2MoQ5RneD7M+3nD5bo4GSleBoLOkUBjGcd2cOAO/+R52WOFDxEi7A1i0mBFX4HEyAiufXgr9kz1CoAfw14HuQre2G/5tCfdTJvBR63RCXn7d74LVlv+Ca4FebQ8CuyYWCGBXpYAGf2SAwTyjqSzkMy2";
 
+        // The battle's party, its four slots, at the move prompt (state 21): Diamond for Dp, Platinum for Pt.
+        private const string DpLeadLearns = "BgAAAAQAAAAIRBfeAAANLARtSr7W0FFaHzwbhOj4eRp8xtzzDbmnwXqt0kDbCvSq4mIBsSn1VBsZdMzn6Odaxmw+8kBNpt+eTi8phd25Bhpd+XGLmfGkiR16wIXdhEoQ1ja+3ddWb8d9f/GaidDruG4uSV5ggPqkZpnyCZnLoIMVnCQRyDj65gMz2diMrJbK0kwGHcqmMITrJWPe/H4LgD6Iaj1QwpN3OO/nVHw2RDQa1V+p49g7Elq5Y6ywiAdZoRFUrBeJhDZ/VdM3gWqnaajixAQYiZEQXxyuwu4XRn5e6jtNQ4o12e1NRMSye5CSVhb/3RkMHgcAAPHaRMsxnalaPs+tuWb5Vcq8B2z3YjFJcADQcyV3EaQwQd8CzMQPPULcd9Y8R71Px7iVwX0+SpXn24r3y2u8XDUAYR+METs/6ZrjvFLMkErvLUJbBObhUlzcVwn86TOW2gVuTS1YHH22uy4QblLNvN6Bo3TTUcXeUbi+7mEu9UTnUirR4+qBxdNLGYZCmQVyNd0n32JrcFgcxbqKwuIlivI/YYhwhqZ7Sz55Fy4BAwvFTq/JjppIzvRh4U7DNs/Xe73LPA1KCPSeKDarRzeFUdmsuXCigcUAvfQXJzaL/S4ReSK0Agv8GQweBwAAwvmyu9mRbf8I5Yj8G8AR1AW8VlCfum7qcEGm3k60ivOjdIQdqDa1+1aG4Vxz8TJ8f3qxIoL8gY3xmumjNDOIKgZoBoSozfiCo5I47aOfTGvnF5ujbGblKz7CIoP38H2tlJ+JAGh01TKOibhHKWCCpcZ3JTsXZVNzbTrFqdmWDn32jNHj6oHF000ZhkKZBXI13SffYmtwWBzFuorC4iWK8j9hiHCGpntLPnkXLgEDC8VOr8mOmkjO9GHhTsM2z9d7vcs8DUoI9J4oNqtHN4VR2ay5cKKBxQC99BcnNov9LhF5IrQCC/wZDB4HAADx2kTLMZ2pWj7Prblm+VXKvAds92IxSXAA0HMldxGkMEHfAszEDz1C3HfWPEe9T8e4lcF9PkqV59uK98trvFw1AGEfjBE7P+ma47xSzJBK7y1CWwTm4VJc3FcJ/OkzltoFbk0tWBx9trsuEG5SzbzegaN001HF3lG4vu5hLvVE51Iq0ePqgcXTSxmGQpkFcjXdJ99ia3BYHMW6isLiJYryP2GIcIame0s+eRcuAQMLxU6vyY6aSM70YeFOwzbP13u9yzwNSgj0nig2q0c3hVHZrLlwooHFAL30Fyc2i/0uEXkitAIL/A==";
+        private const string DpSlot3Learns = "BgAAAAQAAAAIRBfeAAASLOW0d4sjUnE0wdlpp5aAzyVeFmqfRX+nql1wyu1m5DuIlFShTNG08TW68g6pFxpUxYypYjnaVTzaGdo9DfyD7dGpiZ88+7ntGXypA68jkByET/ZAZ8LbQILvjTu9Lli+OQtCawVMovW4GOKQ4sdc8YzAcXCSFJgNLfLLRvztW5gY0kwGHcumMoTpJXze/X4IgDyIaT1QwpN3OO/nVHw2RDQa1V+p49g7Elq5Y6ywiAdZoRFUrBeJhDZ/VdM3gWqnaajixAQYiZEQXxyuwu4XRn5e6jtNQ4o12e1NRMSye5CSVhb/3RkMHgcAAPHaRMsxnalaPs+tuWb5Vcq8B2z3YjFJcADQcyV3EaQwQd8CzMQPPULcd9Y8R71Px7iVwX0+SpXn24r3y2u8XDUAYR+METs/6ZrjvFLMkErvLUJbBObhUlzcVwn86TOW2gVuTS1YHH22uy4QblLNvN6Bo3TTUcXeUbi+7mEu9UTnUirR4+qBxdNLGYZCmQVyNd0n32JrcFgcxbqKwuIlivI/YYhwhqZ7Sz55Fy4BAwvFTq/JjppIzvRh4U7DNs/Xe73LPA1KCPSeKDarRzeFUdmsuXCigcUAvfQXJzaL/S4ReSK0Agv8GQweBwAA9vnqF9AY+xa6PLfbWcs8TRf1IY9jTE1e1f8+lvOH9clN2HpXdDe+2+XNmDrDZEpydQn/r3QrEJzoncEt1CA7+mKtUPvBzmze+Gnsp1CJHP5wyIrS74ULXydZ/eXIiJuW+XRRAkH2ppIk8w89kwlei+ELZnNKv4gf/t96QeCAWCMLhdHj6oHC01cZmEKVBXw11ifRYmlwWBzFuorC4iWK8j9hiHCGpntLPnkXLgEDC8VOr8mOmkjO9GHhTsM2z9d7vcs8DUoI9J4oNqtHN4VR2ay5cKKBxQC99BcnNov9LhF5IrQCC/wZDB4HAADx2kTLMZ2pWj7Prblm+VXKvAds92IxSXAA0HMldxGkMEHfAszEDz1C3HfWPEe9T8e4lcF9PkqV59uK98trvFw1AGEfjBE7P+ma47xSzJBK7y1CWwTm4VJc3FcJ/OkzltoFbk0tWBx9trsuEG5SzbzegaN001HF3lG4vu5hLvVE51Iq0ePqgcXTSxmGQpkFcjXdJ99ia3BYHMW6isLiJYryP2GIcIame0s+eRcuAQMLxU6vyY6aSM70YeFOwzbP13u9yzwNSgj0nig2q0c3hVHZrLlwooHFAL30Fyc2i/0uEXkitAIL/A==";
+        private const string DpShareHolderLearns = "BgAAAAQAAAAIRBfeAABWK0JmDZz1ProAg8yZEfOL34K7WpQGpsgQpYidFFPj8KtuOjb0yGU8qIbdYtLeM7tnhdUgWu/XWda7410Od8FtFpwf9YX9D4jstd1wQlk86EKBKDNQX9ci3xE3PCHnTNJ457+KQ5FWqrtiLJtz3hAKyWFyqZJOmFQVr/jO37k6kEtw0kwGHcWmNYTuJWHe+n4KgCGIdD1QwpN3OO/nVHw2RDQa1V+p49g7Elq5Y6ywiAdZoRFUrBeJhDZ/VdM3gWqnaajixAQYiZEQXxyuwu4XRn5e6jtNQ4o12e1NRMSye5CSVhb/3RkMHgcAAPHaRMsxnalaPs+tuWb5Vcq8B2z3YjFJcADQcyV3EaQwQd8CzMQPPULcd9Y8R71Px7iVwX0+SpXn24r3y2u8XDUAYR+METs/6ZrjvFLMkErvLUJbBObhUlzcVwn86TOW2gVuTS1YHH22uy4QblLNvN6Bo3TTUcXeUbi+7mEu9UTnUirR4+qBxdNLGYZCmQVyNd0n32JrcFgcxbqKwuIlivI/YYhwhqZ7Sz55Fy4BAwvFTq/JjppIzvRh4U7DNs/Xe73LPA1KCPSeKDarRzeFUdmsuXCigcUAvfQXJzaL/S4ReSK0Agv8GQweBwAA8dpEyzGdqVo+z625ZvlVyrwHbPdiMUlwANBzJXcRpDBB3wLMxA89Qtx31jxHvU/HuJXBfT5KlefbivfLa7xcNQBhH4wROz/pmuO8UsyQSu8tQlsE5uFSXNxXCfzpM5baBW5NLVgcfba7LhBuUs283oGjdNNRxd5RuL7uYS71ROdSKtHj6oHF00sZhkKZBXI13SffYmtwWBzFuorC4iWK8j9hiHCGpntLPnkXLgEDC8VOr8mOmkjO9GHhTsM2z9d7vcs8DUoI9J4oNqtHN4VR2ay5cKKBxQC99BcnNov9LhF5IrQCC/wZDB4HAADP+s3W/RROAzQAAZejXgm9KSgYGm/7ZF85o/9sdqczqw/CWL1Mf4e2B3j9zQ/BVvCmdnAM0ZjiE81Hw7sSmfrXcqdrByqrXjlWp+B81//GhQ1v8LOlunu0FQX+JCqMCfyk5ZmT88HPTsrv8HPvgx4oetO+IVMgjRX8jWh/8vP5bGSL0ePqgcLTVRmYQpUFfDXWJ9FiaXBYHMW6isLiJYryP2GIcIame0s+eRcuAQMLxU6vyY6aSM70YeFOwzbP13u9yzwNSgj0nig2q0c3hVHZrLlwooHFAL30Fyc2i/0uEXkitAIL/A==";
+        private const string PtLeadLearns = "BgAAAAQAAABBnPonAAB8z0I0UKqjO8W8NeaprLr7v35+61urqL+IJ39jmYyWr2g93A2pCn4W6S+fGBSoy8SIh4hLcwazhOMecwqtToGrH8q/uHmuSDFnWSWOauOVRNHZKGhFUnGXE0QAuaPUGm8H1rPdxIa3Mu7/oHP/PdE1932sF1bngq9a9sV/JOpR6583lrxpNBltSETbgIrLxWxsUIIZyx80/v1XJGwAPC/I6t0YY4Y29L6B89gFdjcw+ttMseZms7Fhgda6u4XX/pBVNer6u/sRuwlMLlqQsijypDizyiDOnC7AFoWKj+4Jwb69QqnYpCOwpHEAACidmeSZC3xYjBfJSC4fQpdd9oDWlbEYpVN3WikM7QoKvSkzAl68Ke0DIHbWcj725PGg6Il/McnAd2hwtKDMRvvvHpUEMRTqFsk7sBCeQt5zUw2oIjnBzxbr3bTj8EfyRdnqvIUay9212Kka0Kg4y+TkS+ul+kjLjSELcWBUQvm+6mrcriWUUB7eGwDb7JpR9bzeFXfWKTVaS9uSs7kQtfE66/JuC8fESyeftrtrkOfBErvaCLhqQeY/q2jQpr6DQBTkDgnLawZ5wi+arPp8VObqG8rV9MCMf56CoD9PfCKgOmxRhXoNI7CkcQAA+rzN3K5lffl3IEsalZiWWWNUczlNRhNSJuRh0CAXgHoWk19GdxjIjsSw6ZbZ2G6GuupK5KDM9mJX/dxwSgQpGzjfcYq2DnZVldGg/WHyZbQ6JAagYqYrY8ayOx2yGnK7sJMria4X/PxEoZcJUiq/0U0yuT3UT+Sfa2WxqXgyYVkYRNyuJZRQHtobANvsmlH1vN4Vd9YpNVpL25KzuRC18Trr8m4Lx8RLJ5+2u2uQ58ESu9oIuGpB5j+raNCmvoNAFOQOCctrBnnCL5qs+nxU5uobytX0wIx/noKgP098IqA6bFGFeg0jsKRxAAAonZnkmQt8WIwXyUguH0KXXfaA1pWxGKVTd1opDO0KCr0pMwJevCntAyB21nI+9uTxoOiJfzHJwHdocLSgzEb77x6VBDEU6hbJO7AQnkLec1MNqCI5wc8W69204/BH8kXZ6ryFGsvdtdipGtCoOMvk5EvrpfpIy40hC3FgVEL5vupq3K4llFAe3hsA2+yaUfW83hV31ik1WkvbkrO5ELXxOuvybgvHxEsnn7a7a5DnwRK72gi4akHmP6to0Ka+g0AU5A4Jy2sGecIvmqz6fFTm6hvK1fTAjH+egqA/T3wioDpsUYV6DQ==";
+        private const string PtSlot3Learns = "BgAAAAQAAABBnPonAACBz2J/BXkuvOViDkz3z8UDFI5gO+lG0HWIEEEmkDEYia8a9f/JpxnYTEr8hlZvnJKChujWgw5AND9aPbXB1qF15oHrSNBfq26+6Ya/p8hcUKRNvyfDuVoc5P5ux+32v/baVlbxJSxkVOMT9iheFAzHIYcBQqFk1g5tTDQYkQWxoqGFlrxpNBZtRkTVgIvLxmxzUIEZyB80/v1XJGwAPC/I6t0YY4Y29L6B89gFdjcw+ttMseZms7Fhgda6u4XX/pBVNer6u/sRuwlMLlqQsijypDizyiDOnC7AFoWKj+4Jwb69QqnYpCOwpHEAACidmeSZC3xYjBfJSC4fQpdd9oDWlbEYpVN3WikM7QoKvSkzAl68Ke0DIHbWcj725PGg6Il/McnAd2hwtKDMRvvvHpUEMRTqFsk7sBCeQt5zUw2oIjnBzxbr3bTj8EfyRdnqvIUay9212Kka0Kg4y+TkS+ul+kjLjSELcWBUQvm+6mrcriWUUB7eGwDb7JpR9bzeFXfWKTVaS9uSs7kQtfE66/JuC8fESyeftrtrkOfBErvaCLhqQeY/q2jQpr6DQBTkDgnLawZ5wi+arPp8VObqG8rV9MCMf56CoD9PfCKgOmxRhXoNI7CkcQAAHL5pXuHh7WibRRQHMZhtDrrNuFJwJcE6I66j9yJH1MMRtckQbMAwewitQfXgoM0nYa+RKfgFGVlScNci5NBS5muJIzY5PMuqjoGwuazjgibSYTwI3aRpgEAeF2KD3+h2n8MACSKB5aZOKEuBRFYbtr5O8qTGquQ4sEXCMidpEeVv8NyuJZRXHtwbHtvmml/1sN4Xd9gpNVpL25KzuRC18Trr8m4Lx8RLJ5+2u2uQ58ESu9oIuGpB5j+raNCmvoNAFOQOCctrBnnCL5qs+nxU5uobytX0wIx/noKgP098IqA6bFGFeg0jsKRxAAAonZnkmQt8WIwXyUguH0KXXfaA1pWxGKVTd1opDO0KCr0pMwJevCntAyB21nI+9uTxoOiJfzHJwHdocLSgzEb77x6VBDEU6hbJO7AQnkLec1MNqCI5wc8W69204/BH8kXZ6ryFGsvdtdipGtCoOMvk5EvrpfpIy40hC3FgVEL5vupq3K4llFAe3hsA2+yaUfW83hV31ik1WkvbkrO5ELXxOuvybgvHxEsnn7a7a5DnwRK72gi4akHmP6to0Ka+g0AU5A4Jy2sGecIvmqz6fFTm6hvK1fTAjH+egqA/T3wioDpsUYV6DQ==";
+        private const string PtShareHolderLearns = "BgAAAAQAAABBnPonAAD1zt+EEAbteXg5Qih385wivuCgfmWDsaeKlILVhk743fjmZox+cbWkTmdp9IwKvg8po2WevjLBAB/cCweI9C5a02Q+gmb6ywr8kfGQ/rUTlKqmOzMDnqaS+Y9uM882qSC2P2HFQRwco2LiYhw9ZQzkCYCzoGSwqqFdmhxspwU5lGj9lrxpNBhtSkTZgInLw2xuUIMZzR80/v1XJGwAPC/I6t0YY4Y29L6B89gFdjcw+ttMseZms7Fhgda6u4XX/pBVNer6u/sRuwlMLlqQsijypDizyiDOnC7AFoWKj+4Jwb69QqnYpCOwpHEAACidmeSZC3xYjBfJSC4fQpdd9oDWlbEYpVN3WikM7QoKvSkzAl68Ke0DIHbWcj725PGg6Il/McnAd2hwtKDMRvvvHpUEMRTqFsk7sBCeQt5zUw2oIjnBzxbr3bTj8EfyRdnqvIUay9212Kka0Kg4y+TkS+ul+kjLjSELcWBUQvm+6mrcriWUUB7eGwDb7JpR9bzeFXfWKTVaS9uSs7kQtfE66/JuC8fESyeftrtrkOfBErvaCLhqQeY/q2jQpr6DQBTkDgnLawZ5wi+arPp8VObqG8rV9MCMf56CoD9PfCKgOmxRhXoNI7CkcQAAKJ2Z5JkLfFiMF8lILh9Cl132gNaVsRilU3daKQztCgq9KTMCXrwp7QMgdtZyPvbk8aDoiX8xycB3aHC0oMxG++8elQQxFOoWyTuwEJ5C3nNTDagiOcHPFuvdtOPwR/JF2eq8hRrL3bXYqRrQqDjL5ORL66X6SMuNIQtxYFRC+b7qatyuJZRQHt4bANvsmlH1vN4Vd9YpNVpL25KzuRC18Trr8m4Lx8RLJ5+2u2uQ58ESu9oIuGpB5j+raNCmvoNAFOQOCctrBnnCL5qs+nxU5uobytX0wIx/noKgP098IqA6bFGFeg0jsKRxAAD1vnIhbt14RhmZrsP3LT7+zACv3X3S2DuHYWTOpWYTpdSeLHmkCRlWqlmmiCz92qWTHAKGVmvkyDga2bAjSQ3Ae4MUQgkbmc0lwryMNVg4PW8EoumS2drVLrIYoeXiV9xKNEiarUwCYxMlLNin0NtSVxY6ct876C6u87BwOdyyLsj23K4llFcewBse2+aaX/Ww3hd32Ck1WkvbkrO5ELXxOuvybgvHxEsnn7a7a5DnwRK72gi4akHmP6to0Ka+g0AU5A4Jy2sGecIvmqz6fFTm6hvK1fTAjH+egqA/T3wioDpsUYV6DQ==";
+
         private const uint Fs = 0x02100000;
         private const uint Slots = 0x02110000;
         private const uint App = 0x02120000;
@@ -27,6 +35,7 @@ namespace ShinyBotHunter.Tests
         private const uint BattleParty = 0x02150000;
         private const uint Setup = 0x02160000;
         private const uint WildParty = 0x02170000;
+        private const uint ExperienceTask = 0x021A0000;
         private const uint Scene = 0x02180000;
         private const uint EvolvingPokemon = 0x02190000;
         private const uint Battler0 = BattleContext + 0x2D40;
@@ -72,6 +81,30 @@ namespace ShinyBotHunter.Tests
             memory.Place(BattleParty, Convert.FromBase64String(dp ? DpParty : PtParty));
             memory.Place(WildParty + 0x04, Convert.FromBase64String(dp ? DpWild : PtWild));
             return memory;
+        }
+
+        private static FakeMemoryClient LearningBattle(string game, string party, uint bits, int start, int move)
+        {
+            FakeMemoryClient memory = OpenApp(game);
+            memory.Place(App + 0x1C, BitConverter.GetBytes(BattleSystem));
+            memory.Place(BattleSystem + 0x30, BitConverter.GetBytes(BattleContext));
+            memory.Place(BattleSystem + 0x68, BitConverter.GetBytes(BattleParty));
+            memory.Place(BattleContext + 0xA4, BitConverter.GetBytes(bits));
+            memory.Place(BattleContext + 0x178, BitConverter.GetBytes(ExperienceTask));
+            memory.Place(ExperienceTask + 0x40, BitConverter.GetBytes(move));
+            memory.Place(ExperienceTask + 0x48, BitConverter.GetBytes(start));
+            memory.Place(BattleParty, Convert.FromBase64String(party));
+            return memory;
+        }
+
+        private static async Task<PokemonData> AssertLearnerAsync(string game, FakeMemoryClient memory, int slot, int move)
+        {
+            (PokemonData learner, int offered) = await DpptBattleReader.ReadBattleLearnerAsync(BotOver(memory, game), TableOf(game), Window, CancellationToken.None);
+
+            Assert.Equal(move, offered);
+            Assert.Equal(BitConverter.ToUInt32(memory.PlacedBytes((uint)(PartySlot0 + slot * SlotSize), 4)), learner.PID);
+            AssertOneRequestWithinTheLimits(memory);
+            return learner;
         }
 
         private static FakeBot BotOver(FakeMemoryClient memory, string game, Action? afterRead = null)
@@ -181,6 +214,54 @@ namespace ShinyBotHunter.Tests
                 () => DpptBattleReader.ReadStateAsync(bot, TableOf(game), TimeSpan.FromMilliseconds(1), CancellationToken.None));
 
             Assert.Equal("the battle state (the battlers did not read: NullPointer at hop 3)", thrown.WaitingFor);
+        }
+
+        [Theory]
+        [InlineData("Dp", DpLeadLearns, 145, 8)]
+        [InlineData("Pt", PtLeadLearns, 52, 7)]
+        public async Task BattleLearner_TheLead(string game, string party, int move, int level)
+        {
+            FakeMemoryClient memory = LearningBattle(game, party, bits: 5, start: 0, move);
+
+            PokemonData learner = await AssertLearnerAsync(game, memory, slot: 0, move);
+
+            Assert.Equal((LeadOf(game), level), (learner.Species, learner.Level));
+            Assert.Equal([55, 45, 33, 1], learner.Moves.Select(m => m.Id));
+        }
+
+        [Theory]
+        [InlineData("Dp", DpSlot3Learns)]
+        [InlineData("Pt", PtSlot3Learns)]
+        public async Task BattleLearner_SearchStartsBeforeTheLearner(string game, string party)
+        {
+            FakeMemoryClient memory = LearningBattle(game, party, bits: 4, start: 1, move: 98);
+
+            PokemonData learner = await AssertLearnerAsync(game, memory, slot: 2, move: 98);
+
+            Assert.Equal((Starly, 5), (learner.Species, learner.Level));
+            Assert.Equal([33, 45, 10, 43], learner.Moves.Select(m => m.Id));
+        }
+
+        [Theory]
+        [InlineData("Dp", DpShareHolderLearns)]
+        [InlineData("Pt", PtShareHolderLearns)]
+        public async Task BattleLearner_ExpShareHolderWithoutTheBit(string game, string party)
+        {
+            FakeMemoryClient memory = LearningBattle(game, party, bits: 0, start: 1, move: 98);
+
+            PokemonData learner = await AssertLearnerAsync(game, memory, slot: 3, move: 98);
+
+            Assert.Equal((216, 5), (learner.HeldItem, learner.Level));
+        }
+
+        [Theory]
+        [InlineData("Dp", DpSlot3Learns)]
+        [InlineData("Pt", PtSlot3Learns)]
+        public async Task BattleLearner_ASlotBeforeTheStartIsPassedOver(string game, string party)
+        {
+            FakeMemoryClient memory = LearningBattle(game, party, bits: 5, start: 1, move: 98);
+
+            await AssertLearnerAsync(game, memory, slot: 2, move: 98);
         }
 
         [Theory]
