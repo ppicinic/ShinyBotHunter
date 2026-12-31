@@ -161,13 +161,22 @@ namespace ShinyBotHunter.Games.Dppt
                     return (ex.Message, null);
                 }
                 if (slot >= battle.PartyPokemon.Count || battle.PartyPokemon[slot].HP == 0) return ($"party slot {slot + 1} is empty or fainted", null);
-                switched |= battle.ActivePokemon.PID == battle.PartyPokemon[slot].PID;
-                if (!switched) return switches < MaxSwitches ? (null, null) : ($"{switches} switches to slot {slot + 1} did not land", null);
                 BattlePokemon ours = battle.ActivePokemon;
+                if (!switched)
+                {
+                    if (ours.PID != battle.PartyPokemon[slot].PID)
+                    {
+                        return switches < MaxSwitches ? (null, null) : ($"{switches} switches to slot {slot + 1} did not land", null);
+                    }
+                    switched = true;
+                    logger.LogInformation("[DpptBattle] switched: battler 0 is {Name}, try {Try}", ours.Pokemon.Name, switches);
+                }
                 if (BattleReadiness.IsTooHurtToFight(ours.HP, ours.MaxHP)) return ($"{ours.Pokemon.Name} is at {ours.HP} of {ours.MaxHP} HP", null);
                 if (!ours.Moves.Any(m => m.Id > 0 && m.PP > 0 && moveMetadata(m.Id).IsDamageMove)) return ($"{ours.Pokemon.Name} has no PP on a damaging move", null);
                 int move = pickMove(battle);
-                return move == -1 ? ("no move does damage", null) : (null, move);
+                if (move == -1) return ("no move does damage", null);
+                logger.LogInformation("[DpptBattle] move {Move} {Name}, HP {Hp}/{MaxHp}, wild HP {WildHp}", move + 1, moveMetadata(ours.Moves[move].Id).Name, ours.HP, ours.MaxHP, battle.EnemyPokemon.HP);
+                return (null, move);
             }
 
             async Task<GameSnapshot> WaitForTurnAsync(string input)
@@ -206,7 +215,7 @@ namespace ShinyBotHunter.Games.Dppt
                 else if (move is null)
                 {
                     switches++;
-                    logger.LogInformation("[DpptBattle] switching to slot {Slot}, try {Try} of {Tries}", slot + 1, switches, MaxSwitches);
+                    logger.LogInformation("[DpptBattle] switch to slot {Slot}, try {Try}", slot + 1, switches);
                     end = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, SwitchMacros[slot - 1]),
                         () => WaitForTurnAsync($"the switch to slot {slot + 1}"), ct);
                 }

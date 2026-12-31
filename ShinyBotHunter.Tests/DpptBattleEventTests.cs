@@ -678,6 +678,8 @@ namespace ShinyBotHunter.Tests
             string? stop = await battle.RunAsync();
 
             battle.AssertComplete(stop, $"W.25;S.216.170.3;W.80;{cell};W.20;S.128.80.3", LaterFight, MoveOne);
+            Assert.Equal([$"[DpptBattle] switch to slot {slot}, try 1", "[DpptBattle] switched: battler 0 is Bidoof, try 1", "[DpptBattle] move 1 Move 33, HP 20/20, wild HP 0"],
+                battle.Logger.Entries.Select(e => e.Message).Where(m => m.StartsWith("[DpptBattle] switch") || m.StartsWith("[DpptBattle] move")));
         }
 
         [Fact]
