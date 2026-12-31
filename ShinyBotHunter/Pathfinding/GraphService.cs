@@ -41,7 +41,7 @@ namespace ShinyBotHunter.Pathfinding
         private void LoadGraph(string directory)
         {
             Console.WriteLine("Load graphs");
-            using (FileStream compressedFileStream = new FileStream(Path.Combine(directory, "graph.bin"), FileMode.Open))
+            using (FileStream compressedFileStream = new FileStream(Path.Combine(directory, "graph.bin"), FileMode.Open, FileAccess.Read))
             using (GZipStream decompressor = new GZipStream(compressedFileStream, CompressionMode.Decompress))
             using (BinaryReader reader = new BinaryReader(decompressor))
             {

@@ -56,6 +56,17 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void MapsAndGraph_Load_WhileAnotherReaderHasThemOpen()
+        {
+            string directory = Path.Combine(RepoPaths.AppProject, "Data", "DP");
+            using var maps = File.OpenRead(Path.Combine(directory, "maps.bin"));
+            using var graph = File.OpenRead(Path.Combine(directory, "graph.bin"));
+
+            Assert.Null(Record.Exception(() => new MapService(directory)));
+            Assert.Null(Record.Exception(() => new GraphService(directory)));
+        }
+
+        [Fact]
         public void CommittedRsData_Route101_MatchesTheGenerator()
         {
             var processor = new RsMapProcessor(Path.Combine(RepoPaths.Root, "ShinyBotHunter.Tests", "Fixtures", "pokeruby"), Path.Combine(Path.GetTempPath(), "unused"));
