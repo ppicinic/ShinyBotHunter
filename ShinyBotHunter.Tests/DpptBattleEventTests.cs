@@ -26,6 +26,7 @@ namespace ShinyBotHunter.Tests
         private const string MoveOne = "W.5;S.64.50.3";
         private const string SwitchToSlot2 = "W.25;S.216.170.3;W.80;S.192.32.3;W.20;S.128.80.3";
         private const ushort Bidoof = 399;
+        private const int OreburghGate = 258;
         private const int Tackle = 33;
         private const int Leer = 43;
 
@@ -266,6 +267,23 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(battle.StopMessages);
             Assert.Equal([EventState.BattleComplete, EventState.ReturnToStart], battle.State.State);
             Assert.Contains(battle.Logger.Entries, e => e.Message.EndsWith("the menu byte 1 -> 12 (touches sent: 1)"));
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP, 3850)]
+        [InlineData(GameFlavor.Pt, 3928)]
+        public async Task TrainerChallenge_ParksToldOnceAndPressesNothing(GameFlavor flavor, int script)
+        {
+            Battle battle = new(flavor, [Task1 with { Script = script, Tile = (OreburghGate, 24, 22) }]);
+
+            string? stop = await battle.RunAsync();
+
+            Assert.Equal("fake.nds: a trainer challenged the player on Oreburgh Gate 1F (24, 22). The hunt is waiting: finish the battle by hand, then press Resume.", stop);
+            Assert.Equal([stop], battle.StopMessages);
+            Assert.Empty(battle.Sent);
+            Assert.Empty(battle.Logged);
+            Assert.Equal([EventState.Waiting, EventState.ReturnToStart], battle.State.State);
+            Assert.True(battle.State.StoppedForTrainer);
         }
 
         [Fact]

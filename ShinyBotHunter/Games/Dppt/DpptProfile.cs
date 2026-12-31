@@ -90,7 +90,17 @@ namespace ShinyBotHunter.Games.Dppt
                     ChainBlockResult[] read = await bot.ReadChainBlocksAsync([new(table.ClockHour, [], 4), new(table.Anchor, [table.RepelSteps], 1)], ct: ct);
                     return (null, BitConverter.ToInt32(read[0].Bytes, 0), read[1].Status == ChainBlockStatus.Ok ? read[1].Bytes[0] : null);
                 },
-                closeRepelMessage: (_, _, _, _, _, _) => Task.FromResult<(bool, string?)>((false, null)))
+                isTrainerChallenge: s => DpptFieldScript.IsTrainerChallenge(s, table),
+                isRepelMessage: DpptFieldScript.IsPoisonMessage,
+                closeRepelMessage: async (bot, at, stale, _, logger, ct) =>
+                {
+                    if (!DpptFieldScript.IsPoisonMessage(at))
+                    {
+                        return (false, null);
+                    }
+                    await DpptFieldScript.PressThroughAsync(bot, table, "the poison message", stale, logger, ct);
+                    return (true, null);
+                })
             {
                 TellsSeekStops = true,
                 CloseJournal = (bot, logger, ct) => CloseJournalAsync(bot, JournalConfirm, logger, ct),
