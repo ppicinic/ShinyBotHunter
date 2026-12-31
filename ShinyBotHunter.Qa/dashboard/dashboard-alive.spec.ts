@@ -4,6 +4,7 @@ import * as path from 'path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { dropStaged, recordStaged, rest, settle, sleep } from './driver'
 import { localStoreHosts } from './local-stores'
+import { putMilestone, teardown, type MilestoneRow } from './milestones'
 
 type QaWindow = typeof window & {
   __qaAlive?: number
@@ -18,6 +19,14 @@ const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').sl
 const runDir = path.join(__dirname, 'qa-runs', `${stamp}-dashboard-alive`)
 const userData = path.join(runDir, 'userdata')
 const DOTTED = 'QA.alive'
+const PHASE_A = 'QA alive 1 row'
+const PHASE_B = 'QA alive 8 rows'
+const milestoneRow = (name: string, speciesId: number): MilestoneRow => ({ name, speciesId, formCode: name.toLowerCase(), requireSpecificForm: false, amount: 1 })
+const ROWS_A = [milestoneRow('Slugma', 218)]
+const ROWS_B = [
+  milestoneRow('Pidgey', 16), milestoneRow('Rattata', 19), milestoneRow('Zubat', 41), milestoneRow('Geodude', 74),
+  milestoneRow('Sentret', 161), milestoneRow('Hoothoot', 163), milestoneRow('Ledyba', 165), milestoneRow('Mareep', 179)
+]
 // This PC's dashboard subscriptions and recent count, written by the bot; put back as it was after the run.
 const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
 // Midnight last, so the loop ends on it.
@@ -205,11 +214,10 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     step('dashboard built')
 
     backend = await startBackend()
-    const metadata = (await rest('GET', 'metadata')).json
-    const names: string[] = (metadata.games.HGSS?.phases ?? []).map((p: { name: string }) => p.name).sort()
-    expect(names.length, 'needs two HGSS milestones in Mongo').toBeGreaterThanOrEqual(2)
-    // Two milestones, not one twice: AppContext keys a subscription by game and phase only.
-    const [PHASE_A, PHASE_B] = [names[0], names[1]]
+    // No location, so no time or Repel hides a row: the drawn counts are always 1 and 8.
+    for (const [name, pokemon] of [[PHASE_A, ROWS_A], [PHASE_B, ROWS_B]] as const) {
+      expect((await putMilestone({ game: 'HGSS', name, location: null, gameFiles: [], archived: false, pokemon: [...pokemon] })).status, `${name} saved`).toBe(200)
+    }
     step(`milestone A "${PHASE_A}", milestone B "${PHASE_B}" with game file ${DOTTED}`)
 
     app = await launch()
@@ -563,5 +571,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       dropStaged(...staged)
       step('restore: subscriptions.json removed (there was none)')
     }
+    await teardown({ app: null, backend: null })
+    step(`restore: "${PHASE_A}" and "${PHASE_B}" not in Mongo`)
   }
 })
