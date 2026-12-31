@@ -199,11 +199,11 @@ The bot presses nothing more, the entry on the dashboard offers only **Resume**,
 These start with `<game file>: the hunt stopped.` There is no wild Pokémon to lose.
 
 **You see** `The player cannot move, and no wild battle has started. The bot cannot tell why: most likely a trainer, a Repel that ran out, poison or a sign. Finish it by hand, walk back to the hunting spot if the player has left it, then press Resume.`
-**It means** something stopped your character for 15 s, and it was not a wild battle.
-**Do** finish what the game shows: win the trainer battle, or close the message. Walk back to the spot if your character has left it, and press **Resume**.
+**It means** something stopped your character for 15 s, and it was not a wild battle. The message still names a trainer and poison, but the bot handles those two itself now, so a Repel that ran out or a sign is likelier.
+**Do** finish what the game shows, usually by closing a message. Walk back to the spot if your character has left it, and press **Resume**.
 
 **You see** `The player cannot walk yet: a menu or a message is probably open. Close it, walk back to the hunting spot if the player has left it, then press Resume.`
-**It means** the bot was about to turn or run, and for 10 s your character could not walk. Usually a menu or a message is open.
+**It means** the bot was about to turn or run, and for 10 s your character could not walk. Usually a menu or a message is open. On a Run hunt it can also be the poison message, when the bot's press did not close it.
 **Do** close it until your character can walk, and press **Resume**.
 
 **You see** `The player is not on the tile the hunt turns on. That tile is <n> tiles left and <n> tiles up from where the player stands: walk back to it, then press Resume.`
@@ -222,16 +222,16 @@ To hunt from a new spot instead, **Cancel** the hunt, stand there, and start it 
 
 ### The walk stopped
 
-These start with `<game file>: the walk stopped.` They come on the walk to the anchor, and on the walk back when the hunt ends. `<place>` is the name of a place and the tile on it, for example `Sandgem Town, indoors (8, 11)`; an outdoor tile the bot was heading for can read `the overworld (<x>, <y>)`. Where the bot can read no tile, the message has `the game shows <state>, with no tile to read` instead of where the player stands.
+These start with `<game file>: the walk stopped.` They come on the walk to the anchor, on the walk to a Pokémon Center and back when training, and on the walk back when the hunt ends. `<place>` is the name of a place and the tile on it, for example `Sandgem Town, indoors (8, 11)`; an outdoor tile the bot was heading for can read `the overworld (<x>, <y>)`. Where the bot can read no tile, the message has `the game shows <state>, with no tile to read` instead of where the player stands.
 
 **Resume** plans the walk again from where your character stands.
 
 **You see** `The player cannot walk yet: the player stands on <place>, unable to move. A menu or a message is probably open: close it, then press Resume.`
-**It means** the bot was about to walk, and for 10 s your character could not.
+**It means** the bot was about to walk, and for 10 s your character could not. It can also be the poison message, when the bot's press did not close it.
 **Do** close the menu or message until your character can walk, and press **Resume**.
 
 **You see** `Stuck walking to <place>: the player stands on <place>, unable to move, and has not got any further for 20 s. Walk the player on by hand, then press Resume.`, or the same with `free to move`.
-**It means** something is in the way: a trainer, a person or a message.
+**It means** something is in the way: a person or a message.
 **Do** finish what the game shows, walk your character past it, and press **Resume**.
 
 **You see** `Stuck walking to <place>: the player stands on <place>, free to move, and <place> was expected. Walk the player on by hand, then press Resume.`, or the same with `unable to move`.
@@ -242,9 +242,25 @@ These start with `<game file>: the walk stopped.` They come on the walk to the a
 **It means** the bot knows no way there without an HM.
 **Do** walk to the spot yourself, with HMs if you need them, and press **Resume**: the bot carries on from there. Or **Cancel**, and set the anchor somewhere else.
 
+**You see** `A trainer challenged the player on <place> (<x>, <y>). Finish the battle by hand, then press Resume.`
+**It means** a trainer saw your character on the walk. The bot pressed nothing.
+**Do** win the battle and close every message until your character can walk, and press **Resume**. The bot goes on with the same walk.
+
+**You see** `No way on foot from <place> to a Pokémon Center is known. Heal by hand and walk back to the hunting spot, or walk into any Pokémon Center, then press Resume.`
+**It means** your Pokémon needs to heal, and the bot knows no way to a Pokémon Center without an HM.
+**Do** what the message says, and press **Resume**. The bot looks at your party again: healed, it hunts on; not healed, it plans the walk again from where your character stands.
+
+**You see** `The nurse did not heal the party: the player stands on <place>, unable to move. Close what is open, then press Resume.`, or the same with `free to move`.
+**It means** the bot stood at the counter, and the talk with the nurse did not start or did not go on.
+**Do** close every message until your character can walk, and press **Resume**. The bot walks to the counter again.
+
 ### The hunt stopped in a battle
 
-These end with `The hunt is waiting: finish the battle by hand, then press Resume.`
+These start with the game file's name and end with `The hunt is waiting: finish the battle by hand, then press Resume.`, unless the entry says otherwise. After you press **Resume** the bot waits up to 10 s for your character to be able to walk. If it still cannot, the bot goes back to waiting without a second message: finish the battle, and press **Resume** again.
+
+**You see** `a trainer challenged the player on <place> (<x>, <y>).`
+**It means** a trainer saw your character on a Spin or Run hunt. The bot pressed nothing.
+**Do** win the battle and close every message. Walk back to the spot if your character has left it, and press **Resume**.
 
 **You see** `the wild Pokémon could not be read in 2 s: <what failed>. The wild Pokémon was not logged, and it may be shiny. Resume will neither record nor save a catch: if you catch it, save by hand before you press Resume.`
 **It means** the battle is at the FIGHT menu, but the bot does not know which Pokémon it is.
@@ -263,16 +279,30 @@ These end with `The hunt is waiting: finish the battle by hand, then press Resum
 **Do** run from the battle yourself, and press **Resume**.
 
 **You see** `the escape failed: the battle menu came back after the touch on RUN was taken (<values>).`
-**It means** the game took the touch on RUN, but the battle menu came back, so your Pokémon did not get away. The bot does not try a second time. This has not been seen on the emulator yet. The Pokémon is logged, and is not one you are hunting for.
+**It means** the game took the touch on RUN, but the battle menu came back, so your Pokémon did not get away. The bot does not try a second time, with training or without. The menu coming back was seen on the three games; the bot's stop was not. The Pokémon is logged, and is not one you are hunting for.
 **Do** finish the battle yourself, and press **Resume**. If it happens often, put a faster Pokémon first.
 
-If your first Pokémon faints instead, the bot's B answers no when the game asks whether to use the next one, and the hunt can go on with a fainted Pokémon in front. If your whole party faints, the game takes your character to a Pokémon Center, and the hunt stops with a message from [The hunt stopped while looking for a battle](#the-hunt-stopped-while-looking-for-a-battle). On the walk to an anchor, the bot plans the walk again from there instead. None of this has been seen on the emulator yet.
+If your first Pokémon faints in a hunt without training, the bot's B answers no when the game asks whether to use the next one, and the hunt can go on with a fainted Pokémon in front. If your whole party faints, the game takes your character to a Pokémon Center, and the hunt stops with a message from [The hunt stopped while looking for a battle](#the-hunt-stopped-while-looking-for-a-battle). On the walk to an anchor, the bot plans the walk again from there instead. None of this has been seen on the emulator yet. With training, see [When your Pokémon faints](#training) and the next three entries.
+
+**You see** `our Pokémon fainted and the one Flee failed: the game shows "Choose a Pokémon".`, ending `The hunt is waiting: send out a Pokémon and finish the battle by hand, then press Resume.`
+**It means** your Pokémon fainted while training, and the game did not let the bot flee.
+**Do** send out another Pokémon, finish the battle or run from it, and press **Resume**. While the Target Level is not reached, the bot then walks to a Pokémon Center.
+
+**You see** `a second Pokémon fainted before the heal, and the game asks "Use next Pokémon?".`
+**It means** on the walk to a Pokémon Center, with one Pokémon already fainted, another one fainted in a wild battle.
+**Do** finish the battle or flee from it, and press **Resume**. The bot goes on with the walk.
+
+**You see** `the battle was lost: the game goes to a black screen and then to the last Pokémon Center.`, ending `The hunt is waiting: press A through the black screen and the nurse, and walk back to the hunting spot, then press Resume.`
+**It means** no Pokémon in your party could fight any more in a training hunt.
+**Do** what the message says, and press **Resume**.
 
 **You see** `Waited for the free field after Run; the game state stayed <state>.`
-**It means** the bot ran away, but your character could not walk again, and nothing changed for 30 s. The Pokémon is logged, and is not one you are hunting for.
+**It means** this comes without training only. The bot ran away, but your character could not walk again, and nothing changed for 30 s. The Pokémon is logged, and is not one you are hunting for.
 **Do** finish what the game shows until your character can walk, and press **Resume**.
 
-If you press **Resume** before the battle is over, the bot can go back to waiting without a second message. Finish the battle, and press **Resume** again.
+**You see** `Waited for <what> after <the last touch>; the game state stayed <state>.`, for example `Waited for the next prompt or the end of the level-up after the switch to slot <n>; the game state stayed <state>.`
+**It means** this comes with training only. After the bot's last touch, or in a level-up or an evolution, nothing in the game changed for 60 s. After `the switch to slot <n>`, the party screen is probably still open. It can also be a move the game refuses to use, which has not been seen yet. The Pokémon is logged, and is not one you are hunting for.
+**Do** finish the battle yourself until your character can walk, and press **Resume**.
 
 ### The save after a catch stopped
 
