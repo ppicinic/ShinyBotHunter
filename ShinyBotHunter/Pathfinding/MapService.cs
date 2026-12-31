@@ -87,7 +87,7 @@ namespace ShinyBotHunter.Pathfinding
         public void LoadMaps(string directory, bool withElevationAndEvents, bool withEvents)
         {
             Console.WriteLine("Load maps");
-            using (FileStream compressedFileStream = new FileStream(Path.Combine(directory, "maps.bin"), FileMode.Open))
+            using (FileStream compressedFileStream = new FileStream(Path.Combine(directory, "maps.bin"), FileMode.Open, FileAccess.Read))
             using (GZipStream decompressor = new GZipStream(compressedFileStream, CompressionMode.Decompress))
             using (BinaryReader reader = new BinaryReader(decompressor))
             {
