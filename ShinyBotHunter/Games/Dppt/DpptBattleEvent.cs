@@ -24,9 +24,11 @@ namespace ShinyBotHunter.Games.Dppt
         private const int BattleLost = 5;
         private const int UseNextPokemonButtons = 16;
         private const int ChooseAPokemonCursor = 20;
+        private const int MaxSwitches = 3;
 
         private static readonly int[] ScriptCursorHops = [0x00, 0x04, 0x1C, 0x30, 0xB4];
         private static readonly string[] MoveTouches = ["S.64.50.3", "S.192.50.3", "S.64.110.3", "S.192.110.3"];
+        private static readonly string[] SwitchMacros = ["SwitchToPartySlotTwo", "SwitchToPartySlotThree", "SwitchToPartySlotFour", "SwitchToPartySlotFive", "SwitchToPartySlotSix"];
 
         private const string NotLogged = "The wild Pokémon was not logged, and it may be shiny. Resume will neither record nor save a catch: "
             + "if you catch it, save by hand before you press Resume.";
@@ -142,7 +144,9 @@ namespace ShinyBotHunter.Games.Dppt
             TimeSpan readWindow, TimeSpan touchConfirm, TimeSpan turnStale, ILogger logger, CancellationToken ct)
         {
             IBot bot = state.Bot;
-            const int slot = 0;
+            int slot = state.TrainType == TrainType.Switch ? state.SwitchSlot!.Value - 1 : 0;
+            bool switched = state.TrainType != TrainType.Switch;
+            int switches = 0;
 
             async Task<(string? Run, int? Move)> DecideAsync()
             {
@@ -157,6 +161,8 @@ namespace ShinyBotHunter.Games.Dppt
                     return (ex.Message, null);
                 }
                 if (slot >= battle.PartyPokemon.Count || battle.PartyPokemon[slot].HP == 0) return ($"party slot {slot + 1} is empty or fainted", null);
+                switched |= battle.ActivePokemon.PID == battle.PartyPokemon[slot].PID;
+                if (!switched) return switches < MaxSwitches ? (null, null) : ($"{switches} switches to slot {slot + 1} did not land", null);
                 BattlePokemon ours = battle.ActivePokemon;
                 if (BattleReadiness.IsTooHurtToFight(ours.HP, ours.MaxHP)) return ($"{ours.Pokemon.Name} is at {ours.HP} of {ours.MaxHP} HP", null);
                 if (!ours.Moves.Any(m => m.Id > 0 && m.PP > 0 && moveMetadata(m.Id).IsDamageMove)) return ($"{ours.Pokemon.Name} has no PP on a damaging move", null);
@@ -196,6 +202,13 @@ namespace ShinyBotHunter.Games.Dppt
                     {
                         return await StopAsync(state, EscapeFailed(answered), notifyStop, logger);
                     }
+                }
+                else if (move is null)
+                {
+                    switches++;
+                    logger.LogInformation("[DpptBattle] switching to slot {Slot}, try {Try} of {Tries}", slot + 1, switches, MaxSwitches);
+                    end = await GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, SwitchMacros[slot - 1]),
+                        () => WaitForTurnAsync($"the switch to slot {slot + 1}"), ct);
                 }
                 else
                 {

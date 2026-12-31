@@ -24,6 +24,7 @@ namespace ShinyBotHunter.Tests
         private const string FirstFight = "W.25;S.128.84.3";
         private const string LaterFight = "W.12;S.128.84.3";
         private const string MoveOne = "W.5;S.64.50.3";
+        private const string SwitchToSlot2 = "W.25;S.216.170.3;W.80;S.192.32.3;W.20;S.128.80.3";
         private const ushort Bidoof = 399;
         private const int Tackle = 33;
         private const int Leer = 43;
@@ -661,6 +662,60 @@ namespace ShinyBotHunter.Tests
             string? stop = await battle.RunAsync(checksum: TimeSpan.Zero);
 
             battle.AssertComplete(stop, BattleRun);
+        }
+
+        [Theory]
+        [InlineData(2, "S.192.32.3")]
+        [InlineData(4, "S.192.80.3")]
+        public async Task Switch_OneMacroThenTheBattlerFights(int slot, string cell)
+        {
+            Battle battle = new Battle([Menu], [Turn(9), Script(9), Menu], [MoveList], [Turn(13), Script(276), Free])
+            {
+                PartyHp = [20, 20, 20, 20],
+                SlotOut = presses => presses == 0 ? 0 : slot - 1,
+            }.Training(BattleMode.Battle, slot);
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertComplete(stop, $"W.25;S.216.170.3;W.80;{cell};W.20;S.128.80.3", LaterFight, MoveOne);
+        }
+
+        [Fact]
+        public async Task Switch_MenuBackThreeTimes_Runs()
+        {
+            GameSnapshot[] back = [Turn(13), Menu];
+            Battle battle = new Battle([Menu], back, back, back, [Script(3), Over, Free]) { MenuBytes = [Read(12)] }.Training(BattleMode.Battle, 2);
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertComplete(stop, SwitchToSlot2, SwitchToSlot2, SwitchToSlot2, BattleRun);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP, 9)]
+        [InlineData(GameFlavor.Pt, 10)]
+        public async Task Switch_PartyScreenStaysUp_ParksAfterOneMacro(GameFlavor flavor, int menuByte)
+        {
+            Battle battle = new Battle(flavor, [Menu], [Turn(menuByte)]).Training(BattleMode.Battle, 2);
+
+            string? stop = await battle.RunAsync(turn: Short);
+
+            battle.AssertStopped(stop, presses: 1, logged: 1);
+            Assert.Contains($"after the switch to slot 2; the game state stayed {Turn(menuByte)}", stop);
+            battle.AssertSent(SwitchToSlot2);
+        }
+
+        [Theory]
+        [InlineData(2, "party slot 2 is empty or fainted")]
+        [InlineData(3, "party slot 3 is empty or fainted")]
+        public async Task Switch_BattlerFaintedOrMissing_Runs(int slot, string reason)
+        {
+            Battle battle = new Battle([Menu], [Script(3), Over, Free]) { PartyHp = [20, 0], MenuBytes = [Read(12)] }.Training(BattleMode.Battle, slot);
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertComplete(stop, BattleRun);
+            Assert.Contains(battle.Logger.Entries, e => e.Message.EndsWith(reason));
         }
     }
 }
