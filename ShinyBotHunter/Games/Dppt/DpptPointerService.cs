@@ -27,6 +27,8 @@ namespace ShinyBotHunter.Games.Dppt
             FacingHops = [0x38, 0x2C, 0x28],
             ClockHour = 0x021C4828,
             RepelSteps = 0x145F4,
+            TextPrinters = 0x021C5714,
+            TextPrinterStateOffset = 0x24,
         };
 
         public static readonly DpptPointerService Pt = new()
@@ -51,15 +53,16 @@ namespace ShinyBotHunter.Games.Dppt
             FacingHops = [0x3C, 0x30, 0x28],
             ClockHour = 0x021BF5E8,
             RepelSteps = 0x15067,
+            TextPrinters = 0x021C04E0,
+            TextPrinterStateOffset = 0x28,
         };
 
         // Save base B, top app, save data a fixed distance on; moves each boot; root; observed Diamond and Platinum
         public uint Anchor { get; private init; }
 
-        // The party count, from B; no symbol; offset; observed Diamond and Platinum
+        // The party count, and the first party slot, from B; no symbol; offsets; observed Diamond and Platinum
         public int PartySize { get; private init; }
 
-        // The first party slot, from B; no symbol; offset; observed Diamond and Platinum
         public int PartySlots { get; private init; }
 
         public int PartyPokemonSize => 0xEC;
@@ -118,6 +121,11 @@ namespace ShinyBotHunter.Games.Dppt
 
         // Repel steps left (u8), 0 with no Repel, from B; no symbol; offset; observed Diamond and Platinum
         public int RepelSteps { get; private init; }
+
+        // The printers' task pointers, slot 0 first, and a printer's state (u8); sTextPrinterTasks; root, offset; observed Diamond, Pearl and Platinum
+        public uint TextPrinters { get; private init; }
+
+        public int TextPrinterStateOffset { get; private init; }
 
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;
 

@@ -15,6 +15,9 @@ namespace ShinyBotHunter.Tests
         private const uint AppWork = 0x02160000;
         private const uint BattleContext = 0x02170000;
         private const uint TopApp = 0x02190000;
+        private const uint CommonContext = 0x021A0000;
+        private const uint PrinterTask = 0x021B0000;
+        private const uint Printer = 0x021C8000;
 
         // Research "The pointer chain".
         private const uint Magic = 0x3643F;
@@ -33,8 +36,11 @@ namespace ShinyBotHunter.Tests
             ushort cursor = 0, ushort startMenuState = 0, byte[]? items = null,
             uint overlay = 0, uint appState = 0, uint step = 0, uint starterCursor = 0,
             uint battleContext = BattleContext, byte menu = 0, uint command = 0,
-            uint map = 0, int x = 0, int y = 0)
+            uint map = 0, int x = 0, int y = 0,
+            ushort scriptId = 0, uint commonContext = 0, byte commonMode = 0, uint commonNative = 0,
+            byte? printer = null, uint textCursor = 0)
         {
+            bool dp = t == DpptPointerService.Dp;
             FakeMemoryClient memory = new();
             memory.Place(t.FieldSystem, BitConverter.GetBytes(fs));
             memory.Place(At(Fs, 0x00), BitConverter.GetBytes(Slots));
@@ -59,6 +65,14 @@ namespace ShinyBotHunter.Tests
             memory.Place(At(AppWork, 0x54), BitConverter.GetBytes(starterCursor));
             memory.Place(At(BattleContext, 0x00), [menu]);
             memory.Place(At(BattleContext, 0x08), BitConverter.GetBytes(command));
+            memory.Place(At(TaskWork, 0x0A), BitConverter.GetBytes(scriptId));
+            memory.Place(At(TaskWork, 0x3C), BitConverter.GetBytes(commonContext));
+            memory.Place(At(CommonContext, 0x01), [commonMode]);
+            memory.Place(At(CommonContext, 0x04), BitConverter.GetBytes(commonNative));
+            memory.Place(dp ? 0x021C5714u : 0x021C04E0u, BitConverter.GetBytes(printer is null ? 0u : PrinterTask));
+            memory.Place(At(PrinterTask, 0x10), BitConverter.GetBytes(Printer));
+            memory.Place(At(Printer, 0x00), BitConverter.GetBytes(textCursor));
+            memory.Place(At(Printer, dp ? 0x24 : 0x28), [printer ?? 0]);
             memory.Place(t.Anchor, BitConverter.GetBytes(TopApp));
             memory.Place(At(TopApp, t.MapAndTileOffset), BitConverter.GetBytes(map));
             memory.Place(At(TopApp, t.MapAndTileOffset + 8), BitConverter.GetBytes(x));
@@ -80,13 +94,13 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData("Dp")]
         [InlineData("Pt")]
-        public async Task ReadAsync_IsOneRequestOfNineBlocks(string table)
+        public async Task ReadAsync_IsOneRequestOfElevenBlocks(string table)
         {
             FakeMemoryClient memory = Memory(TableOf(table));
 
             await SnapshotOf(memory, TableOf(table));
 
-            Assert.Equal(9, memory.ChainReads[0].Blocks.Count);
+            Assert.Equal(11, memory.ChainReads[0].Blocks.Count);
             Assert.Empty(memory.ByteReads);
             Assert.Empty(memory.UIntReads);
             Assert.Empty(memory.PointerReads);
@@ -150,11 +164,12 @@ namespace ShinyBotHunter.Tests
             DpptPointerService t = TableOf(table);
 
             GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 2, native: MessageWait(table),
-                map: 1, x: 2, y: 3), t);
+                scriptId: 3, map: 1, x: 2, y: 3), t);
 
             Assert.Equal(Screen(GameScreen.FieldTask) with
             {
                 TaskFunction = t.ScriptTask,
+                Script = 3,
                 Native = MessageWait(table),
                 Tile = (1, 2, 3),
             }, snapshot);
@@ -168,6 +183,67 @@ namespace ShinyBotHunter.Tests
             DpptPointerService t = TableOf(table);
 
             GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 0, native: MessageWait(table)), t);
+
+            Assert.Equal(GameScreen.FieldTask, snapshot.Screen);
+            Assert.Null(snapshot.Native);
+        }
+
+        [Theory]
+        [InlineData("Dp", 0x0229859Cu)]
+        [InlineData("Pt", 0x022A8502u)]
+        public async Task ScriptTask_AtArrow_CarriesIdPrinterAndCursor(string table, uint textCursor)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 2, native: MessageWait(table),
+                scriptId: 2003, printer: 2, textCursor: textCursor, map: 1, x: 2, y: 3), t);
+
+            Assert.Equal(Screen(GameScreen.FieldTask) with
+            {
+                TaskFunction = t.ScriptTask,
+                Script = 2003,
+                Native = MessageWait(table),
+                TextPrinter = 2,
+                TextCursor = textCursor,
+                Tile = (1, 2, 3),
+            }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task ScriptTask_Printing_HasNoCursor(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, printer: 0, textCursor: 0x02290000), t);
+
+            Assert.Equal(0, snapshot.TextPrinter);
+            Assert.Null(snapshot.TextCursor);
+        }
+
+        [Theory]
+        [InlineData("Dp", 0x02039CC9u)]
+        [InlineData("Pt", 0x0203F9EDu)]
+        public async Task ScriptTask_CommonScript_NativeIsContextOnes(string table, uint commonWait)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 2, native: commonWait,
+                commonContext: CommonContext, commonMode: 2, commonNative: MessageWait(table)), t);
+
+            Assert.Equal(MessageWait(table), snapshot.Native);
+        }
+
+        [Theory]
+        [InlineData("Dp", 0x02039CC9u)]
+        [InlineData("Pt", 0x0203F9EDu)]
+        public async Task ScriptTask_CommonScriptNotWaiting_HasNoNative(string table, uint commonWait)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, task: Task, function: t.ScriptTask, mode: 2, native: commonWait,
+                commonContext: CommonContext, commonMode: 1, commonNative: MessageWait(table)), t);
 
             Assert.Equal(GameScreen.FieldTask, snapshot.Screen);
             Assert.Null(snapshot.Native);

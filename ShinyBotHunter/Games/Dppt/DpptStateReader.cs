@@ -2,8 +2,8 @@ using ShinyBotHunter.Emulators;
 
 namespace ShinyBotHunter.Games.Dppt
 {
-    // The chain in docs/research/dppt-starter.md, "The pointer chain": the same shape on the three games; what differs
-    // is in DpptPointerService.
+    // The chains in docs/research/dppt-starter.md, "The pointer chain", and dppt-training.md, "Memory": the same shape
+    // on the three games; what differs is in DpptPointerService.
     public class DpptStateReader : IGameStateReader
     {
         // slots = [FS + 0x00]: +4 launched app, +8 paused.
@@ -41,14 +41,19 @@ namespace ShinyBotHunter.Games.Dppt
         private const int StartMenuItemsOffset = 0x30;
         private const int StartMenuItems = 7;
 
-        // The field script's work: [+0x00] the magic, [+0x38] context 0; context: u8 +1 mode (2 waiting), [+4] the
-        // function it waits in.
+        // The field script's work: the magic, u16 the script id, [+0x38] context 0, [+0x3C] context 1, which runs the
+        // common script context 0 waits for; context: u8 +1 mode (2 waiting), [+4] the function it waits in.
         private const uint ScriptMagic = 0x3643F;
         private const int ScriptMagicOffset = 0x00;
+        private const int ScriptIdOffset = 0x0A;
         private const int ScriptContextOffset = 0x38;
+        private const int CommonScriptContextOffset = 0x3C;
         private const int ScriptContextModeOffset = 0x01;
         private const int ScriptContextNativeOffset = 0x04;
         private const byte WaitingInNative = 2;
+
+        private const int PrinterOffset = 0x10;
+        private const int PrinterCursorOffset = 0x00;
 
         // The map and tile from Anchor: u32 map, 4 bytes skipped, i32 x, i32 y (research "Memory").
         private const int MapOffset = 0x00;
@@ -67,6 +72,8 @@ namespace ShinyBotHunter.Games.Dppt
         private const int AppWorkBlock = 6;
         private const int BattleContextBlock = 7;
         private const int TileBlock = 8;
+        private const int CommonScriptContextBlock = 9;
+        private const int PrinterBlock = 10;
 
         private readonly IMemoryClient memory;
         private readonly DpptPointerService addresses;
@@ -82,12 +89,14 @@ namespace ShinyBotHunter.Games.Dppt
                 new(a.FieldSystem, [StructStart], a.MapRunningOffset + 4),
                 new(a.FieldSystem, [SlotsOffset, StructStart], PausedOffset + 4),
                 new(a.FieldSystem, [TaskOffset, StructStart], TaskWorkOffset + 4),
-                new(a.FieldSystem, [TaskOffset, TaskWorkOffset, StructStart], ScriptContextOffset + 4),
+                new(a.FieldSystem, [TaskOffset, TaskWorkOffset, StructStart], CommonScriptContextOffset + 4),
                 new(a.FieldSystem, [TaskOffset, TaskWorkOffset, ScriptContextOffset, StructStart], ScriptContextNativeOffset + 4),
                 new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, StructStart], AppWorkOffset + 4),
                 new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppWorkOffset, StructStart], StarterCursorOffset + 4),
                 new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppWorkOffset, BattleContextOffset, StructStart], BattleCommandOffset + 4),
                 new(a.Anchor, [a.MapAndTileOffset], TileYOffset + 4),
+                new(a.FieldSystem, [TaskOffset, TaskWorkOffset, CommonScriptContextOffset, StructStart], ScriptContextNativeOffset + 4),
+                new(a.TextPrinters, [PrinterOffset, StructStart], a.TextPrinterStateOffset + 1),
             ];
         }
 
@@ -151,10 +160,12 @@ namespace ShinyBotHunter.Games.Dppt
             {
                 ChainBlockResult work = r[TaskWorkBlock];
                 if (!Ok(work) || U32(work.Bytes, ScriptMagicOffset) != ScriptMagic) return Snapshot(GameScreen.Transitioning);
-                ChainBlockResult context = r[ScriptContextBlock];
-                if (!Ok(context) && context.Status != ChainBlockStatus.NullPointer) return Snapshot(GameScreen.Transitioning);
-                task = task with
+                ChainBlockResult common = r[CommonScriptContextBlock];
+                ChainBlockResult context = common.Status == ChainBlockStatus.NullPointer ? r[ScriptContextBlock] : common;
+                if (!OkOrNull(context) || !OkOrNull(r[PrinterBlock])) return Snapshot(GameScreen.Transitioning);
+                task = WithPrinter(task, r[PrinterBlock]) with
                 {
+                    Script = BitConverter.ToUInt16(work.Bytes, ScriptIdOffset),
                     Native = Ok(context) && context.Bytes[ScriptContextModeOffset] == WaitingInNative
                         ? U32(context.Bytes, ScriptContextNativeOffset)
                         : null,
@@ -182,7 +193,16 @@ namespace ShinyBotHunter.Games.Dppt
             return snapshot with { Tile = ((int)U32(b, MapOffset), BitConverter.ToInt32(b, TileXOffset), BitConverter.ToInt32(b, TileYOffset)) };
         }
 
+        private GameSnapshot WithPrinter(GameSnapshot snapshot, ChainBlockResult printer)
+        {
+            if (!Ok(printer)) return snapshot;
+            GameSnapshot printing = snapshot with { TextPrinter = printer.Bytes[addresses.TextPrinterStateOffset] };
+            return printing.AtTextArrow() ? printing with { TextCursor = U32(printer.Bytes, PrinterCursorOffset) } : printing;
+        }
+
         private static bool Ok(ChainBlockResult block) => block.Status == ChainBlockStatus.Ok;
+
+        private static bool OkOrNull(ChainBlockResult block) => block.Status is ChainBlockStatus.Ok or ChainBlockStatus.NullPointer;
 
         private static uint U32(byte[] bytes, int offset) => BitConverter.ToUInt32(bytes, offset);
 
