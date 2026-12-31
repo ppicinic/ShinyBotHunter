@@ -115,6 +115,16 @@ Draft them now, so the user approves them with the rest. Write them to a file ou
 - `## Assets`: the two files and what each is. Their names are `ShinyBotHunter-v<version>-win-x64.zip` and `Pokemon.Dashboard.Setup.<version>.exe` (GitHub shows the installer's spaces as dots). Link "Install from a release" in `docs/guide/01-install.md` at the tag.
 - `## Database migration needed`: the answer from step 2. With a migration: what it changes, and the two ways to run it (`migrate.exe` from the `backend` folder, or `dotnet ef database update --project ShinyBotHunter`). Without: "No. This version brings no new migration." Link `docs/guide/09-versions.md` at the tag.
 - `## Since v<last version>`: what an operator would notice, from the merged PRs, and anything from check C they must do. If the newest GitHub release is older than the last tag (`gh release list`), say which versions had no release files and that this release includes their changes.
+- `## Supported games and features`, last: every table of `docs/guide/10-supported-games.md`, with the text around them, so the release shows what each game can do in that version. First check that the page has everything under "Since" that adds or changes what a game can do; if not, correct the page in the bump PR. Then append the section with this, never by hand:
+
+  ```
+  $page = Get-Content docs\guide\10-supported-games.md -Raw -Encoding UTF8
+  if ($page -notmatch '(?s)\n(- .*?)\s+Next: ') { throw 'the supported games page changed shape' }
+  $tables = $Matches[1] -replace '(?m)^## ', '### ' -replace '\]\((?!https?://)', '](https://github.com/ppicinic/ShinyBotHunter/blob/v<version>/docs/guide/'
+  [IO.File]::AppendAllText('<full path of the notes file>', "`n`n## Supported games and features`n`n$tables`n")
+  ```
+
+  Its links work once the tag is pushed. Run it again on a fresh copy of the notes if the page changes after this.
 
 Then show the user the summary named under "One go-ahead" and wait for their yes.
 
