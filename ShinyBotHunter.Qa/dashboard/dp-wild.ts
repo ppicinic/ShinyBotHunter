@@ -95,7 +95,7 @@ const NO_FACING = 5
 export const ENCOUNTER = /\[DpptBattle\] (.+) Lv (\d+) PID ([0-9A-F]{8}) shiny (True|False)\s*$/
 const SHINY = /\[DpptBattle\] .+ PID [0-9A-F]{8} shiny True\s*$/
 const TARGET = /\[DpptBattle\] a target: waiting at the battle menu, nothing pressed\s*$/
-const RUN_TAKEN = /\[DpptBattle\] BattleRun taken: the menu byte (1 -> 1, then )?1 -> (\d+) \(touches sent: (\d)\)\s*$/
+export const RUN_TAKEN = /\[DpptBattle\] BattleRun taken: the menu byte (1 -> 1, then )?1 -> (\d+) \(touches sent: (\d)\)\s*$/
 export const OVER = /\[DpptBattle\] battle over: (\d+) ms, touches sent: (\d)\s*$/
 export const WALKING = /\[Navigator\] walking to (.+?), now to (.+), (\S+): (\S+)\s*$/
 export const WALK_BATTLE = /\[Navigator\] a battle on the way to /
@@ -105,12 +105,12 @@ const STOPPED = new RegExp([
   'the save after the catch stopped', '\\[Orchestrator\\] (Resume: |Could not read party and boxes)', "\\[BotService\\] Event '.*' crashed"
 ].join('|'))
 
-export const waitDp = (pattern: RegExp, count: number, ms: number, criterion: string, meanwhile?: () => Promise<void>): Promise<string> =>
+export const waitDp = (pattern: RegExp, count: number, ms: number, criterion: string, meanwhile?: () => Promise<void>, expectedStop?: RegExp): Promise<string> =>
   waitForLine(pattern, count, ms, {
     criterion,
     quote: /\[(Spin|Run|DpptBattle|WildSave|Navigator|Orchestrator)\]/,
     failOn: async (log) => {
-      const stopped = log.find((l) => STOPPED.test(l))
+      const stopped = log.find((l) => STOPPED.test(l) && !expectedStop?.test(l))
       if (stopped) throw new Error(`${criterion}: the hunt stopped: ${stopped.trim()}`)
       await meanwhile?.()
     }
@@ -172,7 +172,9 @@ async function toggleCheat(what: 'arm' | 'disarm'): Promise<void> {
 }
 
 export type Scene = { handle: string; frame: Frame; admin: Page; card: Locator; pages: Record<string, Page>; staged: Buffer }
+export type SaveCopy = { name: string; sha: string; start: Tile }
 type Options = {
+  save?: SaveCopy
   cheat?: boolean
   clock?: string
   location?: string
@@ -188,7 +190,11 @@ async function openWild(handle: string, location: string | null, app: ElectronAp
   return { card: await cardWindow(app, `${GAME.flavor} — ${MILESTONE} (${handle})`) }
 }
 
-export async function withHunt(handle: string, rom: string, { cheat = false, clock, location, before, open }: Options, body: (s: Scene) => Promise<void>): Promise<void> {
+const ROUTE_201: SaveCopy = { name: GAME.save, sha: GAME.saveSha, start: START }
+
+export async function withHunt(
+  handle: string, rom: string, { save = ROUTE_201, cheat = false, clock, location, before, open }: Options, body: (s: Scene) => Promise<void>
+): Promise<void> {
   if (cheat) dpptVariant(['d', 'pt'] as const)
   const frame: Frame = { backend: null, app: null }
   const target = path.join(path.dirname(path.dirname(saveOf(handle))), 'Cheats', `${GAME.cheatTitle}.cht`)
@@ -205,8 +211,8 @@ export async function withHunt(handle: string, rom: string, { cheat = false, clo
     for (const line of lines) recordStaged(...line)
     deleteRecords(handle)
     before?.()
-    stageCopy(handle, { rom, save: GAME.save })
-    expect(sha256(saveOf(handle)), `${GAME.save} is not the save docs/specs/qa-automation.md names`).toBe(GAME.saveSha)
+    stageCopy(handle, { rom, save: save.name })
+    expect(sha256(saveOf(handle)), `${save.name} is not the save docs/specs/qa-automation.md names`).toBe(save.sha)
     const staged = fs.readFileSync(saveOf(handle))
     if (cheat) {
       fs.mkdirSync(path.dirname(target), { recursive: true })
@@ -222,7 +228,7 @@ export async function withHunt(handle: string, rom: string, { cheat = false, clo
       await sound.click()
       await expect(sound, 'Sound On, so the launch reads the config copy made for this run').toBeChecked()
     }
-    const card = await launchDppt(admin, GAME.flavor, handle, START)
+    const card = await launchDppt(admin, GAME.flavor, handle, save.start)
     startEmulatorRecorder('emulator')
     await body({ handle, frame, admin, card, pages, staged })
   } finally {
@@ -296,12 +302,17 @@ export async function writeLead(from: number, { level, speed }: { level: number;
   part[PARTY_PART.level] = level
   if (speed !== undefined) part.writeUInt16LE(speed, PARTY_PART.speed)
   crypt(part, pid).copy(record, PARTY_PART.at)
-  const addr = (await readU32(GAME.anchor)) + GAME.party
+  await writeRecord(0, record)
+}
+
+export async function writeRecord(i: number, record: Buffer): Promise<void> {
+  const addr = (await readU32(GAME.anchor)) + GAME.party + i * MON_SIZE
+  step(`slot ${i + 1} at 0x${hex8(addr)}: ${(await readMemory(addr, MON_SIZE)).toString('hex')} -> ${record.toString('hex')}`)
   await writeBytes(addr + 6, record.subarray(6))
   await writeBytes(addr, record.subarray(0, 4))
   await writeBytes(addr + 4, record.subarray(4, 6))
-  await settle(3000, 'stability check: the game does not change the written lead')
-  expect((await readSlot(0)).equals(record), 'slot 1 is the written record 3 s later, its flags word too').toBe(true)
+  await settle(3000, 'stability check: the game does not change the written record')
+  expect((await readSlot(i)).equals(record), `slot ${i + 1} is the written record 3 s later, its flags word too`).toBe(true)
 }
 
 const inRam = (p: number): boolean => p >= 0x02000000 && p < 0x02400000
