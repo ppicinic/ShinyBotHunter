@@ -11,7 +11,7 @@ The owner asked (2026-12-30): "i want to add training for DPPt. all 3 games. swi
 
 Diamond, Pearl and Platinum bots get the Train Type choices of the Wild Encounter action that HeartGold and SoulSilver have: **Standard** (the first party slot fights every battle) and **Switch** (the first slot is sent out, the Battler is switched in and fights), with Target Level, the level-up and move-learning flow, evolution, and the heal trip to a Pokémon Center. Poison stops neither the walk nor the hunt. Training works on cave floor as on grass.
 
-The spike found the three games' battles to be HGSS's battle with other numbers: the same menu byte, command, experience task and evolution scene, at offsets that are the same on all three games but for five values. So this spec is "what HGSS training does, on `GameFlavor.DP` and `GameFlavor.Pt`", and the differences below.
+The spike found the three games' battles to be HGSS's battle with other numbers: the same menu byte, command, experience task and evolution scene, at offsets that are the same on all three games but for six values (and the battle's end commands and the trainer's script id, found while building). So this spec is "what HGSS training does, on `GameFlavor.DP` and `GameFlavor.Pt`", and the differences below.
 
 ## Requirements
 

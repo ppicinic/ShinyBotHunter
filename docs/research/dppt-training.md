@@ -470,7 +470,7 @@ Battler 0's HP was set to 1 and the wild Pokémon given Tackle only.
 
 - **The two buttons are up** when the script file is 231, the cursor `ctx + 0xB4` reads 16 and the menu number reads 16. The cursor turns 2 frames before the menu number.
 - **Flee at (128, 120) was taken from the first frame the menu number reads 16**, and at every later delay to 40 from the cursor, on all three games.
-- **A Flee can fail** (source: `Battler_CanEscape`): only when our Speed is lower, with a chance of (ours x 128 / theirs + 30 x earlier tries) in 256. Run Away and a held item with the flee effect always escape. Both outcomes were forced by the two Speeds.
+- **A Flee can fail** (source: `Battler_CanEscape`): only when the Speed of battler 0, the Pokémon that just fainted, is lower (round 2 wrote that battler's Speed), with a chance of (ours x 128 / theirs + 30 x earlier tries) in 256. Run Away and a held item with the flee effect always escape. Both outcomes were forced by the two Speeds.
 
 | Nothing pressed after the touch | What runs | Diamond | Pearl | Platinum |
 |---|---|---|---|---|
