@@ -97,9 +97,9 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(GameFlavor.DP, "dp-party-slot1.bin", "Diamond and Pearl have no Headbutt trees.", "No Target needs a train mode, which Diamond and Pearl do not have yet.", "Diamond and Pearl have no training yet.")]
-        [InlineData(GameFlavor.Pt, "pt-party-slot1.bin", "Platinum has no Headbutt trees.", "No Target needs a train mode, which Platinum does not have yet.", "Platinum has no training yet.")]
-        public async Task DpptBot_ListsWildEncounterOnly_WithWhatItCannotDoGreyed(GameFlavor flavor, string party, string noTrees, string noTarget, string noTraining)
+        [InlineData(GameFlavor.DP, "dp-party-slot1.bin", "Diamond and Pearl have no Headbutt trees.", "No Target needs a train mode, which Diamond and Pearl do not have yet.", "Diamond and Pearl have no training yet.", "Diamond and Pearl have no Pickup yet.")]
+        [InlineData(GameFlavor.Pt, "pt-party-slot1.bin", "Platinum has no Headbutt trees.", "No Target needs a train mode, which Platinum does not have yet.", "Platinum has no training yet.", "Platinum has no Pickup yet.")]
+        public async Task DpptBot_ListsWildEncounterOnly_WithWhatItCannotDoGreyed(GameFlavor flavor, string party, string noTrees, string noTarget, string noTraining, string noPickup)
         {
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var factory = new FakeBotFactory(settings, Task.CompletedTask, DpptWithAnyRevision(flavor));
@@ -121,7 +121,7 @@ namespace ShinyBotHunter.Tests
             }, wild.DisabledChoices["EncounterType"]);
             Assert.Equal(new() { ["NoTarget"] = noTarget }, wild.DisabledChoices["TargetType"]);
             Assert.Equal(new() { ["Standard"] = noTraining, ["Switch"] = noTraining }, wild.DisabledChoices["TrainType"]);
-            Assert.Equal(new() { ["true"] = noTraining }, wild.DisabledChoices["Pickup"]);
+            Assert.Equal(new() { ["true"] = noPickup }, wild.DisabledChoices["Pickup"]);
         }
 
         private static Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildDpptLeg(GameFlavor flavor, NewEventArguments args)
@@ -168,9 +168,11 @@ namespace ShinyBotHunter.Tests
         [InlineData(GameFlavor.DP, "ShinyTarget", EncounterType.Headbutt, "Diamond and Pearl have no Headbutt trees.")]
         [InlineData(GameFlavor.Pt, "NoTarget", EncounterType.Spin, "No Target needs a train mode, which Platinum does not have yet.")]
         [InlineData(GameFlavor.Pt, "ShinyTarget", EncounterType.Headbutt, "Platinum has no Headbutt trees.")]
-        public async Task DpptStart_WithAnotherGreyedChoice_IsRefused(GameFlavor flavor, string target, EncounterType type, string reason)
+        [InlineData(GameFlavor.DP, "ShinyTarget", EncounterType.Spin, "Diamond and Pearl have no Pickup yet.", true)]
+        [InlineData(GameFlavor.Pt, "ShinyTarget", EncounterType.Spin, "Platinum has no Pickup yet.", true)]
+        public async Task DpptStart_WithAnotherGreyedChoice_IsRefused(GameFlavor flavor, string target, EncounterType type, string reason, bool pickup = false)
         {
-            var refused = await Assert.ThrowsAsync<ArgumentException>(() => BuildDpptLeg(flavor, new() { PhaseName = "Route 201", TargetType = target, EncounterType = type }));
+            var refused = await Assert.ThrowsAsync<ArgumentException>(() => BuildDpptLeg(flavor, new() { PhaseName = "Route 201", TargetType = target, EncounterType = type, Pickup = pickup }));
 
             Assert.Equal(reason, refused.Message);
         }

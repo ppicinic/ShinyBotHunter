@@ -97,8 +97,7 @@ namespace ShinyBotHunter.Tests
                 Assert.NotNull(profile.SaveGame);
                 Assert.NotNull(profile.Rates);
                 Assert.True(profile.TellsSeekStops);
-                Assert.False(profile.IsPickupMember!(new PokemonData()));
-                Assert.All(new object?[] { profile.SeekLockHandOff, profile.WildStartRefusal, profile.CreatePickupVisit }, Assert.Null);
+                Assert.All(new object?[] { profile.SeekLockHandOff, profile.WildStartRefusal, profile.IsPickupMember, profile.CreatePickupVisit }, Assert.Null);
             }
             Assert.Equal("Diamond and Pearl have no training yet.", dp.TrainingRefusal!(DpptPointerService.Dp));
             Assert.Equal("Platinum has no training yet.", pt.TrainingRefusal!(DpptPointerService.Pt));

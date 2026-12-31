@@ -79,7 +79,6 @@ namespace ShinyBotHunter.Games.Dppt
                 createNavigatorEvent: provider => new DpptNavigatorEvent(provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync, table,
                     provider.GetRequiredService<ILogger<DpptNavigatorEvent>>()),
                 trainingRefusal: _ => flavor == GameFlavor.Pt ? "Platinum has no training yet." : "Diamond and Pearl have no training yet.",
-                isPickupMember: _ => false,
                 milestones: milestones,
                 landTileKind: milestone => milestone.HasGrass ? Constant.MAP_Grass : Constant.MAP_CaveFloor,
                 createStarterHuntSteps: (provider, bot, entry, config) => new DpptStarterHuntSteps(bot, table, entry, config,

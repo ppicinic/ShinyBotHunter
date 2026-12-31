@@ -35,7 +35,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         internal async Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildWildLegAsync(IBot bot, NewEventArguments args, bool planStep)
         {
             GameCapabilities caps = bot.Profile.Capabilities;
-            var ruledOut = DisabledByCapabilities(bot.Profile.Flavor, caps);
+            var ruledOut = DisabledByCapabilities(bot.Profile.Flavor, caps, bot.Profile.IsPickupMember is not null);
             foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("TargetType", args.TargetType), ("TrainType", args.TrainType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
             {
                 if (value is not null && ruledOut.TryGetValue(param, out var reasons) && reasons.TryGetValue(value, out var reason))
@@ -287,7 +287,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
 
         internal static readonly EncounterType[] FishingTypes = [EncounterType.FishOldRod, EncounterType.FishGoodRod, EncounterType.FishSuperRod];
 
-        internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameFlavor flavor, GameCapabilities c)
+        internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameFlavor flavor, GameCapabilities c, bool hasPickup)
         {
             RomVersion[] versions = [.. Enum.GetValues<RomVersion>().Where(v => GoalPresets.Flavor(v) == flavor)];
             string games = string.Join(" and ", versions);
@@ -302,7 +302,10 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 string noTraining = $"{games} {have} no training yet.";
                 disabled["TargetType"] = new() { [nameof(TargetType.NoTarget)] = $"No Target needs a train mode, which {games} {doNotHave} yet." };
                 disabled["TrainType"] = new() { [nameof(TrainType.Standard)] = noTraining, [nameof(TrainType.Switch)] = noTraining };
-                disabled["Pickup"] = new() { ["true"] = noTraining };
+            }
+            if (!hasPickup)
+            {
+                disabled["Pickup"] = new() { ["true"] = $"{games} {have} no Pickup yet." };
             }
             if (!c.HasFishing)
             {
