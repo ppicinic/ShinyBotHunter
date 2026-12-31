@@ -26,13 +26,28 @@ namespace ShinyBotHunter.Games.Dppt
         private const int StarterStepOffset = 0x00;
         private const int StarterCursorOffset = 0x54;
 
-        // The battle, valid while the app state is 8 or 9: ctx = [work + 0x30], u8 +0x00 menu, +0x08 command.
+        // The battle, valid while the app state is 8 or 9: ctx = [work + 0x30]; the experience task = [ctx + 0x178], 0 when none.
         private const int BattleContextOffset = 0x30;
         private const int BattleMenuByteOffset = 0x00;
         private const int BattleCommandOffset = 0x08;
+        private const int BattleScriptArchiveOffset = 0xAC;
+        private const int BattleScriptFileOffset = 0xB0;
+        private const int ExperienceTaskOffset = 0x178;
+        private const int ExperienceStateOffset = 0x28;
         private const uint BattleMain = 9;
         private const uint WaitingForPlayer = 5;
+        private const uint ScriptRunning = 21;
         private const byte FightBagPokemonRun = 1;
+        private const uint NoArchive = 0;
+        private const uint SubscriptArchive = 1;
+        private const int OpeningScript = 0;
+        private const int ExperienceScript = 276;
+
+        private const int StatBoxGains = 11;
+        private const int StatBoxTotals = 13;
+        private const int ForgetAMove = 21;
+        private const int ChooseMoveToForget = 23;
+        private const int GiveUpLearning = 34;
 
         // The start menu's work: u16 +0x28 cursor, u16 +0x2A state, u8[] +0x30 the items, all 7
         // (MAX_START_MENU_OPTIONS): 5 before the first battle, 6 after, 0 filling the tail ("The save after a shiny").
@@ -74,6 +89,7 @@ namespace ShinyBotHunter.Games.Dppt
         private const int TileBlock = 8;
         private const int CommonScriptContextBlock = 9;
         private const int PrinterBlock = 10;
+        private const int ExperienceBlock = 11;
 
         private readonly IMemoryClient memory;
         private readonly DpptPointerService addresses;
@@ -93,10 +109,11 @@ namespace ShinyBotHunter.Games.Dppt
                 new(a.FieldSystem, [TaskOffset, TaskWorkOffset, ScriptContextOffset, StructStart], ScriptContextNativeOffset + 4),
                 new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, StructStart], AppWorkOffset + 4),
                 new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppWorkOffset, StructStart], StarterCursorOffset + 4),
-                new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppWorkOffset, BattleContextOffset, StructStart], BattleCommandOffset + 4),
+                new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppWorkOffset, BattleContextOffset, StructStart], BattleScriptFileOffset + 4),
                 new(a.Anchor, [a.MapAndTileOffset], TileYOffset + 4),
                 new(a.FieldSystem, [TaskOffset, TaskWorkOffset, CommonScriptContextOffset, StructStart], ScriptContextNativeOffset + 4),
                 new(a.TextPrinters, [PrinterOffset, StructStart], a.TextPrinterStateOffset + 1),
+                new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppWorkOffset, BattleContextOffset, ExperienceTaskOffset, ExperienceStateOffset], 4),
             ];
         }
 
@@ -139,15 +156,30 @@ namespace ShinyBotHunter.Games.Dppt
             }
             if (overlay != addresses.BattleOverlayId) return Snapshot(GameScreen.OtherApp) with { AppState = (int)state };
 
-            // Before the menu: the opening script (command 21), Diamond's command 3 and Platinum's menu byte 2 just
-            // before it, and the app states before 8 and after 9.
             GameSnapshot starting = Snapshot(GameScreen.BattleStarting) with { AppState = (int)state };
             if (state != BattleMain) return starting;
             if (!Ok(r[BattleContextBlock])) return Snapshot(GameScreen.Transitioning);
             byte[] ctx = r[BattleContextBlock].Bytes;
-            return U32(ctx, BattleCommandOffset) == WaitingForPlayer && ctx[BattleMenuByteOffset] == FightBagPokemonRun
-                ? Snapshot(GameScreen.BattleMenu)
-                : starting;
+            byte menu = ctx[BattleMenuByteOffset];
+            uint command = U32(ctx, BattleCommandOffset);
+            uint archive = U32(ctx, BattleScriptArchiveOffset);
+            int file = (int)U32(ctx, BattleScriptFileOffset);
+
+            if (archive == SubscriptArchive && file == ExperienceScript && Ok(r[ExperienceBlock]))
+            {
+                int prompt = (int)U32(r[ExperienceBlock].Bytes, 0);
+                if (prompt is StatBoxGains or StatBoxTotals) return Snapshot(GameScreen.BattleExpPrompt) with { Prompt = prompt };
+                if (prompt is ForgetAMove or ChooseMoveToForget or GiveUpLearning)
+                    return Snapshot(GameScreen.BattleMoveLearnPrompt) with { Prompt = prompt };
+            }
+            if (command == WaitingForPlayer && menu == FightBagPokemonRun) return Snapshot(GameScreen.BattleMenu);
+            // The archive and the file name a script: a move's own (archive 0) and its effect's (30) reuse the file
+            // numbers. Until the first turn's scripts the last one is the opening's, or 0 and 0 before it loads.
+            if (archive is (NoArchive or SubscriptArchive) && file == OpeningScript && menu < addresses.MoveListMenuByte) return starting;
+            if (command == ScriptRunning && archive == SubscriptArchive && file != OpeningScript)
+                return Snapshot(GameScreen.BattleScript) with { Script = file };
+            if (command == WaitingForPlayer && menu == addresses.MoveListMenuByte) return Snapshot(GameScreen.BattleMoveList);
+            return Snapshot(GameScreen.BattleTurn) with { Prompt = menu };
         }
 
         private GameSnapshot FieldTask(ChainBlockResult[] r)

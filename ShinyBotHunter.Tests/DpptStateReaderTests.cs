@@ -18,6 +18,7 @@ namespace ShinyBotHunter.Tests
         private const uint CommonContext = 0x021A0000;
         private const uint PrinterTask = 0x021B0000;
         private const uint Printer = 0x021C8000;
+        private const uint ExperienceTask = 0x021D0000;
 
         // Research "The pointer chain".
         private const uint Magic = 0x3643F;
@@ -38,7 +39,8 @@ namespace ShinyBotHunter.Tests
             uint battleContext = BattleContext, byte menu = 0, uint command = 0,
             uint map = 0, int x = 0, int y = 0,
             ushort scriptId = 0, uint commonContext = 0, byte commonMode = 0, uint commonNative = 0,
-            byte? printer = null, uint textCursor = 0)
+            byte? printer = null, uint textCursor = 0,
+            uint archive = 0, int file = 0, int? experienceState = null)
         {
             bool dp = t == DpptPointerService.Dp;
             FakeMemoryClient memory = new();
@@ -73,6 +75,10 @@ namespace ShinyBotHunter.Tests
             memory.Place(At(PrinterTask, 0x10), BitConverter.GetBytes(Printer));
             memory.Place(At(Printer, 0x00), BitConverter.GetBytes(textCursor));
             memory.Place(At(Printer, dp ? 0x24 : 0x28), [printer ?? 0]);
+            memory.Place(At(BattleContext, 0xAC), BitConverter.GetBytes(archive));
+            memory.Place(At(BattleContext, 0xB0), BitConverter.GetBytes(file));
+            memory.Place(At(BattleContext, 0x178), BitConverter.GetBytes(experienceState is null ? 0u : ExperienceTask));
+            memory.Place(At(ExperienceTask, 0x28), BitConverter.GetBytes(experienceState ?? 0));
             memory.Place(t.Anchor, BitConverter.GetBytes(TopApp));
             memory.Place(At(TopApp, t.MapAndTileOffset), BitConverter.GetBytes(map));
             memory.Place(At(TopApp, t.MapAndTileOffset + 8), BitConverter.GetBytes(x));
@@ -94,13 +100,13 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData("Dp")]
         [InlineData("Pt")]
-        public async Task ReadAsync_IsOneRequestOfElevenBlocks(string table)
+        public async Task ReadAsync_IsOneRequestOfTwelveBlocks(string table)
         {
             FakeMemoryClient memory = Memory(TableOf(table));
 
             await SnapshotOf(memory, TableOf(table));
 
-            Assert.Equal(11, memory.ChainReads[0].Blocks.Count);
+            Assert.Equal(12, memory.ChainReads[0].Blocks.Count);
             Assert.Empty(memory.ByteReads);
             Assert.Empty(memory.UIntReads);
             Assert.Empty(memory.PointerReads);
@@ -364,6 +370,146 @@ namespace ShinyBotHunter.Tests
             GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 5, menu: 1), t);
 
             Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp", 3)]
+        [InlineData("Pt", 4)]
+        public async Task Battle_MoveList(string table, byte menu)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 5, menu: menu, archive: 1), t);
+
+            Assert.Equal(Screen(GameScreen.BattleMoveList), snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp", 9)]
+        [InlineData("Pt", 10)]
+        public async Task Battle_PartyScreen(string table, byte menu)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 5, menu: menu, archive: 1), t);
+
+            Assert.Equal(Screen(GameScreen.BattleTurn) with { Prompt = menu }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp", 13)]
+        [InlineData("Pt", 14)]
+        public async Task Battle_ChoiceMade(string table, byte menu)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 22, menu: menu, archive: 1), t);
+
+            Assert.Equal(Screen(GameScreen.BattleTurn) with { Prompt = menu }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Battle_BetweenTurns_IsBattleTurn(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 4, menu: 0, archive: 1, file: 293), t);
+
+            Assert.Equal(Screen(GameScreen.BattleTurn) with { Prompt = 0 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Battle_MenuAfterALevelUp_IsBattleMenu(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 5, menu: 1, archive: 1, file: 276), t);
+
+            Assert.Equal(Screen(GameScreen.BattleMenu), snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp", 6)]
+        [InlineData("Dp", 9)]
+        [InlineData("Dp", 231)]
+        [InlineData("Dp", 276)]
+        [InlineData("Dp", 4)]
+        [InlineData("Pt", 6)]
+        [InlineData("Pt", 9)]
+        [InlineData("Pt", 231)]
+        [InlineData("Pt", 276)]
+        [InlineData("Pt", 4)]
+        public async Task Battle_ScriptRunning_CarriesItsFile(string table, int file)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 21, menu: 13, archive: 1, file: file), t);
+
+            Assert.Equal(Screen(GameScreen.BattleScript) with { Script = file }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp", 0u)]
+        [InlineData("Dp", 30u)]
+        [InlineData("Pt", 0u)]
+        [InlineData("Pt", 30u)]
+        public async Task Battle_MovesOwnScript_IsBattleTurn(string table, uint archive)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 21, menu: 13, archive: archive, file: 4), t);
+
+            Assert.Equal(Screen(GameScreen.BattleTurn) with { Prompt = 13 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp", 11, GameScreen.BattleExpPrompt)]
+        [InlineData("Dp", 13, GameScreen.BattleExpPrompt)]
+        [InlineData("Dp", 21, GameScreen.BattleMoveLearnPrompt)]
+        [InlineData("Dp", 23, GameScreen.BattleMoveLearnPrompt)]
+        [InlineData("Dp", 34, GameScreen.BattleMoveLearnPrompt)]
+        [InlineData("Pt", 11, GameScreen.BattleExpPrompt)]
+        [InlineData("Pt", 13, GameScreen.BattleExpPrompt)]
+        [InlineData("Pt", 21, GameScreen.BattleMoveLearnPrompt)]
+        [InlineData("Pt", 23, GameScreen.BattleMoveLearnPrompt)]
+        [InlineData("Pt", 34, GameScreen.BattleMoveLearnPrompt)]
+        public async Task Battle_ExperienceTask_IsItsPrompt(string table, int state, GameScreen screen)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 21, menu: 13, archive: 1, file: 276, experienceState: state), t);
+
+            Assert.Equal(Screen(screen) with { Prompt = state }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp", 15)]
+        [InlineData("Dp", 36)]
+        [InlineData("Pt", 15)]
+        [InlineData("Pt", 36)]
+        public async Task Battle_ExperienceTaskElsewhere_IsScript276(string table, int state)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 21, menu: 13, archive: 1, file: 276, experienceState: state), t);
+
+            Assert.Equal(Screen(GameScreen.BattleScript) with { Script = 276 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Battle_CatchTask_IsNotAnExperiencePrompt(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 21, menu: 13, archive: 1, file: 11, experienceState: 13), t);
+
+            Assert.Equal(Screen(GameScreen.BattleScript) with { Script = 11 }, snapshot);
         }
 
         [Theory]

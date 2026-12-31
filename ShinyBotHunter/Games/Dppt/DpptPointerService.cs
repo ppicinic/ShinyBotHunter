@@ -29,6 +29,7 @@ namespace ShinyBotHunter.Games.Dppt
             RepelSteps = 0x145F4,
             TextPrinters = 0x021C5714,
             TextPrinterStateOffset = 0x24,
+            MoveListMenuByte = 3,
         };
 
         public static readonly DpptPointerService Pt = new()
@@ -55,6 +56,7 @@ namespace ShinyBotHunter.Games.Dppt
             RepelSteps = 0x15067,
             TextPrinters = 0x021C04E0,
             TextPrinterStateOffset = 0x28,
+            MoveListMenuByte = 4,
         };
 
         // Save base B, top app, save data a fixed distance on; moves each boot; root; observed Diamond and Platinum
@@ -83,10 +85,9 @@ namespace ShinyBotHunter.Games.Dppt
 
         public uint StarterChoiceOverlayId { get; private init; }
 
-        // The start menu's task function, at task + 0x04; no symbol; value
+        // The start menu's and the field script's task functions, at task + 0x04; no symbol; values
         public uint StartMenuTask { get; private init; }
 
-        // The field script's task function, at task + 0x04; no symbol; value
         public uint ScriptTask { get; private init; }
 
         // Map (u32), 4 skipped, x and y (i32) in tiles, from Anchor; no symbol; offset; observed Diamond and Platinum
@@ -115,6 +116,9 @@ namespace ShinyBotHunter.Games.Dppt
 
         // Battle menu byte, 1 at FIGHT/BAG/POKeMON/RUN; hops from FieldSystem; no symbol; observed Diamond, Pearl and Platinum
         public int[] BattleMenuHops { get; } = [0x00, 0x04, 0x1C, 0x30, 0x00];
+
+        // The battle menu byte with the move list up; curCommandState; value; observed Diamond, Pearl and Platinum
+        public byte MoveListMenuByte { get; private init; }
 
         // The live clock's hour (i32, 0 to 23); sGFRTCWork + 0x20; static; observed Diamond and Platinum
         public uint ClockHour { get; private init; }
