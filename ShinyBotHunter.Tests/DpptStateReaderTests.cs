@@ -325,13 +325,15 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData("Dp")]
-        [InlineData("Pt")]
-        public async Task Battle_OpeningScript_IsBattleStarting(string table)
+        [InlineData("Dp", 1u, 21u)]
+        [InlineData("Dp", 0u, 0u)]
+        [InlineData("Pt", 1u, 21u)]
+        [InlineData("Pt", 0u, 0u)]
+        public async Task Battle_OpeningScript_IsBattleStarting(string table, uint archive, uint command)
         {
             DpptPointerService t = TableOf(table);
 
-            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: 21, menu: 0), t);
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, command: command, menu: 0, archive: archive), t);
 
             Assert.Equal(Screen(GameScreen.BattleStarting) with { AppState = 9 }, snapshot);
         }
