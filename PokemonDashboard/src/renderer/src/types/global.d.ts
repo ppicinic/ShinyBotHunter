@@ -15,6 +15,7 @@ declare global {
       loadConfig: () => Promise<AppConfig>
       getWindowList: () => Promise<WindowInfo[]>
       setWindowBounds: (name: string, bounds: Partial<WindowBounds>) => Promise<WindowInfo[]>
+      setMinHeight: (height: number) => void
       getSignalRState: () => Promise<SignalRSnapshot>
       request: (method: string, url: string, body?: string) => Promise<{ status: number; body: string }>
       onWindowBoundsChanged: (cb: (windows: WindowInfo[]) => void) => () => void

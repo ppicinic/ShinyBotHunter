@@ -72,6 +72,17 @@ function splitText({ caught, fromLater, fromEarlier }: RowCount): string | undef
   return parts.join(' · ')
 }
 
+// Fits a 20 px line with a 16 px line under it (the share, the missed count), and a few pixels of slack
+const ROW_MIN = 42
+
+export function rowHeightFor(space: number, rowCount: number): number {
+  return Math.max(ROW_MIN, Math.floor(space / rowCount))
+}
+
+export function floorHeight(windowHeight: number, space: number, rowCount: number): number {
+  return windowHeight - space + rowCount * ROW_MIN
+}
+
 interface PhaseCardProps {
   subscription: SubscriptionState
   windowChrome?: boolean
@@ -95,9 +106,7 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
 
   // The phase card sizes its rows to the space available rather than scrolling: the whole point is
   // to see every milestone pokemon at a glance. Sprites shrink with the rows but only within
-  // SPRITE_MIN..SPRITE_MAX, so a short milestone doesn't get comically large art and a long one
-  // stays legible. Recent encounters and the admin card still scroll -- their content is unbounded.
-  const ROW_MIN = 28
+  // SPRITE_MIN..SPRITE_MAX, so a short milestone doesn't get comically large art.
   const SPRITE_MIN = 24
   const SPRITE_MAX = 96
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -106,14 +115,17 @@ export function PhaseCard({ subscription, windowChrome }: PhaseCardProps): JSX.E
 
   useLayoutEffect(() => {
     const body = bodyRef.current
-    if (!body || rows.length === 0) {
+    if (!body) return
+    const rowSpace = (): number => {
+      const { paddingTop, paddingBottom } = getComputedStyle(body)
+      return body.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom) - (headRef.current?.offsetHeight ?? 0)
+    }
+    window.api.setMinHeight(floorHeight(window.innerHeight, rowSpace(), rows.length))
+    if (rows.length === 0) {
       setRowHeight(null)
       return
     }
-    const measure = (): void => {
-      const available = body.clientHeight - (headRef.current?.offsetHeight ?? 0)
-      setRowHeight(Math.max(ROW_MIN, Math.floor(available / rows.length)))
-    }
+    const measure = (): void => setRowHeight(rowHeightFor(rowSpace(), rows.length))
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(body)
