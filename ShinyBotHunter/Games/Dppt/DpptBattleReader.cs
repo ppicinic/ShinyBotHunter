@@ -1,0 +1,76 @@
+using ShinyBotHunter.Emulators;
+using ShinyBotHunter.Pokemon;
+
+namespace ShinyBotHunter.Games.Dppt
+{
+    public static class DpptBattleReader
+    {
+        private const int BattlerSize = 0xC0;
+        private const int PartyCountOffset = 0x04;
+        private const int PartySlotsOffset = 0x08;
+        private const int WildSlotOffset = 0x04;
+
+        private static readonly int[] BattlersHops = [0x00, 0x04, 0x1C, 0x30, 0x2D40];
+
+        // The battle's own copy, in the party's order after a switch too: the save's is stale until the battle and the evolution have closed.
+        private static readonly int[] BattlePartyHops = [0x00, 0x04, 0x1C, 0x68, 0x00];
+
+        private static readonly Gen4BattlePokemonParser BattlerParser = new();
+
+        public static Task<PokemonBattleState> ReadStateAsync(IBot bot, DpptPointerService addresses, TimeSpan window, CancellationToken ct)
+        {
+            return ReadUntilUsableAsync(bot, "the battle state",
+            [
+                ("the battlers", new(addresses.FieldSystem, BattlersHops, 2 * BattlerSize)),
+                ("the battle's party", new(addresses.FieldSystem, BattlePartyHops, PartySlotsOffset + PokemonStateReader.MaxPartySize * addresses.PartyPokemonSize)),
+                ("the wild Pokémon", new(addresses.FieldSystem, addresses.WildPartyHops, WildSlotOffset + addresses.PartyPokemonSize)),
+            ], blocks => State(bot, addresses, blocks), window, ct);
+        }
+
+        private static (PokemonBattleState Value, string? Unusable) State(IBot bot, DpptPointerService addresses, byte[][] blocks)
+        {
+            (List<PokemonData> party, string? unusable) = Party(bot, addresses, blocks[1]);
+            if (unusable is not null) return (null!, unusable);
+            PokemonData wild = bot.Profile.Parser.Parse(blocks[2][WildSlotOffset..])!;
+            if (wild.IsCorrupt) return (null!, "the wild Pokémon failed its checksum");
+            BattlePokemon? active = BattlerParser.ParseBattlePokemon(blocks[0][..BattlerSize], party);
+            if (active is null) return (null!, "battler 0 is not in the battle's party");
+            return (new PokemonBattleState
+            {
+                ActivePokemon = active,
+                EnemyPokemon = BattlerParser.ParseBattlePokemon(blocks[0][BattlerSize..], wild),
+                PartyPokemon = party,
+            }, null);
+        }
+
+        private static (List<PokemonData> Party, string? Unusable) Party(IBot bot, DpptPointerService addresses, byte[] block)
+        {
+            List<PokemonData> party = [];
+            uint count = BitConverter.ToUInt32(block, PartyCountOffset);
+            if (count is < 1 or > PokemonStateReader.MaxPartySize) return (party, $"the battle's party count reads {count}");
+            for (int slot = 0; slot < count; slot++)
+            {
+                int start = PartySlotsOffset + slot * addresses.PartyPokemonSize;
+                PokemonData pokemon = bot.Profile.Parser.Parse(block[start..(start + addresses.PartyPokemonSize)])!;
+                if (pokemon.IsCorrupt) return (party, $"slot {slot + 1} of the battle's party failed its checksum");
+                party.Add(pokemon);
+            }
+            return (party, null);
+        }
+
+        private static async Task<T> ReadUntilUsableAsync<T>(IBot bot, string what, (string Name, ChainBlockRequest Request)[] blocks,
+            Func<byte[][], (T Value, string? Unusable)> parse, TimeSpan window, CancellationToken ct)
+        {
+            ChainBlockRequest[] request = [.. blocks.Select(b => b.Request)];
+            var (usable, last) = await GameStateWait.TryUntilAsync(async () =>
+            {
+                ChainBlockResult[] read = await bot.ReadChainBlocksAsync(request, ct: ct);
+                int failed = Array.FindIndex(read, b => b.Status != ChainBlockStatus.Ok);
+                return failed < 0
+                    ? parse([.. read.Select(b => b.Bytes)])
+                    : (default!, $"{blocks[failed].Name} did not read: {read[failed].Status} at hop {read[failed].Hop}");
+            }, r => r.Unusable is null, null, null, ct, deadline: window);
+            return usable ? last.Value : throw new GameStateTimeoutException($"{what} ({last.Unusable})", await bot.State.ReadAsync(ct));
+        }
+    }
+}
