@@ -1,15 +1,15 @@
-<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, trainingRefusal, isPickupMember, closeRepelMessage, rates, rateInputs, TellsSeekStops), ShinyBotHunter/Games/Gen4Rates.cs, ShinyBotHunter/Milestones/RateInputs.cs (Of), ShinyBotHunter/Milestones/MilestoneRows.cs (Shares), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs, ShinyBotHunter/Games/Overworld.cs (WaitForReadyAsync), ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (CatchSaveStale, SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, UseAnchor, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, RefuseNoHuntYet, AnchoredLeg, LocationValues, SetAnchorAsync, AnchorRefusal), ShinyBotHunter/Milestones/MilestoneFile.cs (AnchorTileStop, Word), ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), ShinyBotHunter/Data/DP/milestones.json.gz, ShinyBotHunter/Data/Pt/milestones.json.gz, ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ and ShinyBotHunter/Macro/Configs/Pt/ (spin_*.yaml, run_hold.yaml, battle_run.yaml, mash_b.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening", "B through the opening and after Run", "The clock and the Repel counter"), docs/research/pt-wild-hunt.md ("The two saves", "B through the opening and after Run") -->
+<!-- Derived from: ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, saveGame, isRepelMessage, closeRepelMessage, isTrainerChallenge, rates, rateInputs, TellsSeekStops), ShinyBotHunter/Games/Gen4Rates.cs, ShinyBotHunter/Milestones/RateInputs.cs (Of), ShinyBotHunter/Milestones/MilestoneRows.cs (Shares), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs, ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs, ShinyBotHunter/Games/Dppt/DpptFieldScript.cs, ShinyBotHunter/Games/Dppt/DpptLevelUp.cs, ShinyBotHunter/Games/GameStateWait.cs, ShinyBotHunter/BotEvents/BattleReadiness.cs, ShinyBotHunter/Games/Overworld.cs (WaitForReadyAsync), ShinyBotHunter/Games/Dppt/DpptStarterHuntSteps.cs (CatchSaveStale, SaveAfterCatchAsync, SaveAsync, StartMenuToAsync), ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (BuildEncounter, UseAnchor, DecideOverworldAction, CanFightNextEncounter, HealTripLine, ResumeAsync, CheckForCatchAsync, ReadStateForCatchCheckAsync, IsCompleteAsync, TellIfCompleteAsync, FinishAsync, LogEncounterAndAskTargetAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync, ValidateAndBuildLeg, DisabledByCapabilities, PickupRefusal, RefuseNoHuntYet, AnchoredLeg, LocationValues, SetAnchorAsync, AnchorRefusal, CenterWarningAsync), ShinyBotHunter/BotControl/BotService.cs (CenterWarningAsync), ShinyBotHunter/Discord/DiscordBotService.cs (SendNewMoveDecisionAndWaitAsync), ShinyBotHunter/Milestones/MilestoneFile.cs (AnchorTileStop, Word), ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), ShinyBotHunter/Data/DP/milestones.json.gz, ShinyBotHunter/Data/Pt/milestones.json.gz, ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/BotEvents/Target/NoTarget.cs, ShinyBotHunter/Discord/ShinyAlertService.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter" and "Plan" with their capabilities), ShinyBotHunter/Macro/Configs/DP/ and ShinyBotHunter/Macro/Configs/Pt/ (spin_*.yaml, run_hold.yaml, battle_run.yaml, mash_b.yaml, switch_to_party_slot_*.yaml), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx, PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (CenterWarningLine), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (PARAM_DISPLAY_NAMES, defaultParamValue, pickupChoice, choiceOptions, encounterTypeChoices), PokemonDashboard/src/renderer/src/components/admin/botPositions.ts (actionsLoaded), docs/research/dp-wild-hunt.md ("What was run, and what was not", "Cycles", "The two saves", "The single-frame sweep and a shiny opening", "B through the opening and after Run", "The clock and the Repel counter"), docs/research/pt-wild-hunt.md ("The two saves", "B through the opening and after Run"), docs/research/dppt-training.md ("What was run, and what was not", "The battle, Standard", "Poison in the field", "Blackout", "Cycles", "Caves", "'Use next Pokémon?' and Flee", "Two things met on the way"), ShinyBotHunter/Data/DP/ and ShinyBotHunter/Data/Pt/ (the graph: Snowpoint City's Pokémon Center has no node at its door) -->
 # Diamond, Pearl and Platinum wild encounters
 
 Part of the [ShinyBotHunter guide](../README.md)
 
 ## What does this hunt do?
 
-The bot turns on the spot, or runs back and forth along a short line, until a wild battle starts. It presses B to pass the battle's messages. At the FIGHT menu it stops pressing, reads the wild Pokémon, and writes it to the encounter log. Then it runs away, and presses B again until your character can walk. In Diamond, one encounter takes about 19 s, or 190 an hour (measured with Run on Route 201, Battle Scene on). When it finds a Pokémon you are hunting for, it stops with the battle on screen, tells you on [Discord](../05-discord.md), and you catch it.
+The bot turns on the spot, or runs back and forth along a short line, until a wild battle starts. It presses B to pass the battle's messages. At the FIGHT menu it stops pressing, reads the wild Pokémon, and writes it to the encounter log. Then it runs away, and presses B again until your character can walk. That is **Train Type** None. With **Standard** or **Switch** the bot fights instead, to train a Pokémon, and presses B only until the FIGHT menu: see [Training](#training). In Diamond, one encounter without training takes about 19 s, or 190 an hour (measured with Run on Route 201, Battle Scene on). When it finds a Pokémon you are hunting for, it stops with the battle on screen, tells you on [Discord](../05-discord.md), and you catch it.
 
 It works in Diamond, Pearl and Platinum, and only on revision 5 of the Diamond or Pearl ROM and revision 1 of the Platinum ROM.
 
-It was worked out and timed on Route 201's grass. Caves, very tall grass and water have not been tried.
+It was worked out and timed on Route 201's grass. In a cave, Oreburgh Gate 1F, wild battles were found and fought in tests driven by hand on all three games; a whole hunt by the bot in a cave has not been seen yet. Very tall grass and water have not been tried.
 
 ## What do you need before you start?
 
@@ -17,15 +17,21 @@ It was worked out and timed on Route 201's grass. Caves, very tall grass and wat
 2. **Your character standing on a grass tile,** unless the milestone has [an anchor](#hunt-from-an-anchor). The bot hunts where your character stands and does not check the tile: off the grass, it turns or runs for ever and finds nothing.
 3. **For Run: a clear, straight line of grass** on both sides of your character. The bot holds B, so with the Running Shoes your character runs.
 4. **No trainer who can still challenge you near the spot.** Beat them first. The bot does not fight trainers.
-5. **No Repel on a Run hunt.** The bot does not close the message that comes up when one runs out. With Spin a Repel can help: see [The Repel trick](#the-repel-trick).
+5. **No Repel on a Run hunt.** The bot does not close the message that comes up when one runs out. The message that a poisoned Pokémon survived is different: the bot closes that one itself. With Spin a Repel can help: see [The Repel trick](#the-repel-trick).
 6. **Every menu and message closed.**
-7. **A first Pokémon that can run away,** so healthy and faster than what lives there. One failed escape stops the hunt.
+7. **A first Pokémon that can run away,** so healthy and faster than what lives there. One failed escape stops the hunt. This holds for training too: the bot runs from every battle on a walk.
 8. **Poké Balls**, for you to catch with.
 9. **A milestone**, made as below.
 
+For training you also need:
+
+1. **Damaging moves** on the Pokémon that fights, with at least 3 PP left between them, and more than a quarter of its HP. With less, the hunt starts with a walk to a Pokémon Center.
+2. **Battle Style on SHIFT** in the game's options. SET has not been tried.
+3. **Discord set up**, if you want to choose about new moves yourself. Without it the bot answers every [new-move question](../05-discord.md#how-do-i-answer-a-new-move-question) with Do Not Learn.
+
 ## On Platinum
 
-- One encounter takes about 16 s, or about 230 an hour (measured over 42 encounters with Spin and Run on Route 201, not over a whole hour).
+- One encounter without training takes about 16 s, or about 230 an hour (measured over 42 encounters with Spin and Run on Route 201, not over a whole hour).
 - The save after a catch takes about 11 s, or about 27 s when the Pokémon went to a box. The bot stops only when nothing in the game has changed for 45 s after it pressed save, not 30 s.
 
 ## Make the milestone
@@ -43,7 +49,9 @@ At least one Pokémon must have an **Amount** of 1 or more that you have not cau
 
 The Great Marsh is not in the list. Swarms, the Poké Radar, honey trees and the Trophy Garden's daily Pokémon are in no place's rows.
 
-The hunt runs until this milestone is complete, whichever Target Type you pick. If it is already complete when you press **Run**, or has no Pokémon, the hunt ends without hunting and Discord says nothing. With an anchor, the bot walks there first. If a menu or a message is open, it waits 10 s and stops instead, with the first message under [The walk stopped](#the-walk-stopped).
+Without training, the hunt runs until this milestone is complete, whether you pick ShinyTarget or PhaseTarget. If it is already complete when you press **Run**, or has no Pokémon, the hunt ends without hunting and Discord says nothing. With an anchor, the bot walks there first. If a menu or a message is open, it waits 10 s and stops instead, with the first message under [The walk stopped](#the-walk-stopped).
+
+With training, a complete milestone alone does not end the hunt: see [When does it end?](#when-does-it-end) A NoTarget hunt does not look at what the milestone wants, but you still pick one, and its encounters are filed under it.
 
 ## Hunt from an anchor
 
@@ -77,11 +85,24 @@ At three places the walk depends on the map or on your story. This comes from th
 1. On the dashboard, find the entry for your emulator under **Active Emulators**.
 2. Pick **Wild Encounter**.
 3. In **Milestone**, pick the one you made.
-4. In **Target Type**, pick **ShinyTarget** to stop at every shiny. **PhaseTarget** stops only at a shiny the milestone still needs, and runs from every other shiny. **NoTarget** is greyed out, with the reason after it.
+4. In **Target Type**, pick **ShinyTarget** to stop at every shiny. **PhaseTarget** stops only at a shiny the milestone still needs, and runs from every other shiny, or fights it when training. **NoTarget** stops at no shiny at all, and needs **Standard** or **Switch** in step 7.
 5. In **Encounter Type**, pick **Spin** to turn on the spot, or **Run** to run along a line. One is as fast as the other.
 6. For **Run**, fill in one range and leave the other at 0: **X Range** is how many tiles to run left and right of where you stand, **Y Range** how many up and down.
-7. Leave **Train Type** at None. **Standard** and **Switch** are greyed out, with the reason after it.
-8. Press **Run**.
+7. In **Train Type**, pick what the bot does in a battle:
+   - **None**: it runs away.
+   - **Standard**: your first Pokémon fights every battle.
+   - **Switch**: your first Pokémon is sent out, then the bot switches in another one, the Battler, which fights. Both get experience.
+8. With Standard or Switch, fill in **Target Level (101 = no end)**: the level your first Pokémon is to reach.
+9. With Switch, pick the **Battler**, the Pokémon in slot 2 to 6 that fights. It starts at slot 2. Pick a slot that holds a Pokémon: with an empty one the bot repeats the walk to the Pokémon Center and never fights.
+10. Press **Run**.
+
+**Pickup** shows with a train mode, but is greyed out with `Diamond and Pearl have no Pickup yet.`, or `Platinum has no Pickup yet.`
+
+With a milestone picked and a train mode on, an amber line can appear under **Train Type**:
+
+**You see** `No way on foot to a Pokémon Center and back from <place> (<x>, <y>). When a heal is due, the hunt stops and waits for you.`
+**It means** the bot knows no way to heal from the milestone's anchor, or from where your character stands when the milestone has none. It does not stop you from pressing **Run**.
+**Do** hunt somewhere else, or press **Run** and heal by hand when the hunt stops.
 
 The entry shows the hunt as running.
 
@@ -100,10 +121,53 @@ If that Pokémon's level is above every level of the place, no battle starts, th
 
 On a **Run** hunt every tile uses up a step. When the Repel runs out, the game shows a message, and the bot does not close it. What Run does then has not been seen. If the hunt stops, Discord tells you, with the first message under [The hunt stopped while looking for a battle](#the-hunt-stopped-while-looking-for-a-battle): close the game's message and press **Resume**.
 
+## Training
+
+With **Train Type** on Standard or Switch the bot fights the wild Pokémon it is not hunting for. In tests driven by hand in Oreburgh Gate 1F, four encounters on Diamond took 35 to 45 s each, and four on Platinum 28 to 47 s, none with a level-up.
+
+**The fight.** The bot uses the move the damage calculator picks. It runs away instead when the Pokémon that fights is at a quarter of its HP or less, or has no PP left on a damaging move. With Switch, a switch that does not go through is tried three times at most; then the bot runs from that battle and the hunt goes on. That sends no message. The backend's window shows `[DpptBattle] running: 3 switches to slot <n> did not land`.
+
+**Level-ups and new moves.** The bot closes the level-up boxes and lets a Pokémon evolve. A Pokémon with a free move slot learns a new move by itself. One that knows four moves makes the bot ask you on Discord: see [How do I answer a new-move question?](../05-discord.md#how-do-i-answer-a-new-move-question)
+
+**While a question is open, do not play on by hand.** The answer goes to the move question that is on the screen when it arrives, even if that is another one by then.
+
+**The walk to heal.** Before each encounter the bot looks at the Pokémon that fights. At a quarter of its HP or less, or with fewer than 3 PP left on damaging moves, it walks to the nearest Pokémon Center, talks to the nurse and walks back. With Switch it also goes when your first Pokémon has fainted. The backend's window shows a line starting `[Orchestrator] heal trip:`. On the way the bot runs from every wild battle and logs it, and a Pokémon you are hunting for still stops it.
+
+**When your Pokémon faints.** The bot touches Flee once at "Use next Pokémon?". If that works, it walks to the Pokémon Center and goes on after it. If it fails, or a second Pokémon faints on that walk, the hunt [stops and waits](#the-hunt-stopped-in-a-battle).
+
+**After the Target Level is reached,** a hunt whose milestone is not complete goes on, but only runs from battles. It no longer walks to a Pokémon Center, so a Pokémon that faints then stays fainted until you heal it.
+
+**Poison.** A poisoned Pokémon loses HP as your character walks, and is cured at its last HP with a message that it survived the poisoning. The bot closes that message on a Run hunt and on every walk, with training or without. A Spin hunt takes no steps, so the message does not come up there. In a battle a poisoned Pokémon fights as usual.
+
+**Two places where the walk to heal is different:**
+
+- **Oreburgh City.** The first time your character walks through the city, a guide leads it off. The bot's walk then stops with [`Stuck walking to`](#the-walk-stopped). Press through his messages, and press **Resume**.
+- **Snowpoint City.** The bot's map has no way into its Pokémon Center, so the bot looks for another one. When there is none on foot, the hunt stops and says so.
+
+**What has not been seen yet.** The game's side of these was worked out on the emulator by hand, but a hunt by the bot has not been watched doing them:
+
+- the whole walk to a Pokémon Center and back, from grass and from a cave;
+- closing the poison message, on a walk and on a Run hunt;
+- the stop at a trainer;
+- a faint, with the Flee that works and the one that fails;
+- a switch, a level-up and an evolution.
+
+These have not been tried at all:
+
+- a shiny you are not hunting for, fought while training;
+- a move the game refuses to use;
+- Oreburgh City's guide ending the bot's walk;
+- a walk to heal through a cave with more than one floor;
+- the repeated walk to the Pokémon Center with an empty Battler slot;
+- a battle lost in a training hunt, and a nurse that does not heal;
+- text speed NORMAL, and your character on the Bicycle;
+- places other than Route 201, Sandgem Town, Oreburgh City and Oreburgh Gate 1F.
+
 ## What does not work yet?
 
 - Hunting by surfing or fishing.
-- Training, Pickup and healing.
+- Pickup.
+- Trying again after a failed escape.
 - Headbutt, chained hunts and plans.
 
 ## When it finds a shiny
@@ -121,6 +185,8 @@ On a **Run** hunt every tile uses up a step. When the Repel runs out, the game s
 The bot looks for the Pokémon in your party and boxes, saves the game, and records the catch. The save takes about 11 s, or about 19 s when the Pokémon went to a box (about 27 s [on Platinum](#on-platinum)). Then the hunt goes on, or ends if the milestone is complete.
 
 If you did not catch it (it fainted, or you ran), press **Resume** all the same: nothing is recorded as caught, and the hunt goes on.
+
+A shiny you are not hunting for does not stop the bot. Without training it runs from it. With training it fights it, so with **PhaseTarget** a shiny the milestone does not need is knocked out, and with **NoTarget** every shiny is.
 
 If the entry offers **Resume** again about 10 s later and Discord says nothing, the battle or one of its screens (the Pokédex page, the nickname question) was still open, or the bot could not read your party and boxes. Close everything until your character can walk, and press **Resume** again.
 
@@ -225,7 +291,9 @@ If you press **Resume** before the battle is over, the bot can go back to waitin
 
 ## When does it end?
 
-When the milestone is complete. Discord gets `<milestone> is complete on <game file>.`, then the bot walks back to the tile the hunt started on, or to the anchor, and the hunt ends. After Spin your character is already there. If [the walk back stops](#the-walk-stopped), the milestone is complete all the same: press **Resume** to finish the walk, or **Cancel**. You can also press **Cancel** on the dashboard at any time.
+Without training, when the milestone is complete. With training, when the milestone is complete and your first Pokémon has reached the Target Level, whichever comes last; with NoTarget, when it has reached the Target Level.
+
+When the milestone becomes complete, Discord gets `<milestone> is complete on <game file>.` At the end the bot walks back to the tile the hunt started on, or to the anchor, and the hunt ends. After Spin your character is already there. If [the walk back stops](#the-walk-stopped), the milestone is complete all the same: press **Resume** to finish the walk, or **Cancel**. You can also press **Cancel** on the dashboard at any time.
 
 ## If Run is refused
 
@@ -234,8 +302,9 @@ The dashboard shows the reason in red, and nothing was pressed in the game.
 | You see | It means | Do |
 |---|---|---|
 | `The emulator did not answer within 10 s. Check its window, then start again.` | The emulator is frozen, paused or closed. | Get it running again, then press **Run**. |
-| `Diamond and Pearl have no training yet.`, or `Platinum has no training yet.` | Train Type is Standard or Switch. Both are greyed out, but one you picked for another game on the same emulator entry can still be selected. | Set **Train Type** to None. |
-| `No Target needs a train mode, which Diamond and Pearl do not have yet.`, or `which Platinum does not have yet.` | Target Type is NoTarget. It is greyed out, but can still be selected when you picked it for another game on the same emulator entry. | Pick **ShinyTarget** or **PhaseTarget**. |
+| `A train mode must be supplied when TargetType is NoTarget, otherwise the event has no stopping condition.` | Target Type is NoTarget and Train Type is None, so the hunt would never end. | Pick **Standard** or **Switch**, or another Target Type. |
+| `TargetLevel must be a positive value when a train mode is enabled.` | Train Type is Standard or Switch, and **Target Level** is empty or 0. | Fill in a level above 0. |
+| `Diamond and Pearl have no Pickup yet.`, or `Platinum has no Pickup yet.` | Pickup is on. It is greyed out for these games. | Untick **Pickup**. |
 | `A x or y range must be supplied for Run Encounter Event` | Both ranges are 0. | Fill in **X Range** or **Y Range** with a number above 0. |
 | `Only x or y range must be supplied, not both.` | Both ranges are filled in. | Set one of them to 0. |
 | `X and Y range must be non-negative values` | A range is below 0. | Use a number above 0. |
