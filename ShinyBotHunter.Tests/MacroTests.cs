@@ -48,6 +48,11 @@ namespace ShinyBotHunter.Tests
         [InlineData(GameFlavor.DP, "NewGameGenderToName")]
         [InlineData(GameFlavor.DP, "NewGameNameToRival")]
         [InlineData(GameFlavor.DP, "NewGameRivalToBedroom")]
+        [InlineData(GameFlavor.DP, "SwitchToPartySlotTwo")]
+        [InlineData(GameFlavor.DP, "SwitchToPartySlotThree")]
+        [InlineData(GameFlavor.DP, "SwitchToPartySlotFour")]
+        [InlineData(GameFlavor.DP, "SwitchToPartySlotFive")]
+        [InlineData(GameFlavor.DP, "SwitchToPartySlotSix")]
         [InlineData(GameFlavor.Pt, "SoftReset")]
         [InlineData(GameFlavor.Pt, "ContinueGame")]
         [InlineData(GameFlavor.Pt, "ContinueGameWithRandom")]
@@ -55,6 +60,11 @@ namespace ShinyBotHunter.Tests
         [InlineData(GameFlavor.Pt, "SelectStarterChimchar")]
         [InlineData(GameFlavor.Pt, "SelectStarterPiplup")]
         [InlineData(GameFlavor.Pt, "SaveGame")]
+        [InlineData(GameFlavor.Pt, "SwitchToPartySlotTwo")]
+        [InlineData(GameFlavor.Pt, "SwitchToPartySlotThree")]
+        [InlineData(GameFlavor.Pt, "SwitchToPartySlotFour")]
+        [InlineData(GameFlavor.Pt, "SwitchToPartySlotFive")]
+        [InlineData(GameFlavor.Pt, "SwitchToPartySlotSix")]
         public void EveryExpectedMacroCompiles(GameFlavor flavor, string name)
         {
             string macro = MacroRegistry.Instance.GetMacro(flavor, name);
@@ -177,6 +187,20 @@ namespace ShinyBotHunter.Tests
             string macro = RunEncounterEvent.RunMacro(DpptPointerService.Pt, GameFlavor.Pt, new EncounterParams(EncounterType.Run, yRange, xRange), 144, 844);
 
             Assert.Equal(expected, macro);
+        }
+
+        [Theory]
+        [InlineData("Two", "S.192.32.3")]
+        [InlineData("Three", "S.64.72.3")]
+        [InlineData("Four", "S.192.80.3")]
+        [InlineData("Five", "S.64.120.3")]
+        [InlineData("Six", "S.192.128.3")]
+        public void DpptSwitchMacros_AreTheMeasuredOnes(string slot, string cell)
+        {
+            string expected = $"W.25;S.216.170.3;W.80;{cell};W.20;S.128.80.3";
+
+            Assert.Equal(expected, MacroRegistry.Instance.GetMacro(GameFlavor.DP, "SwitchToPartySlot" + slot));
+            Assert.Equal(expected, MacroRegistry.Instance.GetMacro(GameFlavor.Pt, "SwitchToPartySlot" + slot));
         }
     }
 }
