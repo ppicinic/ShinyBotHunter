@@ -97,9 +97,9 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(GameFlavor.DP, "dp-party-slot1.bin", "Diamond and Pearl have no Headbutt trees.", "No Target needs a train mode, which Diamond and Pearl do not have yet.", "Diamond and Pearl have no training yet.")]
-        [InlineData(GameFlavor.Pt, "pt-party-slot1.bin", "Platinum has no Headbutt trees.", "No Target needs a train mode, which Platinum does not have yet.", "Platinum has no training yet.")]
-        public async Task DpptBot_ListsWildEncounterOnly_WithWhatItCannotDoGreyed(GameFlavor flavor, string party, string noTrees, string noTarget, string noTraining)
+        [InlineData(GameFlavor.DP, "dp-party-slot1.bin", "Diamond and Pearl have no Headbutt trees.", "Diamond and Pearl have no Pickup yet.")]
+        [InlineData(GameFlavor.Pt, "pt-party-slot1.bin", "Platinum has no Headbutt trees.", "Platinum has no Pickup yet.")]
+        public async Task DpptBot_ListsWildEncounterOnly_WithWhatItCannotDoGreyed(GameFlavor flavor, string party, string noTrees, string noPickup)
         {
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var factory = new FakeBotFactory(settings, Task.CompletedTask, DpptWithAnyRevision(flavor));
@@ -111,7 +111,7 @@ namespace ShinyBotHunter.Tests
             var wild = Assert.Single(await service.GetBotActionsAsync(0));
 
             Assert.Equal("Wild Encounter", wild.Name);
-            Assert.Equal(["EncounterType", "Pickup", "TargetType", "TrainType"], wild.DisabledChoices!.Keys.Order());
+            Assert.Equal(["EncounterType", "Pickup"], wild.DisabledChoices!.Keys.Order());
             Assert.Equal(new()
             {
                 ["Headbutt"] = noTrees,
@@ -119,9 +119,7 @@ namespace ShinyBotHunter.Tests
                 ["FishGoodRod"] = "This game has no fishing hunt yet.",
                 ["FishSuperRod"] = "This game has no fishing hunt yet.",
             }, wild.DisabledChoices["EncounterType"]);
-            Assert.Equal(new() { ["NoTarget"] = noTarget }, wild.DisabledChoices["TargetType"]);
-            Assert.Equal(new() { ["Standard"] = noTraining, ["Switch"] = noTraining }, wild.DisabledChoices["TrainType"]);
-            Assert.Equal(new() { ["true"] = noTraining }, wild.DisabledChoices["Pickup"]);
+            Assert.Equal(new() { ["true"] = noPickup }, wild.DisabledChoices["Pickup"]);
         }
 
         private static Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildDpptLeg(GameFlavor flavor, NewEventArguments args)
@@ -147,30 +145,33 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(GameFlavor.DP, TrainType.Standard, "Diamond and Pearl have no training yet.")]
-        [InlineData(GameFlavor.DP, TrainType.Switch, "Diamond and Pearl have no training yet.")]
-        [InlineData(GameFlavor.DP, (TrainType)3, "Diamond and Pearl have no training yet.")]
-        [InlineData(GameFlavor.Pt, TrainType.Standard, "Platinum has no training yet.")]
-        [InlineData(GameFlavor.Pt, TrainType.Switch, "Platinum has no training yet.")]
-        [InlineData(GameFlavor.Pt, (TrainType)3, "Platinum has no training yet.")]
-        public async Task DpptStart_WithATrainType_IsRefused(GameFlavor flavor, TrainType trainType, string reason)
+        [InlineData(GameFlavor.DP, "ShinyTarget", TrainType.Standard, null, typeof(ShinyTarget))]
+        [InlineData(GameFlavor.DP, "ShinyTarget", TrainType.Switch, 2, typeof(ShinyTarget))]
+        [InlineData(GameFlavor.DP, "NoTarget", TrainType.Standard, null, typeof(NoTarget))]
+        [InlineData(GameFlavor.Pt, "ShinyTarget", TrainType.Standard, null, typeof(ShinyTarget))]
+        [InlineData(GameFlavor.Pt, "ShinyTarget", TrainType.Switch, 2, typeof(ShinyTarget))]
+        [InlineData(GameFlavor.Pt, "NoTarget", TrainType.Standard, null, typeof(NoTarget))]
+        public async Task DpptStart_WithATrainType_IsBuilt(GameFlavor flavor, string target, TrainType trainType, int? switchSlot, Type targetType)
         {
-            var refused = await Assert.ThrowsAsync<ArgumentException>(() => BuildDpptLeg(flavor, new()
+            var (leg, _, _) = await BuildDpptLeg(flavor, new()
             {
-                PhaseName = "Route 201", TargetType = "ShinyTarget", EncounterType = EncounterType.Spin, TrainType = trainType, TargetLevel = 10,
-            }));
+                PhaseName = "Route 201", TargetType = target, EncounterType = EncounterType.Spin, TrainType = trainType, TargetLevel = 10,
+            });
 
-            Assert.Equal(reason, refused.Message);
+            Assert.IsType(targetType, leg.Target);
+            Assert.Equal((trainType, 10, switchSlot), (leg.TrainType, leg.TargetLevel, leg.SwitchSlot));
         }
 
         [Theory]
-        [InlineData(GameFlavor.DP, "NoTarget", EncounterType.Spin, "No Target needs a train mode, which Diamond and Pearl do not have yet.")]
         [InlineData(GameFlavor.DP, "ShinyTarget", EncounterType.Headbutt, "Diamond and Pearl have no Headbutt trees.")]
-        [InlineData(GameFlavor.Pt, "NoTarget", EncounterType.Spin, "No Target needs a train mode, which Platinum does not have yet.")]
         [InlineData(GameFlavor.Pt, "ShinyTarget", EncounterType.Headbutt, "Platinum has no Headbutt trees.")]
-        public async Task DpptStart_WithAnotherGreyedChoice_IsRefused(GameFlavor flavor, string target, EncounterType type, string reason)
+        [InlineData(GameFlavor.DP, "ShinyTarget", EncounterType.Spin, "Diamond and Pearl have no Pickup yet.", true)]
+        [InlineData(GameFlavor.DP, "ShinyTarget", EncounterType.Spin, "Diamond and Pearl have no Pickup yet.", true, TrainType.Standard)]
+        [InlineData(GameFlavor.Pt, "ShinyTarget", EncounterType.Spin, "Platinum has no Pickup yet.", true)]
+        [InlineData(GameFlavor.Pt, "ShinyTarget", EncounterType.Spin, "Platinum has no Pickup yet.", true, TrainType.Standard)]
+        public async Task DpptStart_WithAnotherGreyedChoice_IsRefused(GameFlavor flavor, string target, EncounterType type, string reason, bool pickup = false, TrainType trainType = TrainType.None)
         {
-            var refused = await Assert.ThrowsAsync<ArgumentException>(() => BuildDpptLeg(flavor, new() { PhaseName = "Route 201", TargetType = target, EncounterType = type }));
+            var refused = await Assert.ThrowsAsync<ArgumentException>(() => BuildDpptLeg(flavor, new() { PhaseName = "Route 201", TargetType = target, EncounterType = type, Pickup = pickup, TrainType = trainType, TargetLevel = 10 }));
 
             Assert.Equal(reason, refused.Message);
         }

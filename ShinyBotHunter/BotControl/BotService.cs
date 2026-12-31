@@ -463,13 +463,13 @@ namespace ShinyBotHunter.BotControl
                 }
             }
             // A capability reason wins over the party's for the same choice.
-            var disabled = WildStart.DisabledByCapabilities(entry.Bot!.Profile.Flavor, entry.Bot!.Profile.Capabilities);
+            var disabled = WildStart.DisabledByCapabilities(entry.Bot!.Profile.Flavor, entry.Bot!.Profile.Capabilities, entry.Bot!.Profile.IsPickupMember is not null);
             if (WildStart.HeadbuttRefusal(party) is { } headbutt)
             {
                 disabled.TryAdd("EncounterType", new());
                 disabled["EncounterType"].TryAdd(nameof(EncounterType.Headbutt), headbutt);
             }
-            if (WildStart.PickupRefusal(party, entry.Bot!.Profile.IsPickupMember!) is { } pickup)
+            if (entry.Bot!.Profile.IsPickupMember is { } isPickupMember && WildStart.PickupRefusal(party, isPickupMember) is { } pickup)
             {
                 disabled.TryAdd("Pickup", new());
                 disabled["Pickup"].TryAdd("true", pickup);
