@@ -37,6 +37,12 @@ namespace ShinyBotHunter.Tests
             Directory.SetCurrentDirectory(RepoPaths.AppProject);
         }
 
+        private static GameSnapshot Evolution(int state, int? printer = null) => new(GameScreen.Evolution, null, null, state, null, TextPrinter: printer);
+
+        private static GameSnapshot Arrow(int state) => Evolution(state, printer: 2);
+
+        private static GameSnapshot List(int cursor, int summaryState = 9) => Evolution(23) with { SummaryState = summaryState, SummaryCursor = cursor };
+
         private static GameSnapshot Script(int file) => new(GameScreen.BattleScript, null, file, null, null);
 
         // A prompt holds until a press; any other step is read once, then the game moves on. The last step stays.
@@ -87,7 +93,8 @@ namespace ShinyBotHunter.Tests
                     id => new PokemonMoveMetadata { Id = id, Name = $"Move {id}" }, DecideAsync, Stale, Short, NullLogger.Instance, ct);
             }
 
-            private static bool Holds(GameSnapshot s) => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt;
+            private static bool Holds(GameSnapshot s) => s.Screen is GameScreen.BattleExpPrompt or GameScreen.BattleMoveLearnPrompt
+                || (s.Screen == GameScreen.Evolution && s.Prompt != 8 && (s.Prompt is 21 or 35 || s.SummaryState == 9 || s.AtTextArrow()));
 
             private void Press(string macro)
             {
@@ -116,7 +123,7 @@ namespace ShinyBotHunter.Tests
             private ChainBlockResult[] Learner(int blocks)
             {
                 (int slot, int move) = Offers.Dequeue();
-                Assert.Equal(3, blocks);
+                if (blocks == 2) return [Ok(Party[slot]), Ok(BitConverter.GetBytes((ushort)move))];
                 return
                 [
                     Ok(BitConverter.GetBytes(1 << slot)),
@@ -257,11 +264,13 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(game.Macros);
         }
 
-        [Fact]
-        public async Task Question_ScreenChangedWhileOpen_SendsNothing()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Question_ScreenChangedWhileOpen_SendsNothing(bool evolution)
         {
             Game game = null!;
-            game = new(ForgetAMove, Experience, Closing, Field)
+            game = new(evolution ? Evolution(21) : ForgetAMove, evolution ? Evolution(22) : Experience, Closing, Field)
             {
                 Decide = () =>
                 {
@@ -287,6 +296,16 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task TakenPressThatLeavesLate_IsNotSentAgain()
+        {
+            Game game = new([Arrow(12), .. Enumerable.Repeat(Evolution(12, printer: 0), 10), Evolution(13), Closing, Field]);
+
+            await game.RunAsync();
+
+            Assert.Equal([Arrow(12)], game.PressedAt);
+        }
+
+        [Fact]
         public async Task Pair_IsSentOnce()
         {
             Game game = new(ForgetAMove, Experience, ForgetList) { Answers = new([0]), Stale = 5 * Short };
@@ -295,6 +314,62 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal(ForgetList, thrown.Last);
             Assert.Equal([ForgetTouch, PairOverSlot0], game.Macros);
+        }
+
+        [Fact]
+        public async Task Evolution_OpenSlot_PassesItsMessages()
+        {
+            Game game = new(Closing, Arrow(3), Evolution(8), Arrow(12), Arrow(37), Evolution(40), Closing, Field);
+
+            await game.RunAsync();
+
+            Assert.Equal([Arrow(3), Arrow(12), Arrow(37)], game.PressedAt);
+            Assert.Equal(["T.A", "T.A", "T.A"], game.Macros);
+            Assert.Empty(game.Asked);
+        }
+
+        [Fact]
+        public async Task Evolution_Declined_IsBThenA()
+        {
+            Game game = new(Arrow(15), Arrow(17), Evolution(21), Evolution(35), Arrow(36), Closing, Field) { Offers = new([(1, 98)]), Answers = new([Keep]) };
+
+            await game.RunAsync();
+
+            Assert.Equal(["T.A", "T.A", "T.B", "T.A", "T.A"], game.Macros);
+            Assert.Equal([(Starly, 5, 98, "Move 98")], game.Asked);
+        }
+
+        [Fact]
+        public async Task Evolution_Replaced_MovesDownToTheSlot()
+        {
+            GameSnapshot[] prompts = [Evolution(21), List(0), List(1), List(2), Arrow(26), Arrow(28), Arrow(30), Arrow(37)];
+            Game game = new([.. prompts, Closing, Field]) { Answers = new([2]) };
+
+            await game.RunAsync();
+
+            Assert.Equal(["T.A", "T.Down", "T.Down", "T.A", "T.A", "T.A", "T.A", "T.A"], game.Macros);
+            Assert.Equal(prompts, game.PressedAt);
+        }
+
+        [Fact]
+        public async Task Evolution_NoPressWhileTheMessagePrintsNorInTheAnimation()
+        {
+            Game game = new(Evolution(3), Evolution(3, printer: 0), Arrow(3), Evolution(8), Arrow(8), Evolution(12, printer: 0), Arrow(12), Closing, Field);
+
+            await game.RunAsync();
+
+            Assert.Equal([Arrow(3), Arrow(12)], game.PressedAt);
+        }
+
+        [Fact]
+        public async Task Evolution_ListLoading_GarbageCursorIsNotUsed()
+        {
+            Game game = new(Evolution(21), Evolution(22), List(252, summaryState: 3), List(0), Closing, Field) { Answers = new([0]) };
+
+            await game.RunAsync();
+
+            Assert.Equal([Evolution(21), List(0)], game.PressedAt);
+            Assert.Equal(["T.A", "T.A"], game.Macros);
         }
 
         [Theory]
