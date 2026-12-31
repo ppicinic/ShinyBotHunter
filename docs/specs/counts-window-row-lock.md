@@ -1,7 +1,7 @@
 # Spec: a counts window shrinks to its rows and no further
 
-Status: Draft, approved for build by the owner on 2026-12-30 after a spike on the running dashboard. Not implemented.
-Last updated: 2026-12-30
+Status: Implemented (epic #1544), approved for build by the owner on 2026-12-30 after a spike on the running dashboard.
+Last updated: 2026-12-31
 Owner: Phil
 Related: [the dashboard guide page](../guide/03-dashboard.md) (the counts windows this changes), [Livelier dashboard](dashboard-alive.md) (the sprites in the rows), [feature workflow](feature-workflow.md)
 
@@ -89,6 +89,21 @@ Once, on the feature branch tip. No emulator is needed: every check is on the da
 
 The scenario leaves the PC's saved window layout as it found it.
 
+### Results
+
+Run on 2026-12-31 on `8d2d0eaa`, against `main` at `0614446f`.
+
+- `dashboard-alive` passed. The 8-row window grew by itself from 150 to 436; filled with 100 in Window Layout, the windows ended at 142 (1 row) and 436 (8 rows); both heights held after the dashboard restart and after the backend restart.
+- `dashboard-themes` failed on its comparison with `main`, on two pictures. `milestone`: only the rows moved, which is FR-1's intended change, so it compares equal again once this is on `main`. `admin`: only the X and Y in Window Layout, because the window of `main`'s build had been moved during the run; this build's stayed where it opened. Its other checks passed.
+- An earlier run on 2026-12-30 failed both on window positions; the owner had dragged the windows.
+- Not run: `dashboard-recent-windows`, which `select` also names. It needs two emulators and checks nothing on a counts window.
+
+Known limits:
+
+- A row with a "(2 missed)" line needs 53 px in a window narrower than about 470 px, so it can be clipped at the floor.
+- A header that wraps after the floor was reported leaves the floor 16 to 20 px too low per line, until the row count changes or the window is reopened.
+- Nothing caps a floor taller than the screen, and display scaling other than 100% was not measured.
+
 ## Tasks
 
 One after the other; each leaves `ci-local` green.
@@ -112,3 +127,4 @@ Each has a default this spec builds on. The owner changes one by saying so befor
 
 - 2026-12-30: first draft, from the owner's spike session: the stream layout screenshots, the floor per row count ("there should be a lock that stops me from hiding rows"), 38 px found too tight and 42 px approved.
 - 2026-12-30: FR-5's fixed minimum is 140, not 150 (owner: "Use 140"). A one-row window's floor measured 142 px at 640 wide, so at 150 it reopened taller than its floor and the Window Layout tab could not set it there.
+- 2026-12-31: implemented; QA results and known limits added.
