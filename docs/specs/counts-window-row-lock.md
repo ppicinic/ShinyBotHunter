@@ -1,7 +1,7 @@
 # Spec: a counts window shrinks to its rows and no further
 
-Status: Draft, approved for build by the owner on 2026-12-30 after a spike on the running dashboard. Not implemented.
-Last updated: 2026-12-30
+Status: Implemented (epic #1544), approved for build by the owner on 2026-12-30 after a spike on the running dashboard.
+Last updated: 2026-12-31
 Owner: Phil
 Related: [the dashboard guide page](../guide/03-dashboard.md) (the counts windows this changes), [Livelier dashboard](dashboard-alive.md) (the sprites in the rows), [feature workflow](feature-workflow.md)
 
@@ -13,7 +13,7 @@ A counts window's smallest height follows its row count. It can be dragged down 
 
 The stream layout stacks three counts windows in one column of the screen. Two of them cost more height than they need (owner, 2026-12-30: "if I add another petalburg woods hunt replacing pickup its gonna be very tight"; "slugma is taking up a lot of space cause its hit a minimum height").
 
-- Every counts window has the same fixed minimum height, 280 px, whatever its row count. A one-row milestone (Primo's Slugma egg) needs about 155 px.
+- Every counts window has the same fixed minimum height, 280 px, whatever its row count. A one-row milestone (Primo's Slugma egg) needs 142 px.
 - The rows already share the window's height and the sprites already shrink with them, so a long table can be made short by dragging. Nothing stops the drag where the rows stop fitting: below that, the last rows are cut off with no sign.
 - The space the rows share is over-counted by the 8 px of padding around the table, so the bottom row is clipped by that much at every size. It shows only when the rows are short.
 
@@ -40,7 +40,7 @@ The stream layout stacks three counts windows in one column of the screen. Two o
 | FR-2 | One number is the least height of a row: 42 px, the value the owner approved on screen. It fits a 20 px line with a 16 px line under it and leaves a few pixels of slack. The old 28 px row minimum is deleted, not kept beside it. | Must | Reviewer check: one constant; a comment gives what it is measured for. |
 | FR-3 | A counts window reports its floor to the main process: everything in the window that is not a row (header, column titles, footer, padding) plus the drawn row count times FR-2's number. It reports again whenever the drawn row count changes. | Must | Unit test on the floor for 1, 3 and 8 rows. |
 | FR-4 | The main process sets the reporting window's minimum height to the reported floor and keeps its minimum width. A window shorter than the floor is grown to it, keeping its top edge and width. | Must | QA: an 8-row window set shorter than its floor in the Window Layout tab ends at the floor; a 1-row window can be set to its floor and stays there. |
-| FR-5 | The fixed minimum height for counts windows drops from 280 to 150, so a saved one-row window is not forced taller at open before it has reported. The reported floor governs from then on. | Must | Reviewer check. |
+| FR-5 | The fixed minimum height for counts windows drops from 280 to 140, so a saved one-row window is not forced taller at open before it has reported. The reported floor governs from then on. | Must | Reviewer check. |
 | FR-6 | A window that grows under FR-4 saves its new size as a drag does, so it opens at that size next time. | Must | QA: after FR-4 grows a window, restart the dashboard; the window opens at the grown height. |
 | FR-7 | The report is refused unless it is a finite number, and it acts only on the window that sent it. No window can set another's minimum. | Must | Reviewer check on the handler. |
 | FR-8 | The guide's "Arrange the windows" says a counts window cannot be made shorter than its rows need, and that it grows by itself when its milestone gains rows. | Must | Reviewer check (the guide rule). |
@@ -52,8 +52,8 @@ All of it is in `PokemonDashboard/`. The spike that the owner approved did it th
 - **The row height** (`components/PhaseCard.tsx`). The layout effect that measures the body already divides the space by the row count and observes resizes. It subtracts the body's computed top and bottom padding (FR-1), and floors the result at FR-2's number. The sprite size keeps following the row height between its own two limits; at the floor a sprite is 38 px.
 - **The floor** (`components/PhaseCard.tsx`). In the same effect, once per row-count change: the window's inner height less the space the rows share is everything that is not a row; add the row count times FR-2's number; send it. A counts window has no frame, so the page's inner height is the window's height.
 - **The report** (`shared/windowContracts.ts`, `preload/index.ts`, `types/global.d.ts`, `main/index.ts`). One new one-way IPC call, `setMinHeight(height)`. The main process finds the window from the sender, sets its minimum size and, if it is shorter, its bounds. The existing resize handler saves the new bounds (FR-6); the planner confirms it fires for a size set from code.
-- **The fixed minimum** (`main/windowManager.ts`): 280 becomes 150 for the `phase` kind only.
-- The Window Layout tab sets bounds through the existing clamp, which knows only the fixed minimum. The planner checks what the window does with a height between 150 and its floor and makes it end at the floor (FR-4's acceptance); the tab's own number must then show what the window really is.
+- **The fixed minimum** (`main/windowManager.ts`): 280 becomes 140 for the `phase` kind only.
+- The Window Layout tab sets bounds through the existing clamp, which knows only the fixed minimum. The planner checks what the window does with a height between 140 and its floor and makes it end at the floor (FR-4's acceptance); the tab's own number must then show what the window really is.
 
 ### What the owner saw in the spike
 
@@ -61,7 +61,7 @@ On 2026-12-30, on a dev dashboard against a throwaway backend, with counts, rate
 
 | Window | Rows | Floor (about) | Today's minimum |
 |---|---|---|---|
-| Primo's Slugma egg | 1 | 155 px | 280 px |
+| Primo's Slugma egg | 1 | 155 px (measured at 142 in T1's plan) | 280 px |
 | Route 103 | 3 | 240 px | 280 px |
 | Petalburg Woods | 8 | 450 px | 280 px, rows cut off |
 
@@ -89,6 +89,21 @@ Once, on the feature branch tip. No emulator is needed: every check is on the da
 
 The scenario leaves the PC's saved window layout as it found it.
 
+### Results
+
+Run on 2026-12-31 on `8d2d0eaa`, against `main` at `0614446f`.
+
+- `dashboard-alive` passed. The 8-row window grew by itself from 150 to 436; filled with 100 in Window Layout, the windows ended at 142 (1 row) and 436 (8 rows); both heights held after the dashboard restart and after the backend restart.
+- `dashboard-themes` failed on its comparison with `main`, on two pictures. `milestone`: only the rows moved, which is FR-1's intended change, so it compares equal again once this is on `main`. `admin`: only the X and Y in Window Layout, because the window of `main`'s build had been moved during the run; this build's stayed where it opened. Its other checks passed.
+- An earlier run on 2026-12-30 failed both on window positions; the owner had dragged the windows.
+- Not run: `dashboard-recent-windows`, which `select` also names. It needs two emulators and checks nothing on a counts window.
+
+Known limits:
+
+- A row with a "(2 missed)" line needs 53 px in a window narrower than about 470 px, so it can be clipped at the floor.
+- A header that wraps after the floor was reported leaves the floor 16 to 20 px too low per line, until the row count changes or the window is reopened.
+- Nothing caps a floor taller than the screen, and display scaling other than 100% was not measured.
+
 ## Tasks
 
 One after the other; each leaves `ci-local` green.
@@ -111,3 +126,5 @@ Each has a default this spec builds on. The owner changes one by saying so befor
 ## Changelog
 
 - 2026-12-30: first draft, from the owner's spike session: the stream layout screenshots, the floor per row count ("there should be a lock that stops me from hiding rows"), 38 px found too tight and 42 px approved.
+- 2026-12-30: FR-5's fixed minimum is 140, not 150 (owner: "Use 140"). A one-row window's floor measured 142 px at 640 wide, so at 150 it reopened taller than its floor and the Window Layout tab could not set it there.
+- 2026-12-31: implemented; QA results and known limits added.
