@@ -94,6 +94,7 @@ Emulator QA runs once, on the feature branch tip, through the Emulator gate.
 
 - Text speeds FAST and SLOW were run (round 2); NORMAL was not.
 - Battle Style is always SHIFT (owner, 2026-12-30: "no. battle style is always shift."). Nothing is built or tested for SET.
+- Once the Target Level is reached and the hunt goes on for its milestone, it only runs from battles: a faint there is fled, and no heal trip follows, as on HeartGold and SoulSilver (told to the owner on 2026-12-30).
 - A save that has not met Oreburgh City's guide is walked to the gym by him once; a heal trip he interrupts parks.
 - No double battles, no Safari, no fishing or surfing training.
 - A shiny met while training is treated as the wild hunt treats it: a target parks the hunt at the menu, any other is fought.

@@ -2,7 +2,7 @@
 
 Date: 2026-12-30. Spike for what the owner asked: "i want to add training for DPPt. all 3 games. switch and standard. probably should add support for poison and caves as well."
 
-Four emulator runs in the spike: Platinum, Diamond, Pearl, and Platinum again from a second boot. Three more the same day, one for each game, are in [Round 2](#round-2-2026-12-30); where they overturn a statement below, it is corrected in place and says so. "Source" marks what was read from a decompilation and then seen at that place in the running game; everything else was seen only.
+Four emulator runs in the spike: Platinum, Diamond, Pearl, and Platinum again from a second boot. Four more the same day are in [Round 2](#round-2-2026-12-30); where they overturn a statement below, it is corrected in place and says so. "Source" marks what was read from a decompilation and then seen at that place in the running game; everything else was seen only.
 
 ## The rig
 
@@ -121,7 +121,7 @@ The experience task's state, `GET + 0x28`. The states that wait for a press are 
 
 - Two levels in one battle gave 11, 13, then 11, 13 again, 8.8 s apart.
 - **The forget-a-move list has no byte for its two pages**, as on HGSS. The pair that worked: the move's cell, then (32, 172). FORGET's rectangle is x 0 to 207, y 152 to 191 on the confirm page (source), and (32, 172) hits nothing on the list page, so the pair can be sent again whole. Seen once: fourth move at (192, 120), then (32, 172), state 23 to 25 in 0.85 s, Taunt in the fourth slot afterwards.
-- **Round 2:** the pair's 20 frames between the touches were kept at text speed SLOW, and the pair was taken from the same frame.
+- **Round 2:** the pair's 20 frames between the touches were kept at text speed SLOW, and the pair was taken from the same frame. The pair works on every cell, see "The forget list's four cells".
 - The buttons at 21 and 34: top x 8 to 248, y 40 to 96; bottom y 112 to 168 (source).
 - In the source B at 21 answers Keep, and A, B, X, Y or a touch pass 11 and 13. A hunt that presses B through a turn must stop before script 276.
 
@@ -291,7 +291,7 @@ Frames after the state byte first reads the state, to the first frame an A is ta
 | A at the nurse | the free field, facing her | 0 | 0 |
 | A at each of her four arrows | printer state 2 | 0 | 0 |
 | A at Yes/No | the Yes/No wait function | 2 | 2 |
-| A at her last wait | 90 frames after the last movement. Round 2 swept it from the first frame of the wait function on Diamond and Pearl: 0 | 0 to 1 | 0 |
+| A at her last wait | 90 frames after the last movement. Round 2 swept it from the first frame of the wait function on all three games: 0 | 0 to 1 | 0 |
 | A at "survived the poisoning" | printer state 2 | 0 (Pearl too) | 0 |
 
 From Yes to the next arrow, with the healing machine: 387 frames on Diamond, 388 on Platinum.
@@ -323,7 +323,7 @@ Oreburgh Gate 1F, map 258 on all three games, cave floor (`0x08`).
 
 ## Round 2 (2026-12-30)
 
-Three more runs, one for each game, for the questions the build plan and the reviews of the task plans left open.
+Four more runs, one for each game and a short second one on Platinum, for the questions the build plan and the reviews of the task plans left open.
 
 ### The rig of round 2
 
@@ -341,15 +341,16 @@ Three more runs, one for each game, for the questions the build plan and the rev
 | 5 | Platinum | 13 min | The learner in four cases, an evolution in the third slot, the faint and Flee, Run, the switch macro, SLOW and FAST at every battle prompt, the ends of a battle, an evolution into an open slot |
 | 6 | Diamond | 14 min | The same, and the scene's printer gate, the nurse's last wait, the healing machine, the poison step |
 | 7 | Pearl | 18.5 min | As run 5 without the open slot, and the whole nurse, the healing machine, the trainer's script id |
+| 8 | Platinum | 1.5 min | The nurse's last wait, the forget pair on all four cells, how long the messages after a Forget take |
 
 Each case ran once on each game named, except the sweeps (one try at each delay) and the switch macro: once for each of slots 2 to 6 on each game, with `W.80` on all three; Diamond did it a second time with `W.85`.
 
 Not run in round 2:
 
-- **The nurse's last wait on Platinum, swept from its first frame.** Still to run.
 - The evolution's printer gate on Pearl, and an open slot there.
 - Text speed NORMAL.
-- A second Pokémon of one battle that replaces a move (each prompt was answered Keep, Give up).
+- A second Pokémon of one battle that replaces a move (its prompt was answered Keep, Give up).
+- The forget pair on the first three cells on Diamond and Pearl.
 - "Use next Pokémon" answered at the question itself.
 - The trainer on Pearl more than once.
 
@@ -415,6 +416,32 @@ What the text speed does not change:
 
 The later turn's numbers are lower than the spike's 7 and 8, which were taken on the turn after a switch.
 
+### The forget list's four cells
+
+Platinum, FAST, once each: 60 frames after state 23 first reads, the cell, 20 frames, (32, 172). The slot the game took is u32 `GET + 0x44` (source: `tmpData[GET_EXP_MOVE_SLOT]`).
+
+| Move | Touch | `GET + 0x44` |
+|---|---|---|
+| 1 | 64, 72 | 0 |
+| 2 | 192, 72 | 1 |
+| 3 | 64, 120 | 2 |
+| 4 | 192, 120 | 3 |
+
+State 23 was left 34 or 35 frames after the second touch.
+
+### How long the messages after a Forget take
+
+Platinum, the second move forgotten, once at each speed, nothing pressed. **No message needs a press:** each arrow went on by itself after 101 frames. Through all of it the script stays 276 with its cursor at 3, and only the task's state and the printer change.
+
+| | SLOW | FAST |
+|---|---|---|
+| From state 23 being left to the end of the messages (state 36 being left) | 1286 frames | 658 frames |
+| From state 23 being left to the next stat box (state 11), another level following | 1954 frames (33 s) | 1151 frames (19 s) |
+| The longest one task state, `GET + 0x28`, stayed unchanged | 381 frames (state 25) | 213 frames (state 25) |
+| The longest that neither the state nor the printer changed | 262 frames | 197 frames |
+
+The second row includes the experience bar and the level-up message, so it depends on the experience gained and on the names.
+
 ### The switch macro
 
 `W.25;S.216.170.3;W.80;S.x.y.3;W.20;S.128.80.3`, from the first frame of the menu. Seen over ApiHawk on all three games, for every slot, checked on `ctx + 0x219C`; once on each game at SLOW, for slot 4 (Diamond's with `W.85`).
@@ -450,6 +477,8 @@ Battler 0's HP was set to 1 and the wild Pokémon given Tackle only.
 | Flee works | Script 3, then the free field | 314 frames | 314 | 278 |
 | Flee fails | Script 8 ("Can't escape!"), then file 231 again with the cursor at **20** | the cursor turns 20 after 187 | 187 | 164 |
 
+- **After the touch, file 231 is left** 12 frames after the touch ends on Platinum and 17 on Diamond and Pearl, for script 3 or 8 alike. The menu number leaves 16 before that, after 6 and 7 frames, and the cursor leaves 16 after 10 and 13.
+- **File 231 alone does not prove a failed Flee.** On Platinum it shows again for 3 frames after a Flee that worked, once script 3 has ended: one frame with the cursor at 0 and two at 34, 204 to 206 frames after the touch, and then the app state leaves 9. On Diamond and Pearl script 3 stays until the app state leaves 9, and 231 does not come back. After a failed Flee the cursor passes 0, 30 and (Diamond, Pearl) 19 for 2 to 4 frames before it stands at 20. So wait for 231 **with the cursor at 20**.
 - **A failed Flee leaves "Choose a Pokémon"**, with no way back to Flee. File 231 with the cursor at 20 names it. It stayed for the 700 frames watched, and B did nothing. A Pokémon and SHIFT brought the battle menu back.
 - The first 35 words of script 231 are the same in all three ROMs (read from the files).
 - The owner's rule of 2026-12-30 is that Battle Style is always SHIFT. On SET the source skips this question; it was not run.
@@ -497,7 +526,7 @@ Oreburgh's Pokémon Center on Pearl, map 48, from (8, 6). `W` is the script task
 
 - **The healing machine's task is the one value found that differs between Diamond and Pearl.**
 - Every press on Pearl was taken from frame 0, and from frame 2 at the Yes/No box, as on Diamond.
-- **Her last wait, from the first frame the function reads `0x0203A4E1`:** A was taken at every delay from 0 to 10 on Diamond and on Pearl, and the field was free 7 frames after the press ended. With no press she still waited after 200 frames. **Platinum's (`0x02040205`) is still to run.**
+- **Her last wait, from the first frame the function reads `0x0203A4E1` (`0x02040205` on Platinum):** A was taken at every delay from 0 to 10 on all three games, and the field was free 7 frames after the press ended. With no press she still waited after 200 frames.
 - **The healing machine takes longer with more Pokémon.** Diamond: its task ran 248 frames with two and 384 with six. From the end of A at Yes to the next arrow: 387 and 525 frames on Diamond, 387 and 524 on Pearl.
 
 ### The step that ends the poison
@@ -552,7 +581,7 @@ Entering Oreburgh Gate 1F from the city and walking to (24, 22), the Camper saw 
 |---|---|
 | `launch.ps1`, `close.ps1` | Start one game with its save copy, and close it |
 | `server3.lua` | `server2.lua` with a sweep over any number in an input, a trace of every frame, and memory edits that lose no frame |
-| `r2.py` | Every part of the three runs, one function each, and each game's list |
+| `r2.py` | Every part of the four runs, one function each, and each game's list |
 | `w80.py`, `cam.py` | Diamond's switch macro with `W.80`; the presses through Oreburgh's guide |
 | `ramstate.py`, `luahost.py`, `offl.py` | Main RAM read out of a savestate file with no emulator, and the Lua reads run over it |
 | `dry.py` | The dry check of `r2.py` with no emulator |
