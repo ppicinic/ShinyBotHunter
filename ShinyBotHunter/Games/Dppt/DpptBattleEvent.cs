@@ -26,6 +26,7 @@ namespace ShinyBotHunter.Games.Dppt
         private const int ChooseAPokemonCursor = 20;
 
         private static readonly int[] ScriptCursorHops = [0x00, 0x04, 0x1C, 0x30, 0xB4];
+        private static readonly string[] MoveTouches = ["S.64.50.3", "S.192.50.3", "S.64.110.3", "S.192.110.3"];
 
         private const string NotLogged = "The wild Pokémon was not logged, and it may be shiny. Resume will neither record nor save a catch: "
             + "if you catch it, save by hand before you press Resume.";
@@ -71,7 +72,7 @@ namespace ShinyBotHunter.Games.Dppt
             string mashB = MacroRegistry.Instance.GetMacro(bot.GameFlavor, "MashB");
             try
             {
-                await GameStateWait.RepeatUntilAsync(bot, mashB,
+                GameSnapshot menu = await GameStateWait.RepeatUntilAsync(bot, mashB,
                     () => GameStateWait.UntilAsync(bot.State, "the battle menu", s => s.Screen == GameScreen.BattleMenu, stale, logger, ct));
                 await bot.WaitForMacroAsync(ct);
 
@@ -108,7 +109,7 @@ namespace ShinyBotHunter.Games.Dppt
 
                 if (state.TrainType != TrainType.None)
                 {
-                    return await TrainAsync(state, addresses, notifyStop, pickMove, moveMetadata, decideMove, battleTime, checksumWindow, touchConfirm, turnStale, logger, ct);
+                    return await TrainAsync(state, menu, addresses, notifyStop, pickMove, moveMetadata, decideMove, battleTime, checksumWindow, touchConfirm, turnStale, logger, ct);
                 }
 
                 (string? refused, string answered, int touches) = await TouchRunAsync(bot, addresses, touchConfirm, logger, ct);
@@ -135,12 +136,33 @@ namespace ShinyBotHunter.Games.Dppt
             }
         }
 
-        private static async Task<string?> TrainAsync(GameState state, DpptPointerService addresses, Func<string, Task> notifyStop,
+        private static async Task<string?> TrainAsync(GameState state, GameSnapshot menu, DpptPointerService addresses, Func<string, Task> notifyStop,
             Func<PokemonBattleState, int> pickMove, Func<int, PokemonMoveMetadata> moveMetadata,
             Func<PokemonData, PokemonLevelUpMoveMetadata, Task<int>> decideMove, Stopwatch battleTime,
             TimeSpan readWindow, TimeSpan touchConfirm, TimeSpan turnStale, ILogger logger, CancellationToken ct)
         {
             IBot bot = state.Bot;
+            const int slot = 0;
+
+            async Task<(string? Run, int? Move)> DecideAsync()
+            {
+                if (state.BattleMode == BattleMode.Flee) return ("the hunt only runs from battles here", null);
+                PokemonBattleState battle;
+                try
+                {
+                    battle = await DpptBattleReader.ReadStateAsync(bot, addresses, readWindow, ct);
+                }
+                catch (GameStateTimeoutException ex)
+                {
+                    return (ex.Message, null);
+                }
+                if (slot >= battle.PartyPokemon.Count || battle.PartyPokemon[slot].HP == 0) return ($"party slot {slot + 1} is empty or fainted", null);
+                BattlePokemon ours = battle.ActivePokemon;
+                if (BattleReadiness.IsTooHurtToFight(ours.HP, ours.MaxHP)) return ($"{ours.Pokemon.Name} is at {ours.HP} of {ours.MaxHP} HP", null);
+                if (!ours.Moves.Any(m => m.Id > 0 && m.PP > 0 && moveMetadata(m.Id).IsDamageMove)) return ($"{ours.Pokemon.Name} has no PP on a damaging move", null);
+                int move = pickMove(battle);
+                return move == -1 ? ("no move does damage", null) : (null, move);
+            }
 
             async Task<GameSnapshot> WaitForTurnAsync(string input)
             {
@@ -156,15 +178,35 @@ namespace ShinyBotHunter.Games.Dppt
                 }
             }
 
-            (string? refused, string answered, _) = await TouchRunAsync(bot, addresses, touchConfirm, logger, ct);
-            if (refused is not null)
+            string menuWait = "W.25;";
+            GameSnapshot end = menu;
+            while (end.Screen == GameScreen.BattleMenu)
             {
-                return await StopAsync(state, refused, notifyStop, logger);
-            }
-            GameSnapshot end = await WaitForTurnAsync("the touch on RUN");
-            if (end.Screen == GameScreen.BattleMenu)
-            {
-                return await StopAsync(state, EscapeFailed(answered), notifyStop, logger);
+                (string? run, int? move) = await DecideAsync();
+                if (run is not null)
+                {
+                    logger.LogInformation("[DpptBattle] running: {Reason}", run);
+                    (string? refused, string answered, _) = await TouchRunAsync(bot, addresses, touchConfirm, logger, ct);
+                    if (refused is not null)
+                    {
+                        return await StopAsync(state, refused, notifyStop, logger);
+                    }
+                    end = await WaitForTurnAsync("the touch on RUN");
+                    if (end.Screen == GameScreen.BattleMenu)
+                    {
+                        return await StopAsync(state, EscapeFailed(answered), notifyStop, logger);
+                    }
+                }
+                else
+                {
+                    (GameSnapshot list, _) = await GameStateWait.PressConfirmedAsync(bot, bot.State, $"{menuWait}S.128.84.3", "the touch on FIGHT", "the move list", end,
+                        s => s.Screen == GameScreen.BattleMoveList, touchConfirm, turnStale, logger, ct, LogName);
+                    string what = $"the touch on move {move + 1}";
+                    await GameStateWait.PressConfirmedAsync(bot, bot.State, GameStateWait.MenuWait + MoveTouches[move!.Value], what, "the move list closing", list,
+                        s => s.Screen != GameScreen.BattleMoveList, touchConfirm, turnStale, logger, ct, LogName);
+                    end = await WaitForTurnAsync(what);
+                }
+                menuWait = "W.12;";
             }
 
             if (AsksForNextPokemon(end))

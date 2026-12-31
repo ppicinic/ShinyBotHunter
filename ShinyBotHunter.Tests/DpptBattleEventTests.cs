@@ -21,6 +21,9 @@ namespace ShinyBotHunter.Tests
         private const string CursorHops = "0,4,28,48,180";
         private const string BattleRun = "W.20;S.128.170.3";
         private const string Flee = "S.128.120.3";
+        private const string FirstFight = "W.25;S.128.84.3";
+        private const string LaterFight = "W.12;S.128.84.3";
+        private const string MoveOne = "W.5;S.64.50.3";
         private const ushort Bidoof = 399;
         private const int Tackle = 33;
         private const int Leer = 43;
@@ -35,6 +38,7 @@ namespace ShinyBotHunter.Tests
         private static readonly GameSnapshot Opening = new(GameScreen.BattleStarting, null, null, null, null, AppState: 9);
         private static readonly GameSnapshot Menu = new(GameScreen.BattleMenu, null, null, null, null);
         private static readonly GameSnapshot Over = new(GameScreen.BattleOver, null, null, null, null, AppState: 13);
+        private static readonly GameSnapshot MoveList = new(GameScreen.BattleMoveList, null, null, null, null);
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
         private static readonly byte[] Plain = Encode(0x30, 0);
@@ -85,6 +89,8 @@ namespace ShinyBotHunter.Tests
         private static GameSnapshot Script(int file) => new(GameScreen.BattleScript, null, file, null, null);
 
         private static GameSnapshot Turn(int menuByte) => new(GameScreen.BattleTurn, null, null, menuByte, null);
+
+        private static GameSnapshot StatBox(int prompt) => new(GameScreen.BattleExpPrompt, null, null, prompt, null);
 
         private static ChainBlockResult Party(byte[] pokemon, int count = 1) => Read([.. BitConverter.GetBytes(count), .. pokemon]);
 
@@ -528,6 +534,133 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(flees, stop is null);
             Assert.Equal(flees ? 0 : 1, battle.StopMessages.Count);
             battle.AssertSent(flees ? [BattleRun, Flee] : [BattleRun]);
+        }
+
+        [Theory]
+        [InlineData(0, "W.5;S.64.50.3")]
+        [InlineData(1, "W.5;S.192.50.3")]
+        [InlineData(2, "W.5;S.64.110.3")]
+        [InlineData(3, "W.5;S.192.110.3")]
+        public async Task Standard_FightsTurnByTurnToTheField(int pick, string move)
+        {
+            Battle battle = new Battle([Menu], [Turn(2), MoveList], [Turn(13), Menu], [MoveList], [Turn(13), Script(6), Script(276), Script(4), Over, Free]) { Pick = pick }
+                .Training(BattleMode.Battle);
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertComplete(stop, FirstFight, move, LaterFight, move);
+        }
+
+        [Fact]
+        public async Task ShinyThatIsNoTarget_IsFought()
+        {
+            Battle battle = new Battle([Menu], [MoveList], [Turn(13), Free]) { Wild = new([Party(Shiny)]) }.Training(BattleMode.Battle);
+            battle.State.Target = new NoTarget();
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertComplete(stop, FirstFight, MoveOne);
+            Assert.True(Assert.Single(battle.Logged).PokemonData.IsShiny);
+        }
+
+        [Fact]
+        public async Task Fight_DroppedTouch_IsSentOnceMore()
+        {
+            Battle battle = new Battle([Menu], [Menu], [MoveList], [MoveList], [Turn(13), Free]).Training(BattleMode.Battle);
+
+            string? stop = await battle.RunAsync(confirm: TimeSpan.Zero);
+
+            battle.AssertComplete(stop, FirstFight, FirstFight, MoveOne, MoveOne);
+        }
+
+        [Fact]
+        public async Task Fight_NoMoveList_ParksWithNoMoveTouched()
+        {
+            Battle battle = new Battle([Menu], [Turn(13), Menu]).Training(BattleMode.Battle);
+
+            string? stop = await battle.RunAsync(turn: Short);
+
+            battle.AssertStopped(stop, presses: 1, logged: 1);
+            Assert.Contains("Waited for the move list after the touch on FIGHT", stop);
+            battle.AssertSent(FirstFight);
+        }
+
+        [Fact]
+        public async Task LevelUpAfterTheFaint_IsAnswered()
+        {
+            Battle battle = new Battle([Menu], [MoveList], [Turn(13), Script(6), Script(276), StatBox(11)], [StatBox(13)], [Script(276), Script(4), Over, Free])
+                .Training(BattleMode.Battle);
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertComplete(stop, FirstFight, MoveOne, "T.A", "T.A");
+        }
+
+        [Fact]
+        public async Task BothFaint_IsComplete()
+        {
+            Battle battle = new Battle([Menu], [MoveList], [Turn(13), Script(6), Script(276), Script(4), Over, Free]) { Hp = 6, PartyHp = [6, 20] }.Training(BattleMode.Battle);
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertComplete(stop, FirstFight, MoveOne);
+            Assert.Empty(battle.MenuNumbers);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public async Task Faint_OneFleeOnceTheButtonsAreUp_ThenComplete(GameFlavor flavor)
+        {
+            Battle battle = new Battle(flavor, [Menu], [MoveList], [Turn(13), Script(6), Script(231)], [Script(3), Over, Free]) { BottomScreen = new([11, 0, 16]) }
+                .Training(BattleMode.Battle);
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertComplete(stop, FirstFight, MoveOne, Flee);
+            Assert.Equal([11, 0, 16], battle.MenuNumbers);
+        }
+
+        [Theory]
+        [InlineData(0, FirstFight, MoveOne)]
+        [InlineData(-1, BattleRun)]
+        public async Task BattleLost_ParksOnce(int pick, params string[] macros)
+        {
+            GameSnapshot[] lost = [Script(6), Script(5)];
+            Battle battle = (pick == -1 ? new Battle([Menu], lost) { Pick = pick, MenuBytes = [Read(12)] } : new Battle([Menu], [MoveList], lost)).Training(BattleMode.Battle);
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertStopped(stop, presses: macros.Length, logged: 1);
+            Assert.Contains("the battle was lost", stop);
+            Assert.EndsWith("walk back to the hunting spot, then press Resume.", stop);
+            battle.AssertSent(macros);
+        }
+
+        [Theory]
+        [InlineData(5, 35, 20, 0, "is at 5 of 20 HP")]
+        [InlineData(20, 0, 20, 0, "has no PP on a damaging move")]
+        [InlineData(20, 35, 0, 0, "party slot 1 is empty or fainted")]
+        [InlineData(20, 35, 20, -1, "no move does damage")]
+        public async Task Runs_When(byte hp, byte tacklePp, ushort partyHp, int pick, string reason)
+        {
+            Battle battle = new Battle([Menu], [Script(3), Over, Free]) { Hp = hp, TacklePp = tacklePp, PartyHp = [partyHp, 20], Pick = pick, MenuBytes = [Read(12)] }
+                .Training(BattleMode.Battle);
+
+            string? stop = await battle.RunAsync();
+
+            battle.AssertComplete(stop, BattleRun);
+            Assert.Contains(battle.Logger.Entries, e => e.Message.EndsWith(reason));
+        }
+
+        [Fact]
+        public async Task Runs_WhenTheBattleStateDoesNotRead()
+        {
+            Battle battle = new Battle([Menu], [Script(3), Over, Free]) { Unreadable = true, MenuBytes = [Read(12)] }.Training(BattleMode.Battle);
+
+            string? stop = await battle.RunAsync(checksum: TimeSpan.Zero);
+
+            battle.AssertComplete(stop, BattleRun);
         }
     }
 }
