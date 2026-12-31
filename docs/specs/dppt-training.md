@@ -1,6 +1,6 @@
 # Spec: training in Diamond, Pearl and Platinum
 
-Status: **Draft, not approved.** Written from the spike of 2026-12-30; the owner answered its questions on 2026-12-30 (below). No code until his go-ahead.
+Status: Approved by the owner on 2026-12-30 ("Build training for Diamond, Pearl and Platinum ... this message is my go-ahead to build it"). In progress. Written from the spike of 2026-12-30; the owner answered its questions the same day (below).
 Last updated: 2026-12-30
 Owner: Phil
 Related: [research: the training spike](../research/dppt-training.md) (the source for every value here), the [Diamond and Pearl wild hunt](dp-wild-hunt.md) and [Platinum wild hunt](pt-wild-hunt.md) specs, the HGSS training this copies ([state reader](hgss-state-reader.md), the [Wild Encounter guide page](../guide/04-hunts/01-wild-encounter.md)), [game session](game-session.md) for the press rules.
@@ -41,7 +41,43 @@ The spike found the three games' battles to be HGSS's battle with other numbers:
 
 ## What is added
 
-New `DpptPointerService` members (the battlers, the experience task, the evolution scene, the summary cursor, the printer table and its state offset, the script wait functions, the script id's offset); `GameScreen` values are HGSS's, none new; macros under `Macro/Configs/DP/` and `Macro/Configs/Pt/` for the party slots; a DPPt battle event that fights, and the heal walk, the nurse and the poison script in `DpptNavigatorEvent`; QA scenarios with their cheats (experience, moves, HP and status set in memory, as the spike did). Whether the level-up and evolution flow is shared with HGSS's `LevelUpFlow` or written beside it is for the plan: the states are the same numbers, the presses are not.
+New `DpptPointerService` members (the battlers, the experience task, the evolution scene, the summary cursor, the printer table and its state offset, the script wait functions, the script id's offset); `GameScreen` values are HGSS's, none new; macros under `Macro/Configs/DP/` and `Macro/Configs/Pt/` for the party slots; a DPPt battle event that fights, and the heal walk, the nurse and the poison script in `DpptNavigatorEvent`; QA scenarios with their cheats (experience, moves, HP and status set in memory, as the spike did). The level-up and evolution flow is written beside HGSS's `LevelUpFlow`, not shared (see "Build plan", 1).
+
+## Build plan
+
+Added 2026-12-30, with the go-ahead, from a read of the code on `main` at `3ac98899`.
+
+### What the code showed
+
+1. **The bot has no level-up or evolution data for these games.** `PokemonMetadata.LevelUpMoves` and `EvolutionDetails` hold HeartGold and SoulSilver only (`PokeApiParser`), and HGSS's `LevelUpFlow` is built on them. So the flow here follows the game's own states and reads the offered move and the learner from memory, as Ruby and Sapphire's does (`RsBattleEvent.AskMoveAsync`): the experience task's move and party slot in battle, the evolution scene's move in the scene. `LevelUpFlow` is not shared and not changed, and no data is generated.
+2. **Pickup has to be greyed by itself.** Today it is greyed because the game has no training. With training on, it stays greyed on these games with its own reason, `Diamond and Pearl have no Pickup yet.` or `Platinum has no Pickup yet.`, and Run refuses it.
+3. **Spin takes no step,** and poison ticks on steps, so FR-10's message can come in a Run hunt and on every walk. A Spin hunt needs nothing added.
+4. **No B after Run in a hunt with training.** The owner's words are B until the menu and nowhere after. The wild hunt's B after a taken Run stays where it was ruled, in a hunt without training. Without it the field is free 316 frames after the touch and nothing waits for a press, and a faint stops at "Use next Pokémon?" where the bot can see it.
+5. **An escape that fails at the battle menu** parks the hunt at the first failure, as the wild hunt does today. Trying again is #1514, which this feature does not start.
+6. **The warning on the Run form** (question 7): with Train Type on Standard or Switch, one amber line under it when the hunting spot has no way to a Pokémon Center and back: `No way on foot to a Pokémon Center and back from <place>. When a heal is due, the hunt stops and waits for you.` The spot is the milestone's anchor, or the tile the player stands on when it has none. It warns and does not refuse. HeartGold, SoulSilver, Ruby and Sapphire show nothing new.
+7. **The places on the way.** The walk already runs from one warp to the next on the generated graph; the heal trip is the walk to the nearest center's entrance and one more leg to (8, 6), then the walk home that exists.
+
+### What a check on the emulator settles before a plan rests on it
+
+One research round before the battle, level-up and nurse plans are approved, with the results in the [research doc](../research/dppt-training.md): the learner's party slot (`GET + 0x48`, from the source) and the scene's offered move (`EVO + 0x6C`, from the source); the evolution's printer gate on Diamond and Pearl; the Flee at "Use next Pokémon?" on Diamond and Pearl, its earliest frame, and what a failed one leaves on screen; the nurse's wait functions on Pearl; the prompts on text speed SLOW.
+
+### Tasks
+
+In this order, one build at a time.
+
+| Task | What | Satisfies | Main files | Depends on |
+|---|---|---|---|---|
+| T1 | The state reader tells the battle's screens, the evolution scene, the field script (its id, both contexts) and the printer apart | FR-2 | `DpptPointerService.cs`, `DpptStateReader.cs` | none |
+| T2 | The battle state from the battlers and the party, the learner and the offered move | FR-3 | `DpptBattleReader.cs` (new), `DpptPointerService.cs` | T1 |
+| T3 | Level-up, move learning and evolution | FR-6, FR-7 | `DpptLevelUp.cs` (new) | T2 |
+| T4 | The fight: Standard, Switch, the faint, the stops in a battle | FR-4, FR-5, FR-11, FR-14 | `DpptBattleEvent.cs`, the switch macros in `Macro/Configs/DP` and `Pt` | T3 |
+| T5 | The heal trip, the nurse, poison and a trainer on a walk, no route | FR-8, FR-9, FR-10, FR-11 | `DpptNavigatorEvent.cs`, `DpptFieldScript.cs` (new) | T1 |
+| T6 | Poison and a trainer in the Spin and Run hunts | FR-10, FR-11 | `RunEncounterEvent.cs`, `GameProfile.cs`, `DpptProfile.cs` | T5 |
+| T7 | Training switched on, Pickup's own reason, the warning on the Run form | FR-1 | `DpptProfile.cs`, `WildStart.cs`, `BotService.cs`, `BotController.cs`, the dashboard's Run form | T4, T6 |
+| T8 | The QA scenarios, their cheats and saves | the QA column | `ShinyBotHunter.Qa/`, `Scripts/qa.ps1`, `docs/specs/qa-automation.md` | T7 |
+| T9 | The guide, the architecture doc, the game session spec, the wild hunt specs' stop on poison | FR-13 | `docs/` | T7 |
+
+Emulator QA runs once, on the feature branch tip, through the Emulator gate.
 
 ## Questions for the owner, all answered
 
