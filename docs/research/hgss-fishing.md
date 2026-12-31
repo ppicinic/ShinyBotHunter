@@ -61,7 +61,7 @@ The bot can do this at its normal 33 ms poll. The owner said on 2026-12-28 that 
 | `H.Y.4` (rod in slot 1) | field free | task function `0x021FC699`, work `+0x04` = the rod's item id, 0.17 to 0.19 s |
 | `S.224.64.5` (rod in slot 2) | field free | the same task, 0.20 to 0.25 s, 5 of 5 |
 
-Not facing water, Y starts task function `0x0206518D` ("Oak's words echoed..."), closed with B.
+Not facing water, Y starts task function `0x0206518D` ("Oak's words echoed..."), closed with B twice ([the refused cast](#the-refused-cast-and-the-turn)).
 
 ### The fishing task
 
@@ -160,6 +160,33 @@ Each bag cycle: X, BAG, pages to the first slot's item, deselect it, pages to a 
 - The bot's own tap (`T.` sent as `H.<button>.3`, held 2 frames) was run on HeartGold for X, B at the menu, the cast, A and B in the fishing task: 15 rounds, none dropped.
 
 Not frame by frame: the earliest a press was sent is the first read at a 3 ms poll, which is earlier than the bot's 33 ms poll can be.
+
+## The refused cast and the turn
+
+Read on 2026-12-28 for FR-10, after the plan review of #1460 found no value for the B that closes the refusal. Two launches on the Emulator gate's grants, HeartGold then SoulSilver, both on copies of `hg-fishing-rods.SaveRAM` (Super Rod on Y, Good Rod on the second button), ApiHawk on 20610 and 20611, no backend. The player stood on (467, 392), turned Left away from the water, cast, closed the message and turned back Up. Reads 3 ms apart, every press sent at the first read of its gate, no pause.
+
+The refusal is `Task_PrintRegisteredKeyItemUseMessage` (decompilation, `src/field_use_item.c`), task function `0x0206518D` on both games. Its work block (`RegisteredKeyItemUseMessagePrintTaskData`) has the printer slot (u16) at `+0x14` and its state (u16) at `+0x16`. The printer is read as the bot reads every printer: `[0x021D1F74 + 4 * slot]` is its task, the task's `+0x10` its data, the data's `+0x28` its state.
+
+| Press | Sent at the first read of | Taken when (at the first read after the macro) | Then | HG | SS |
+|---|---|---|---|---|---|
+| `H.Left.3`, `H.Up.3` turn | field free, facing not the one wanted | the facing byte (`FS + 0x1DC4`) is the new one, the tile unchanged | | 36 | 26 |
+| `H.Y.4` or `S.224.64.5` cast, facing away | field free | task `0x0206518D`, its state 1, printer slot 0 drawing (state 0) | the printer at its arrow (state 3), 0.72 s | 18 | 13 |
+| `H.B.4` | the task's state 1 and its printer's state 3 | the printer's state not 3 (0) | the printer slot empty, 0.67 s | 18 | 13 |
+| `H.B.4` | the task's state 1 and its printer slot empty | no task: field free | | 18 | 13 |
+
+- **Two B presses close it**, never one: the message has a second page. The first B is taken by the printer at its arrow, the second by the task once its printer is gone (decompilation: state 1 takes A, B or a direction only when the print has finished).
+- **Every press was taken at the first read after its macro**, 3 ms and 33 ms polls not compared here; the macros took 76 to 79 ms (B), 76 to 78 ms (Y), 94 to 95 ms (touch), 60 to 62 ms (turn).
+- **No other task was seen** between the cast and the message: the first read after the cast macro already had `0x0206518D`, 31 of 31. The fishing task was never seen facing away.
+- **The turn** changed the facing at the first read after `H.<dir>.3`, 62 of 62, with the tile unchanged. The earlier note that a two-frame hold does not turn the player ([pathfinder research](pathfinder-maps-flags-hms.md)) was not seen here.
+- The casts from the touch button were 3 on HeartGold and 1 on SoulSilver; the rest were from Y.
+- After the refusals a cast facing the water started the fishing task with item 447 (HeartGold, 1 of 1).
+- Not saved in game: all four Save RAM files in the run folder still have the save's SHA-1.
+
+Not run: a dropped B (a press held for no frame), other text speeds, the "can't use that now" refusals other than Oak's words (a cycling or surfing player).
+
+Run folder: `ShinyBotHunter.Qa/dashboard/qa-runs/20261228-hgss-fishing-refusal-spike/` in the feature worktree (gitignored): `refusal.py` (the reads and the rounds), `explore-*.log`, `gated-*.log`, `touch-hg.log`, `shots/`.
+
+From the first spike's probe, not from the decompilation: the Key Items pocket has 50 slots.
 
 ## Not explained
 

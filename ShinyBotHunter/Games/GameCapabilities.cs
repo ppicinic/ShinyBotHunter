@@ -14,5 +14,6 @@ namespace ShinyBotHunter.Games
         bool HasHeadbuttTrees = false,
         bool HasWildRunChecks = false,     // the RS checks and speed lines at a Wild Encounter's Run
         bool HasHuntPlans = false,         // the saved plans of the Plan action, which need the in-game clock
-        bool HasPhoneStones = false);
+        bool HasPhoneStones = false,
+        bool HasFishing = false);
 }

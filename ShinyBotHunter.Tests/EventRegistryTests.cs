@@ -112,7 +112,13 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal("Wild Encounter", wild.Name);
             Assert.Equal(["EncounterType", "Pickup", "TargetType", "TrainType"], wild.DisabledChoices!.Keys.Order());
-            Assert.Equal(new() { ["Headbutt"] = noTrees }, wild.DisabledChoices["EncounterType"]);
+            Assert.Equal(new()
+            {
+                ["Headbutt"] = noTrees,
+                ["FishOldRod"] = "This game has no fishing hunt yet.",
+                ["FishGoodRod"] = "This game has no fishing hunt yet.",
+                ["FishSuperRod"] = "This game has no fishing hunt yet.",
+            }, wild.DisabledChoices["EncounterType"]);
             Assert.Equal(new() { ["NoTarget"] = noTarget }, wild.DisabledChoices["TargetType"]);
             Assert.Equal(new() { ["Standard"] = noTraining, ["Switch"] = noTraining }, wild.DisabledChoices["TrainType"]);
             Assert.Equal(new() { ["true"] = noTraining }, wild.DisabledChoices["Pickup"]);

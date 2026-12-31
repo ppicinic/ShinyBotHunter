@@ -239,12 +239,12 @@ describe('encounterTypeChoices', () => {
     disabledChoices: { EncounterType: { Headbutt: 'No Pokémon in your party knows Headbutt.' } }
   }
 
-  it('offers Spin, Run and Headbutt in that order, all enabled without disabledChoices', () => {
+  it('offers Spin, Run, Headbutt and the three fishing types in that order, by name, all enabled without disabledChoices', () => {
     for (const schema of [{ name: 'Wild Encounter' }, { name: 'Wild Encounter', disabledChoices: null }]) {
       const { options } = encounterTypeChoices(schema, undefined)
 
-      expect(options.map((o) => o.value)).toEqual(['Spin', 'Run', 'Headbutt'])
-      expect(options.map((o) => o.label)).toEqual(['Spin', 'Run', 'Headbutt'])
+      expect(options.map((o) => o.value)).toEqual(['Spin', 'Run', 'Headbutt', 'FishOldRod', 'FishGoodRod', 'FishSuperRod'])
+      expect(options.map((o) => o.label)).toEqual(['Spin', 'Run', 'Headbutt', 'Fishing (Old Rod)', 'Fishing (Good Rod)', 'Fishing (Super Rod)'])
       expect(options.some((o) => o.disabled)).toBe(false)
     }
   })
@@ -255,8 +255,44 @@ describe('encounterTypeChoices', () => {
     expect(options).toEqual([
       { value: 'Spin', label: 'Spin', disabled: false },
       { value: 'Run', label: 'Run', disabled: false },
-      { value: 'Headbutt', label: 'Headbutt (No Pokémon in your party knows Headbutt.)', disabled: true }
+      { value: 'Headbutt', label: 'Headbutt - No Pokémon in your party knows Headbutt.', disabled: true },
+      { value: 'FishOldRod', label: 'Fishing (Old Rod)', disabled: false },
+      { value: 'FishGoodRod', label: 'Fishing (Good Rod)', disabled: false },
+      { value: 'FishSuperRod', label: 'Fishing (Super Rod)', disabled: false }
     ])
+  })
+
+  it("greys a rod's type with its reason after its name", () => {
+    const schema: EventArgumentOptions = { name: 'Wild Encounter', disabledChoices: { EncounterType: { FishGoodRod: 'The Good Rod is not in your Key Items.' } } }
+
+    const { options } = encounterTypeChoices(schema, undefined)
+
+    expect(options.filter((o) => o.disabled)).toEqual([
+      { value: 'FishGoodRod', label: 'Fishing (Good Rod) - The Good Rod is not in your Key Items.', disabled: true }
+    ])
+  })
+
+  it('greys the three on Ruby and Sapphire', () => {
+    const noFishing = 'This game has no fishing hunt yet.'
+    const schema: EventArgumentOptions = {
+      name: 'Wild Encounter',
+      disabledChoices: { EncounterType: { FishOldRod: noFishing, FishGoodRod: noFishing, FishSuperRod: noFishing } }
+    }
+
+    const { options } = encounterTypeChoices(schema, undefined)
+
+    expect(options.filter((o) => o.disabled).map((o) => o.label)).toEqual([
+      'Fishing (Old Rod) - This game has no fishing hunt yet.',
+      'Fishing (Good Rod) - This game has no fishing hunt yet.',
+      'Fishing (Super Rod) - This game has no fishing hunt yet.'
+    ])
+  })
+
+  it('clears a selected fishing type that is now disabled', () => {
+    const schema: EventArgumentOptions = { name: 'Wild Encounter', disabledChoices: { EncounterType: { FishGoodRod: 'The Good Rod is not in your Key Items.' } } }
+
+    expect(encounterTypeChoices(schema, 'FishGoodRod').selected).toBe('')
+    expect(encounterTypeChoices(schema, 'FishOldRod').selected).toBe('FishOldRod')
   })
 
   it('uses the disabledChoices of the leg schema', () => {
@@ -291,15 +327,15 @@ describe('choiceOptions', () => {
     expect(choiceOptions(rs, 'TargetType', ['PhaseTarget', 'ShinyTarget', 'NoTarget'])).toEqual([
       { value: 'PhaseTarget', label: 'PhaseTarget', disabled: false },
       { value: 'ShinyTarget', label: 'ShinyTarget', disabled: false },
-      { value: 'NoTarget', label: `NoTarget (${noTarget})`, disabled: true }
+      { value: 'NoTarget', label: `NoTarget - ${noTarget}`, disabled: true }
     ])
   })
 
   it('greys TrainType Standard and Switch with their reason', () => {
     expect(choiceOptions(rs, 'TrainType', ['None', 'Standard', 'Switch'])).toEqual([
       { value: 'None', label: 'None', disabled: false },
-      { value: 'Standard', label: `Standard (${training})`, disabled: true },
-      { value: 'Switch', label: `Switch (${training})`, disabled: true }
+      { value: 'Standard', label: `Standard - ${training}`, disabled: true },
+      { value: 'Switch', label: `Switch - ${training}`, disabled: true }
     ])
   })
 
@@ -388,6 +424,18 @@ describe('stepArguments', () => {
       phaseName: '2-1 Route 32',
       targetType: 'ShinyTarget',
       encounterType: 'Spin',
+      trainType: 'None'
+    })
+  })
+
+  it('a fishing step sends its type and no ranges', () => {
+    const params = { ...initialParamsFor(wild), PhaseName: '2-1 Route 32', TargetType: 'ShinyTarget', EncounterType: 'FishOldRod' }
+
+    expect(stepArguments(wild, params)).toStrictEqual({
+      eventName: 'Wild Encounter',
+      phaseName: '2-1 Route 32',
+      targetType: 'ShinyTarget',
+      encounterType: 'FishOldRod',
       trainType: 'None'
     })
   })

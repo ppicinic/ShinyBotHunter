@@ -893,7 +893,8 @@ namespace ShinyBotHunter.Tests
                 GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new HpStatusPidParser(), hgss.BattleParser,
                     hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
                     createNavigatorEvent: hgss.CreateNavigatorEvent,
-                    rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
+                    rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                    createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: hgss.ReadRodsInBag, readWalkCapability: hgss.ReadWalkCapability);
                 Bot = new FakeBot(Task.CompletedTask, profile)
                 {
                     State = new FuncReader(Read),
@@ -1317,7 +1318,8 @@ namespace ShinyBotHunter.Tests
                 GameProfile profile = new(hgss.Flavor, hgss.Capabilities, [0], hgss.Addresses, new OneMemberParser(member), hgss.BattleParser,
                     hgss.CreateOverworldReader, hgss.Maps, hgss.Graph, hgss.Pathfinding, hgss.CreateStateReader, hgss.CreateBattleEvent, hgss.SaveGame,
                     createNavigatorEvent: hgss.CreateNavigatorEvent,
-                    rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId);
+                    rateInputs: hgss.RateInputs, closeRepelMessage: hgss.CloseRepelMessage, createHeadbuttEncounter: hgss.CreateHeadbuttEncounter, readTrainerId: hgss.ReadTrainerId,
+                    createFishingEncounter: hgss.CreateFishingEncounter, readRodsInBag: hgss.ReadRodsInBag, readWalkCapability: hgss.ReadWalkCapability);
                 Bot = new FakeBot(Task.CompletedTask, profile)
                 {
                     State = new FuncReader(() => screen.ReadAsync(CancellationToken.None).Result),

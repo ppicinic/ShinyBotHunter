@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using ShinyBotHunter.BotEvents.Target;
 using ShinyBotHunter.Dashboard;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
 using ShinyBotHunter.Milestones;
+using ShinyBotHunter.Pathfinding;
 using ShinyBotHunter.Persistence;
 using ShinyBotHunter.Pokedex;
 using ShinyBotHunter.Pokemon;
@@ -70,6 +72,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 (asked.EncounterType, asked.xRange, asked.yRange) = LocationValues(generated, set);
             }
             PokemonState? party = await RefuseFromFreshPartyAsync(bot, asked.EncounterType == EncounterType.Headbutt, args.Pickup == true);
+            await RefuseMissingRodAsync(bot, [asked.EncounterType]);
             EventLeg leg = ValidateAndBuildLeg(asked, bot.GameFileName, bot.GameFlavor);
             if (typeSent)
             {
@@ -80,6 +83,10 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 ? provider.GetRequiredService<PhaseInfoService>().GetPhaseInfo(bot.GameFlavor, named)?.Trees?.FirstOrDefault(t => t.GameFile == bot.GameFileName)
                 : null;
             (leg, MilestoneAnchor? anchor) = AnchoredLeg(bot, leg, generated, set, chosen);
+            if (generated is not null && Milestone.IsRod(generated.Modality) && await FishingSpotRefusalAsync(bot, generated, anchor) is { } badSpot)
+            {
+                throw new InvalidOperationException(badSpot);
+            }
             if (generated is { Modality: Modality.Headbutt })
             {
                 SlotCondition? kind = await HuntedTreeKindAsync(bot, generated, chosen, party!, planStep, logger);
@@ -92,7 +99,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         {
             RefuseNoHuntYet(bot, phaseName);
             Milestone? generated = Located(bot, phaseName);
-            if (EncounterTypeRefusal(generated, type) is { } wrongType)
+            if ((EncounterTypeRefusal(generated, type) ?? RodMilestoneRefusal(generated?.Name, generated?.Modality, type)) is { } wrongType)
             {
                 throw new ArgumentException(wrongType);
             }
@@ -172,8 +179,14 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             foreach (var leg in args.Legs)
             {
                 wild.RefuseNoHuntYet(bot, leg.PhaseName);
+                Milestone? located = wild.Located(bot, leg.PhaseName);
+                if (RodMilestoneRefusal(located?.Name, located?.Modality, leg.EncounterType) is { } wrongType)
+                {
+                    throw new ArgumentException(wrongType);
+                }
             }
             await wild.RefuseFromFreshPartyAsync(bot, args.Legs.Any(l => l.EncounterType == EncounterType.Headbutt), args.Legs.Any(l => l.Pickup == true));
+            await wild.RefuseMissingRodAsync(bot, args.Legs.Select(l => l.EncounterType));
             var legs = args.Legs.Select(x => wild.ValidateAndBuildLeg(x, bot.GameFileName, bot.GameFlavor)).ToList();
 
             var chainedEvent = new ChainedOrchestratorEvent(start.Provider, legs);
@@ -269,6 +282,10 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         internal const string PartyUnreadable = "The party could not be read; try again once the game is in the field.";
         private const string NoPickupMember = "No Pokémon in your party has the Pickup ability.";
         private const string PickupNeedsTrainMode = "Pickup needs a train mode: the Pokémon must be knocked out, not fled from.";
+        private const string NoFishing = "This game has no fishing hunt yet.";
+        private const string KeyItemsUnreadable = "The Key Items could not be read; try again once the game is in the field.";
+
+        internal static readonly EncounterType[] FishingTypes = [EncounterType.FishOldRod, EncounterType.FishGoodRod, EncounterType.FishSuperRod];
 
         internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameFlavor flavor, GameCapabilities c)
         {
@@ -287,6 +304,14 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 disabled["TrainType"] = new() { [nameof(TrainType.Standard)] = noTraining, [nameof(TrainType.Switch)] = noTraining };
                 disabled["Pickup"] = new() { ["true"] = noTraining };
             }
+            if (!c.HasFishing)
+            {
+                disabled.TryAdd("EncounterType", new());
+                foreach (EncounterType type in FishingTypes)
+                {
+                    disabled["EncounterType"][type.ToString()] = NoFishing;
+                }
+            }
             return disabled;
         }
 
@@ -304,6 +329,39 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             }
             return party.PartySize == 0 ? null : party;
         }
+
+        internal async Task<Modality[]?> ReadRodsAsync(IBot bot)
+        {
+            try
+            {
+                return await bot.Profile.ReadRodsInBag!(bot, CancellationToken.None);
+            }
+            catch (Exception ex) when (PokemonStateReader.IsPartyReadFailure(ex) || ex is ObjectDisposedException)
+            {
+                logger.LogWarning(ex, "[BotService] Could not read the Key Items for the rods: ");
+                return null;
+            }
+        }
+
+        internal static string? RodRefusal(EncounterType type, Modality[]? rods)
+        {
+            if (EncounterParams.RodOf(type) is not { } rod)
+            {
+                return null;
+            }
+            if (rods is null)
+            {
+                return KeyItemsUnreadable;
+            }
+            return rods.Contains(rod) ? null : $"The {RodName(rod)} is not in your Key Items.";
+        }
+
+        private static string RodName(Modality rod) => rod switch
+        {
+            Modality.OldRod => "Old Rod",
+            Modality.GoodRod => "Good Rod",
+            _ => "Super Rod",
+        };
 
         internal static string? HeadbuttRefusal(PokemonState? party)
         {
@@ -389,9 +447,23 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             return party;
         }
 
+        private async Task RefuseMissingRodAsync(IBot bot, IEnumerable<EncounterType?> types)
+        {
+            List<EncounterType> fishing = types.OfType<EncounterType>().Where(FishingTypes.Contains).ToList();
+            if (fishing.Count == 0)
+            {
+                return;
+            }
+            Modality[]? rods = await ReadRodsAsync(bot);
+            if (fishing.Select(type => RodRefusal(type, rods)).FirstOrDefault(reason => reason is not null) is { } refusal)
+            {
+                throw new ArgumentException(refusal);
+            }
+        }
+
         private void RefuseNoHuntYet(IBot bot, string? phaseName)
         {
-            if (Milestone.NoHuntYet(Located(bot, phaseName)) is { } refusal)
+            if (Milestone.NoHuntYet(Located(bot, phaseName), bot.Profile.Capabilities.HasFishing) is { } refusal)
             {
                 throw new ArgumentException(refusal);
             }
@@ -404,22 +476,83 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             _ => null,
         };
 
+        internal static string? RodMilestoneRefusal(string? name, Modality? modality, EncounterType? type)
+        {
+            if (modality is null || type is not { } sent)
+            {
+                return null;
+            }
+            Modality? milestoneRod = Milestone.IsRod(modality) ? modality : null;
+            return EncounterParams.RodOf(sent) == milestoneRod ? null : $"{name} is not hunted with {TypeName(sent)}.";
+        }
+
+        private static string TypeName(EncounterType type) => EncounterParams.RodOf(type) is { } rod ? $"Fishing ({RodName(rod)})" : type.ToString();
+
+        internal async Task<string?> FishingSpotRefusalAsync(IBot bot, Milestone generated, MilestoneAnchor? anchor)
+        {
+            if (anchor is null)
+            {
+                return $"{generated.Name}: no fishing spot; stand facing its water and set the anchor in the Milestone Editor.";
+            }
+            var (map, x, y, _, _) = anchor.Anchor;
+            if (!generated.Maps.Contains(map))
+            {
+                return $"{generated.Name}: the anchor ({x}, {y}) is on map {map}, which is not part of this location.";
+            }
+            Map tiles = bot.Profile.Maps!.GetMap(map);
+            var (aheadX, aheadY) = anchor.Facing switch
+            {
+                Direction.Up => (x, y - 1),
+                Direction.Down => (x, y + 1),
+                Direction.Left => (x - 1, y),
+                Direction.Right => (x + 1, y),
+                _ => (x, y),
+            };
+            if (aheadX < 0 || aheadY < 0 || aheadX >= tiles.Width || aheadY >= tiles.Height || tiles[aheadY, aheadX] != Constant.MAP_Surf)
+            {
+                return $"{generated.Name}: the anchor ({x}, {y}) facing {anchor.Facing} does not face water.";
+            }
+            int botMap = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
+            var (botX, botY) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
+            if (botMap == map && botX == x && botY == y)
+            {
+                return null;
+            }
+            if (bot.Profile.Graph!.HasNodes(botMap))
+            {
+                Direction facing = await bot.Overworld.GetFacingAsync(CancellationToken.None);
+                Stopwatch sinceStart = Stopwatch.StartNew();
+                PokemonState? party = await ReadPartyAsync(bot);
+                Capability capability = await bot.Profile.ReadWalkCapability!(bot, party, sinceStart, logger, CancellationToken.None);
+                if (await bot.Profile.Pathfinding!.FindNodePath(botMap, botX, botY, map, x, y, capability, (byte)facing) is not null)
+                {
+                    return null;
+                }
+            }
+            return $"{generated.Name}: no path from where the bot stands to the anchor ({x}, {y}). The only HM the bot uses is Cut, with the move in the party and the Hive Badge. Standing on the anchor, the hunt can start.";
+        }
+
         internal static (EncounterType Type, int XRange, int YRange) LocationValues(Milestone? generated, MilestoneAnchor? set)
         {
             if (generated is { Modality: Modality.Headbutt })
             {
                 return (EncounterType.Headbutt, 0, 0);
             }
+            if (generated is not null && Milestone.IsRod(generated.Modality))
+            {
+                return (FishingTypes.Single(type => EncounterParams.RodOf(type) == generated.Modality), 0, 0);
+            }
             Anchor anchor = MilestoneAnchor.For(set, null, generated)?.Anchor
                 ?? throw new ArgumentException($"{generated!.Name}: no hunting spot; choose Run or Spin.");
             return (anchor.XRange == 0 && anchor.YRange == 0 ? EncounterType.Spin : EncounterType.Run, anchor.XRange, anchor.YRange);
         }
 
-        private static string HowHunted(EncounterParams encounter) => encounter switch
+        internal static string HowHunted(EncounterParams encounter) => encounter switch
         {
             { type: EncounterType.Run, xRange: > 0 } => $"run left-right ±{encounter.xRange}",
             { type: EncounterType.Run } => $"run up-down ±{encounter.yRange}",
             { type: EncounterType.Spin } => "spin",
+            _ when EncounterParams.RodOf(encounter.type) is { } rod => $"fish with the {RodName(rod)}",
             _ => "headbutt",
         };
 
@@ -443,8 +576,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             }
             int map = await bot.Overworld.GetMapIdAsync(CancellationToken.None);
             var (x, y) = await bot.Overworld.GetPositionAsync(CancellationToken.None);
-            bool spin = type == EncounterType.Spin;
-            var anchor = new MilestoneAnchor(new Anchor(map, x, y, spin ? 0 : xRange, spin ? 0 : yRange), await bot.Overworld.GetFacingAsync(CancellationToken.None));
+            bool still = type == EncounterType.Spin || FishingTypes.Contains(type);
+            var anchor = new MilestoneAnchor(new Anchor(map, x, y, still ? 0 : xRange, still ? 0 : yRange), await bot.Overworld.GetFacingAsync(CancellationToken.None));
             return await phaseInfos.SetAnchorAsync(game, name, anchor) ? anchor : null;
         }
 
@@ -489,7 +622,11 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             {
                 return $"{botGame} cannot walk to an anchor.";
             }
-            if (type == EncounterType.Spin)
+            if (caps.HasFishing && RodMilestoneRefusal(name, modality, type) is { } wrongType)
+            {
+                return wrongType;
+            }
+            if (type == EncounterType.Spin || (caps.HasFishing && FishingTypes.Contains(type)))
             {
                 return null;
             }

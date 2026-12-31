@@ -77,10 +77,10 @@ At three places the walk depends on the map or on your story. This comes from th
 1. On the dashboard, find the entry for your emulator under **Active Emulators**.
 2. Pick **Wild Encounter**.
 3. In **Milestone**, pick the one you made.
-4. In **Target Type**, pick **ShinyTarget** to stop at every shiny. **PhaseTarget** stops only at a shiny the milestone still needs, and runs from every other shiny. **NoTarget** is greyed out, with the reason in brackets.
+4. In **Target Type**, pick **ShinyTarget** to stop at every shiny. **PhaseTarget** stops only at a shiny the milestone still needs, and runs from every other shiny. **NoTarget** is greyed out, with the reason after it.
 5. In **Encounter Type**, pick **Spin** to turn on the spot, or **Run** to run along a line. One is as fast as the other.
 6. For **Run**, fill in one range and leave the other at 0: **X Range** is how many tiles to run left and right of where you stand, **Y Range** how many up and down.
-7. Leave **Train Type** at None. **Standard** and **Switch** are greyed out, with the reason in brackets.
+7. Leave **Train Type** at None. **Standard** and **Switch** are greyed out, with the reason after it.
 8. Press **Run**.
 
 The entry shows the hunt as running.
@@ -244,7 +244,8 @@ The dashboard shows the reason in red, and nothing was pressed in the game.
 | `<milestone> is archived.` or `<milestone> is not ticked for <game file>.` | The milestone is not offered on this game file. | Change it in the [Milestone Editor](../03-dashboard.md#game-files-archived-and-the-location), or pick another. |
 | `<place> is hunted with Static Encounter.` | The milestone is attached to a starter's place, such as `Lake Verity - Turtwig`, or `Route 201 - Turtwig` on Platinum. | Pick one with no location. |
 | `DP:<milestone> does not exist`, or `Pt:<milestone> does not exist` | The bot no longer has that milestone. | Pick another. |
-| `Diamond and Pearl have no Headbutt trees.`, or `Platinum has no Headbutt trees.` | Encounter Type is Headbutt, which is greyed out with this sentence in brackets. | Pick **Spin** or **Run**. |
+| `Diamond and Pearl have no Headbutt trees.`, or `Platinum has no Headbutt trees.` | Encounter Type is Headbutt, which is greyed out with this sentence after it. | Pick **Spin** or **Run**. |
+| `This game has no fishing hunt yet.` | Encounter Type is Fishing (Old Rod), Fishing (Good Rod) or Fishing (Super Rod). All three are greyed out with this sentence after it. | Pick **Spin** or **Run**. |
 
 For anything else, see [When something goes wrong](../07-when-something-goes-wrong.md).
 

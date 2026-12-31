@@ -155,7 +155,7 @@ export function unstage(handle: string): void {
 /**
  * Writes `<BizHawkBaseDirectory>config_sound_on.ini` from the QA install's config.ini, which is only read (its sound stays off).
  * A clock replaces `UseRealTime` and `InitialTime` in the NDS+NDSSyncSettings section, each exactly once (QA_CLOCK_START
- * overrides it). `cheatKey` puts Toggle All Cheats on F24, lets background keys in and empties every other hotkey and NDS binding.
+ * overrides it). `cheatKey` puts Toggle All Cheats on F24, lets background keys in and empties every other hotkey, NDS and GBA binding.
  * An existing file is moved aside to `.qa-aside` and put back by removeClockConfig; a `.qa-aside` left by an earlier run, or
  * an existing file with a fixed clock or that F24 (this helper's own, left by a killed run), refuses the start.
  */
@@ -185,7 +185,7 @@ export function clockConfig(initialTime: string | null, cheatKey = false): void 
   }
   if (cheatKey) {
     text = withCheatKey(text)
-    changes.push('Toggle All Cheats on F24, no other hotkey or NDS binding')
+    changes.push('Toggle All Cheats on F24, no other hotkey, NDS or GBA binding')
   }
   let asideSha: string | null = null
   if (fs.existsSync(target)) {
@@ -215,11 +215,13 @@ function withCheatKey(text: string): string {
   c.AcceptBackgroundInputControllerOnly = false
   for (const name of Object.keys(c.HotkeyBindings)) c.HotkeyBindings[name] = ''
   c.HotkeyBindings['Toggle All Cheats'] = 'F24'
-  for (const bindings of [c.AllTrollers['NDS Controller'], c.AllTrollersAutoFire['NDS Controller']]) {
-    for (const button of Object.keys(bindings)) bindings[button] = ''
-  }
-  for (const axis of Object.values<Json>(c.AllTrollersAnalog['NDS Controller'])) {
-    axis.Value = axis.ButtonBindPositive = axis.ButtonBindNegative = ''
+  for (const controller of ['NDS Controller', 'GBA Controller']) {
+    for (const bindings of [c.AllTrollers[controller], c.AllTrollersAutoFire[controller]]) {
+      for (const button of Object.keys(bindings)) bindings[button] = ''
+    }
+    for (const axis of Object.values<Json>(c.AllTrollersAnalog[controller])) {
+      axis.Value = axis.ButtonBindPositive = axis.ButtonBindNegative = ''
+    }
   }
   return JSON.stringify(c, null, 2)
 }
@@ -284,7 +286,7 @@ export async function launchHgss(admin: Page, handle: string, { clock = false, c
 }
 
 export type WildForm = {
-  phase: string; target?: 'PhaseTarget' | 'ShinyTarget' | 'NoTarget'; mode?: 'Run' | 'Spin' | 'Headbutt'
+  phase: string; target?: 'PhaseTarget' | 'ShinyTarget' | 'NoTarget'; mode?: 'Run' | 'Spin' | 'Headbutt' | 'FishOldRod' | 'FishGoodRod' | 'FishSuperRod'
   xRange?: number; yRange?: number; train?: { type: 'Standard' | 'Switch'; targetLevel: number }
 }
 

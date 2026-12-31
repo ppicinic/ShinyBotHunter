@@ -40,7 +40,8 @@ namespace ShinyBotHunter.Games.Hgss
                 HasHeadbuttTrees: true,
                 HasWildRunChecks: false,
                 HasHuntPlans: true,
-                HasPhoneStones: true),
+                HasPhoneStones: true,
+                HasFishing: true),
             revisions: [0],
             Addresses,
             new Gen4PokemonParser(metadata),
@@ -76,6 +77,9 @@ namespace ShinyBotHunter.Games.Hgss
             },
             createHeadbuttEncounter: (bot, loggers) => new HgssHeadbuttEncounterEvent(bot, loggers.CreateLogger<HgssHeadbuttEncounterEvent>()),
             readTrainerId: HgssSession.ReadTrainerIdAsync,
-            isTrainerChallenge: s => HgssFieldScript.IsTrainerChallenge(s, Table));
+            isTrainerChallenge: s => HgssFieldScript.IsTrainerChallenge(s, Table),
+            createFishingEncounter: (bot, rod, loggers) => new HgssFishingEncounterEvent(bot, rod, loggers.CreateLogger<HgssFishingEncounterEvent>()),
+            readRodsInBag: HgssSession.ReadRodsInBagAsync,
+            readWalkCapability: (bot, party, sinceStart, logger, ct) => HgssFieldMove.ReadCapabilityAsync(party, new HgssSession(bot), sinceStart, logger, ct));
     }
 }

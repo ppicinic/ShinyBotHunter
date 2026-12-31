@@ -1,11 +1,12 @@
-import type { Anchor, LocationOption, MilestoneAnchor, Modality, PhaseInfo, StaticLocation, TreeChoice, TreeOption } from '../../types/api'
+import type { Anchor, EncounterType, LocationOption, MilestoneAnchor, Modality, PhaseInfo, StaticLocation, TreeChoice, TreeOption } from '../../types/api'
 import { BUTTON, INPUT, SELECT } from './MilestoneSelectSection'
-import type { useMilestoneAnchor } from './useMilestoneAnchor'
+import { NO_FISHING_SPOT, type useMilestoneAnchor } from './useMilestoneAnchor'
 
-// Matches BotService.HowHunted's wording, so the editor, Bot Control and the backend log read the same: a headbutt milestone
+// Matches WildStart.HowHunted's wording, so the editor, Bot Control and the backend log read the same: a headbutt milestone
 // is headbutted from its anchor whatever the range.
-export function anchorHunt(anchor: Anchor, modality: Modality | null): string {
+export function anchorHunt(anchor: Anchor, modality: Modality | null, fishing: EncounterType | undefined): string {
   if (modality === 'Headbutt') return 'headbutt'
+  if (fishing && modality) return `fish with the ${modality.replace('Rod', ' Rod')}`
   if (anchor.xRange > 0) return `run left-right ±${anchor.xRange}`
   if (anchor.yRange > 0) return `run up-down ±${anchor.yRange}`
   return 'spin'
@@ -13,13 +14,18 @@ export function anchorHunt(anchor: Anchor, modality: Modality | null): string {
 
 const tile = (a: Anchor): string => `map ${a.map} (${a.x}, ${a.y})`
 
-export function anchorLines(set: MilestoneAnchor | null, generated: Anchor | null, modality: Modality | null): string[] {
+export function anchorLines(set: MilestoneAnchor | null, location: LocationOption | undefined, fishing: EncounterType | undefined): string[] {
+  const modality = location?.modality ?? null
+  const generated = location?.anchor
+    ? `${tile(location.anchor)}, ${fishing ? `facing ${location.facing}, ` : ''}${anchorHunt(location.anchor, modality, fishing)}`
+    : null
   if (set) {
-    const lines = [`Anchor: ${tile(set.anchor)}, facing ${set.facing}, ${anchorHunt(set.anchor, modality)}, set on this milestone`]
-    if (generated) lines.push(`Generated: ${tile(generated)}, ${anchorHunt(generated, modality)} (not used while one is set)`)
+    const lines = [`Anchor: ${tile(set.anchor)}, facing ${set.facing}, ${anchorHunt(set.anchor, modality, fishing)}, set on this milestone`]
+    if (generated) lines.push(`Generated: ${generated} (not used while one is set)`)
     return lines
   }
-  return [generated ? `Anchor: ${tile(generated)}, ${anchorHunt(generated, modality)}, generated` : 'No anchor: hunted where the bot stands']
+  if (generated) return [`Anchor: ${generated}, generated`]
+  return [fishing ? NO_FISHING_SPOT : 'No anchor: hunted where the bot stands']
 }
 
 // The Anchor section's one line at a static location; the tile is the encounter's, from the game data.
@@ -64,7 +70,7 @@ export function MilestoneAnchorSection({ anchor, form, location, staticAt, isNew
 }): JSX.Element {
   const {
     setAnchorBot, anchorHow, setAnchorHow, anchorRange, setAnchorRange, anchoring, treeList, anchorMsg,
-    handleAnchor, handleTree, gameBots, botChoice, headbutt, chosenHere, unlisted
+    handleAnchor, handleTree, gameBots, botChoice, headbutt, fishing, chosenHere, unlisted
   } = anchor
   return (
     <>
@@ -102,7 +108,7 @@ export function MilestoneAnchorSection({ anchor, form, location, staticAt, isNew
               ))}
             </div>
           ) : (
-            anchorLines(form.anchor ?? null, location?.anchor ?? null, location?.modality ?? null).map((line, i) => (
+            anchorLines(form.anchor ?? null, location, fishing).map((line, i) => (
               <p key={line} className={`text-xs ${i === 0 ? 'text-slate-300' : 'text-slate-500'}`}>{line}</p>
             ))
           )}
@@ -116,7 +122,7 @@ export function MilestoneAnchorSection({ anchor, form, location, staticAt, isNew
                 ))}
               </select>
             </label>
-            {!headbutt && (
+            {!headbutt && !fishing && (
               <>
                 {([['leftRight', 'Run left-right'], ['upDown', 'Run up-down'], ['spin', 'Spin']] as const).map(([how, label]) => (
                   <label key={how} className="flex items-center gap-1 text-xs text-slate-300">
@@ -141,6 +147,10 @@ export function MilestoneAnchorSection({ anchor, form, location, staticAt, isNew
                     className={`w-14 ${INPUT}`}
                   />
                 </label>
+              </>
+            )}
+            {!headbutt && (
+              <>
                 <button
                   onClick={() => void handleAnchor(Number(botChoice), !!location?.anchor)}
                   disabled={botChoice === '' || anchoring || saving}
@@ -192,7 +202,7 @@ export function MilestoneAnchorSection({ anchor, form, location, staticAt, isNew
               </tbody>
             </table>
           )}
-          <p className={`text-xs ${anchorMsg?.isError ? 'text-red-400' : 'text-slate-500'}`}>{anchorMsg?.msg ?? (headbutt ? TREE_HINT : ANCHOR_HINT)}</p>
+          <p className={`text-xs ${anchorMsg?.isError ? 'text-red-400' : 'text-slate-500'}`}>{anchorMsg?.msg ?? (headbutt ? TREE_HINT : fishing ? `Stand the bot facing the water. ${ANCHOR_HINT}` : ANCHOR_HINT)}</p>
         </div>
       )}
     </>
