@@ -151,7 +151,7 @@ Failed on keyboard focus, not on the code: `hgss-wild-catch-resume:menu-open` an
 
 The three cheat scenarios sent the cheat key through EmuHawk's key pipe ([decision](../decisions/global.md#three-hgss-and-rs-scenarios-send-the-cheat-key-through-the-pipe-too)). The other fishing scenarios and the fishing on SoulSilver were not run again after the rebase.
 
-**After the Cut check and the greyed labels (#1541).** One run on `6eaf9c12`, 2026-12-30, all three passed: `hgss-fishing` (the Start read "Cut is available" from the save's party and badge, then five battles), `hgss-fishing-refusals` (the new labels and the new "no path" sentence at Route 47) and `hgss-nav-cut` (the tree cut, and gone round without the badge). `hgss-headbutt-greyed`, `rs-wild-refusals`, `rs-wild-sapphire` and `rs-wild-ruby` check the same labels and were not run again.
+**After the Cut check and the greyed labels (#1541).** One run on `6eaf9c12`, 2026-12-30, all three passed: `hgss-fishing` (the Start read "Cut is available" from the save's party and badge, then five battles), `hgss-fishing-refusals` (the new labels and the new "no path" sentence at Route 47) and `hgss-nav-cut` (the tree cut, walked through while gone, and a way round planned without the badge). `hgss-headbutt-greyed`, `rs-wild-refusals`, `rs-wild-sapphire` and `rs-wild-ruby` check the same labels and were not run again.
 
 Not run: the other scenarios `qa.ps1 select` names for this change (battles, catching, speed, trainers, walks, static hunts, phone stones, rates, Jirachi), whose code the feature did not change.
 
