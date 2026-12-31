@@ -63,19 +63,19 @@ One research round before the battle, level-up and nurse plans are approved, wit
 
 ### Tasks
 
-In this order, one build at a time.
+Epic #1548. In this order, one build at a time.
 
 | Task | What | Satisfies | Main files | Depends on |
 |---|---|---|---|---|
-| T1 | The state reader tells the battle's screens, the evolution scene, the field script (its id, both contexts) and the printer apart | FR-2 | `DpptPointerService.cs`, `DpptStateReader.cs` | none |
-| T2 | The battle state from the battlers and the party, the learner and the offered move | FR-3 | `DpptBattleReader.cs` (new), `DpptPointerService.cs` | T1 |
-| T3 | Level-up, move learning and evolution | FR-6, FR-7 | `DpptLevelUp.cs` (new) | T2 |
-| T4 | The fight: Standard, Switch, the faint, the stops in a battle | FR-4, FR-5, FR-11, FR-14 | `DpptBattleEvent.cs`, the switch macros in `Macro/Configs/DP` and `Pt` | T3 |
-| T5 | The heal trip, the nurse, poison and a trainer on a walk, no route | FR-8, FR-9, FR-10, FR-11 | `DpptNavigatorEvent.cs`, `DpptFieldScript.cs` (new) | T1 |
-| T6 | Poison and a trainer in the Spin and Run hunts | FR-10, FR-11 | `RunEncounterEvent.cs`, `GameProfile.cs`, `DpptProfile.cs` | T5 |
-| T7 | Training switched on, Pickup's own reason, the warning on the Run form | FR-1 | `DpptProfile.cs`, `WildStart.cs`, `BotService.cs`, `BotController.cs`, the dashboard's Run form | T4, T6 |
-| T8 | The QA scenarios, their cheats and saves | the QA column | `ShinyBotHunter.Qa/`, `Scripts/qa.ps1`, `docs/specs/qa-automation.md` | T7 |
-| T9 | The guide, the architecture doc, the game session spec, the wild hunt specs' stop on poison | FR-13 | `docs/` | T7 |
+| T1 (#1549) | The state reader tells the battle's screens, the evolution scene, the field script (its id, both contexts) and the printer apart | FR-2 | `DpptPointerService.cs`, `DpptStateReader.cs` | none |
+| T2 (#1550) | The battle state from the battlers and the party, the learner and the offered move | FR-3 | `DpptBattleReader.cs` (new), `DpptPointerService.cs` | T1 |
+| T3 (#1551) | Level-up, move learning and evolution | FR-6, FR-7 | `DpptLevelUp.cs` (new) | T2 |
+| T4 (#1552) | The fight: Standard, Switch, the faint, the stops in a battle | FR-4, FR-5, FR-11, FR-14 | `DpptBattleEvent.cs`, the switch macros in `Macro/Configs/DP` and `Pt` | T3 |
+| T5 (#1553) | The heal trip, the nurse, poison and a trainer on a walk, no route | FR-8, FR-9, FR-10, FR-11 | `DpptNavigatorEvent.cs`, `DpptFieldScript.cs` (new) | T1 |
+| T6 (#1554) | Poison and a trainer in the Spin and Run hunts | FR-10, FR-11 | `RunEncounterEvent.cs`, `GameProfile.cs`, `DpptProfile.cs` | T5 |
+| T7 (#1555) | Training switched on, Pickup's own reason, the warning on the Run form | FR-1 | `DpptProfile.cs`, `WildStart.cs`, `BotService.cs`, `BotController.cs`, the dashboard's Run form | T4, T6 |
+| T8 (#1556) | The QA scenarios, their cheats and saves | the QA column | `ShinyBotHunter.Qa/`, `Scripts/qa.ps1`, `docs/specs/qa-automation.md` | T7 |
+| T9 (#1557) | The guide, the architecture doc, the game session spec, the wild hunt specs' stop on poison | FR-13 | `docs/` | T7 |
 
 Emulator QA runs once, on the feature branch tip, through the Emulator gate.
 
