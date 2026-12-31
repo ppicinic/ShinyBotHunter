@@ -1,7 +1,7 @@
 # Spec: wild shiny hunting in Platinum
 
 Status: Approved by the owner on 2026-12-30 ("Build it"). Implemented on 2026-12-30 (epic #1517). See "Evidence", "What diverged" and "Not verified".
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 Owner: Phil
 Related: [research: the Platinum spike](../research/pt-wild-hunt.md) (the source for every Platinum value here), the [Diamond and Pearl spec](dp-wild-hunt.md) and [research](../research/dp-wild-hunt.md) on `main` (merged with PR #1512, `202149f8`), [research: the starter hunt](../research/dppt-starter.md). Follow-up epic: #28 (pathfinder gaps).
 
@@ -51,9 +51,9 @@ Found by the QA run of 2026-12-30 (#1536), and the same on Diamond and Pearl in 
 
 ## Accepted limits
 
-The Diamond and Pearl spec's non-goals and stops, unchanged: no fighting or training; the operator catches; no surfing or fishing hunts; no swarms, Poké Radar or GBA slot; no HMs or story flags in routes; places behind HMs get no anchor and the hunt starts where the player stands (#28); the bot stops on a trainer's challenge, a Repel running out, poison, a failed escape or a double battle. The follow-up saves are the same list, once for each game (`D:\Code\_spike_notes\dp-wild-followup-saves.md`).
+The Diamond and Pearl spec's non-goals and stops, unchanged: no fighting or training; the operator catches; no surfing or fishing hunts; no swarms, Poké Radar or GBA slot; no HMs or story flags in routes; places behind HMs get no anchor and the hunt starts where the player stands (#28); the bot stops on a trainer's challenge, a Repel running out, poison, a failed escape or a double battle. The follow-up saves are the same list, once for each game (`D:\Code\_spike_notes\dp-wild-followup-saves.md`). **Corrected 2026-12-31 (epic #1548, [DPPt training](dppt-training.md)):** the bot fights and trains, passes the poison message, and stops at a trainer's challenge with a message of its own; a Repel running out, a failed escape and a double battle still stop it.
 
-Not seen on either game: a failed escape, a trainer's challenge, a double battle, poison, caves, surfing, very tall grass, Keen Eye or Intimidate at work, a player on the Bicycle (the Platinum save has none; in Platinum's source B on the Bicycle changes gear, so a B pressed after the battle might).
+Not seen on either game: a failed escape, a trainer's challenge, a double battle, poison, caves, surfing, very tall grass, Keen Eye or Intimidate at work, a player on the Bicycle (the Platinum save has none; in Platinum's source B on the Bicycle changes gear, so a B pressed after the battle might). **Corrected 2026-12-31 (epic #1548, [DPPt training](dppt-training.md)):** the training research saw the game's side of a failed escape, a trainer's challenge, poison and battles in a cave.
 
 Specific to Platinum:
 
