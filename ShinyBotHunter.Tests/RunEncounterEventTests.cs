@@ -5,6 +5,7 @@ using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.Emulators;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
+using ShinyBotHunter.Games.Dppt;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Games.Rs;
 using ShinyBotHunter.Pathfinding;
@@ -680,6 +681,83 @@ namespace ShinyBotHunter.Tests
             ScriptedReader reader = new(Free, Free, trainer ? TrainerChallenge : Battle);
 
             Assert.Empty(await RunTold(HgssBot(10, 20, profile: Telling), reader, Encountering(10, 20), EventState.BattleStart));
+        }
+
+        private static (FakeBot Bot, List<(string Macro, GameSnapshot At)> Presses) DpptBot(GameFlavor flavor, params GameSnapshot[][] stages)
+        {
+            DpptPointerService table = flavor == GameFlavor.Pt ? DpptPointerService.Pt : DpptPointerService.Dp;
+            PokemonMetadataService metadata = new(null!);
+            MapService maps = new(new Dictionary<int, Map>());
+            GameProfile dppt = flavor == GameFlavor.Pt ? DpptProfile.CreatePt(metadata, maps) : DpptProfile.CreateDp(metadata, maps);
+            FakeMemoryClient memory = new();
+            memory.Place((uint)table.MapAndTileOffset + 8, [.. BitConverter.GetBytes(10), .. BitConverter.GetBytes(20)]);
+            Queue<GameSnapshot>[] queues = [.. stages.Select(stage => new Queue<GameSnapshot>(stage))];
+            List<(string Macro, GameSnapshot At)> presses = [];
+            GameSnapshot last = default;
+            FakeBot bot = new(Task.CompletedTask, new GameProfile(dppt.Flavor, dppt.Capabilities, [0], (_, _) => table, dppt.Parser,
+                dppt.BattleParser, dppt.CreateOverworldReader, dppt.Maps, dppt.Graph, dppt.Pathfinding, dppt.CreateStateReader, dppt.CreateBattleEvent, dppt.SaveGame,
+                createNavigatorEvent: dppt.CreateNavigatorEvent, createStarterHuntSteps: dppt.CreateStarterHuntSteps, rateInputs: dppt.RateInputs,
+                isRepelMessage: dppt.IsRepelMessage, closeRepelMessage: dppt.CloseRepelMessage, isTrainerChallenge: dppt.IsTrainerChallenge) { TellsSeekStops = true })
+            {
+                Overworld = new DpptOverworldReader(memory, table),
+                Pressed = macro => presses.Add((macro, last)),
+            };
+            bot.State = new FuncReader(() =>
+            {
+                Queue<GameSnapshot> stage = queues[presses.Count];
+                return last = stage.Count > 1 ? stage.Dequeue() : stage.Peek();
+            });
+            return (bot, presses);
+        }
+
+        private static string[] DpptRunMacro(FakeBot bot)
+        {
+            uint y = ((DpptPointerService)bot.Addresses).RunWatchY;
+            return [$"RP:M.Up.18.{y}:H.B.1;M.Down.22.{y}", "clear"];
+        }
+
+        private static readonly GameSnapshot PoisonPrinting = new(GameScreen.FieldTask, null, 2003, null, null, 0x0203A2F1, TextPrinter: 0);
+        private static readonly GameSnapshot PoisonArrow = PoisonPrinting with { TextPrinter = 2, TextCursor = 1 };
+        private static readonly GameSnapshot PoisonClosing = PoisonPrinting with { TextPrinter = null };
+
+        [Theory]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public async Task DpptRun_PoisonMessage_ClosedWithOneAAndTheRunResumes(GameFlavor flavor)
+        {
+            var (bot, presses) = DpptBot(flavor, [Free, Free, PoisonPrinting, PoisonPrinting, PoisonArrow], [PoisonClosing, Free, Free, Battle]);
+
+            Assert.Empty(await RunTold(bot, bot.State, Encountering(10, 20), EventState.BattleStart));
+
+            Assert.Equal([("H.A.4", PoisonArrow)], presses);
+            Assert.Equal([.. DpptRunMacro(bot), .. DpptRunMacro(bot)], bot.Macros);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public async Task DpptRun_PoisonMessageAtTheGuard_ClosedThenTheLineRuns(GameFlavor flavor)
+        {
+            var (bot, presses) = DpptBot(flavor, [PoisonPrinting, PoisonArrow], [PoisonClosing, Free, Free, Battle]);
+
+            Assert.Empty(await RunTold(bot, bot.State, Encountering(10, 20), EventState.BattleStart));
+
+            Assert.Equal([("H.A.4", PoisonArrow)], presses);
+            Assert.Equal(DpptRunMacro(bot), bot.Macros);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP)]
+        [InlineData(GameFlavor.Pt)]
+        public async Task DpptRun_PoisonMessageDoesNotClose_ToldOnce(GameFlavor flavor)
+        {
+            var (bot, presses) = DpptBot(flavor, [Free, Free, PoisonArrow], [PoisonArrow], [PoisonArrow]);
+
+            List<string> told = await RunTold(bot, bot.State, Encountering(10, 20), EventState.Waiting);
+
+            Assert.Equal(["fake.nds: the hunt stopped. The player cannot walk yet: a menu or a message is probably open. Close it, walk back to the hunting spot if the player has left it, then press Resume."], told);
+            Assert.Equal([("H.A.4", PoisonArrow), ("H.A.4", PoisonArrow)], presses);
+            Assert.Equal(DpptRunMacro(bot), bot.Macros);
         }
 
         [Fact]
