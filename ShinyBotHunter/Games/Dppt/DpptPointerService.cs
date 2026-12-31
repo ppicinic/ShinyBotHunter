@@ -31,6 +31,7 @@ namespace ShinyBotHunter.Games.Dppt
             TextPrinterStateOffset = 0x24,
             MoveListMenuByte = 3,
             SummaryCursorOffset = 0x68D,
+            BottomScreenOffset = 0x69F,
         };
 
         public static readonly DpptPointerService Pt = new()
@@ -59,6 +60,7 @@ namespace ShinyBotHunter.Games.Dppt
             TextPrinterStateOffset = 0x28,
             MoveListMenuByte = 4,
             SummaryCursorOffset = 0x6A5,
+            BottomScreenOffset = 0x68B,
         };
 
         // Save base B, top app, save data a fixed distance on; moves each boot; root; observed Diamond and Platinum
@@ -118,8 +120,10 @@ namespace ShinyBotHunter.Games.Dppt
         // Battle menu byte, 1 at FIGHT/BAG/POKeMON/RUN; hops from FieldSystem; no symbol; observed Diamond, Pearl and Platinum
         public int[] BattleMenuHops { get; } = [0x00, 0x04, 0x1C, 0x30, 0x00];
 
-        // The battle menu byte with the move list up; curCommandState; value; observed Diamond, Pearl and Platinum
+        // The battle menu byte with the move list up; curCommandState; value; and the bottom screen's menu number (s8), from [BS + 0x19C]; activeMenuConfigIndex; offset; observed Diamond, Pearl and Platinum
         public byte MoveListMenuByte { get; private init; }
+
+        public int BottomScreenOffset { get; private init; }
 
         // The cursor (u8) of the evolution's forget list, from the summary app's work; no symbol; offset; observed Diamond and Platinum
         public int SummaryCursorOffset { get; private init; }
