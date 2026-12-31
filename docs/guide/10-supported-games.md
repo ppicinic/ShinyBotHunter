@@ -1,4 +1,4 @@
-<!-- Derived from: ShinyBotHunter/GameIdentity/RomInfoService.cs (GameCodes, TestedRevisions), ShinyBotHunter/Games/Hgss/HgssProfile.cs, ShinyBotHunter/Games/Rs/RsProfile.cs and ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, revisions, rates), ShinyBotHunter/Games/GameCapabilities.cs, ShinyBotHunter/BotControl/EventRegistry.cs (All: each action and the capability it needs), ShinyBotHunter/Games/Rs/WishmakerJirachiEvent.cs (Roms), ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), docs/guide/01-install.md (Where do the game files go?), docs/guide/03-dashboard.md (What each action asks for, From the game's data, Watch the counts), docs/guide/05-discord.md (What does the bot post in Discord?, How do I answer a new-move question?), docs/guide/04-hunts/01-wild-encounter.md, 07-static-encounter.md (tested on HeartGold), 08-rs-wild-encounter.md (What does your save need?, What is still off, the anchor, Spin and Run, When it heals, When a trainer is on the way), 11-dp-wild-encounter.md (What do you need before you start?, What does not work yet?, Hunt from an anchor, The hunt stopped while looking for a battle), 01-wild-encounter.md (What does your save need?, Where the hunt starts: the anchor, Which actions can be steps, What happens in each encounter?, Fish with a rod), docs/specs/fishing-encounter.md (Evidence: which rods ran on which game), docs/guide/07-when-something-goes-wrong.md (the Navigator stops), ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs (the Cut read, the poison, Repel and sign outcomes of a segment), ShinyBotHunter/Games/Hgss/HgssPoisonWatch.cs (ClearPoisonScriptAsync), ShinyBotHunter/Games/Rs/RsNavigatorEvent.cs (the route search with flags, CloseRepelMessageAsync), ShinyBotHunter/Games/Dppt/DpptProfile.cs (closeRepelMessage), ShinyBotHunter/Pathfinding/Capability.cs -->
+<!-- Derived from: ShinyBotHunter/GameIdentity/RomInfoService.cs (GameCodes, TestedRevisions), ShinyBotHunter/Games/Hgss/HgssProfile.cs, ShinyBotHunter/Games/Rs/RsProfile.cs and ShinyBotHunter/Games/Dppt/DpptProfile.cs (capabilities, revisions, rates), ShinyBotHunter/Games/GameCapabilities.cs, ShinyBotHunter/BotControl/EventRegistry.cs (All: each action and the capability it needs), ShinyBotHunter/Games/Rs/WishmakerJirachiEvent.cs (Roms), ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), docs/guide/01-install.md (Where do the game files go?), docs/guide/03-dashboard.md (What each action asks for, From the game's data, Watch the counts), docs/guide/05-discord.md (What does the bot post in Discord?, How do I answer a new-move question?), docs/guide/04-hunts/01-wild-encounter.md, 07-static-encounter.md (tested on HeartGold), 08-rs-wild-encounter.md (What does your save need?, What is still off, the anchor, Spin and Run, When it heals, When a trainer is on the way), 11-dp-wild-encounter.md (What do you need before you start?, Training, What does not work yet?, Hunt from an anchor, The hunt stopped while looking for a battle), 01-wild-encounter.md (What does your save need?, Where the hunt starts: the anchor, Which actions can be steps, What happens in each encounter?, Fish with a rod), docs/specs/fishing-encounter.md (Evidence: which rods ran on which game), docs/guide/07-when-something-goes-wrong.md (the Navigator stops), ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs (the Cut read, the poison, Repel and sign outcomes of a segment), ShinyBotHunter/Games/Hgss/HgssPoisonWatch.cs (ClearPoisonScriptAsync), ShinyBotHunter/Games/Rs/RsNavigatorEvent.cs (the route search with flags, CloseRepelMessageAsync), ShinyBotHunter/Games/Dppt/DpptProfile.cs (isRepelMessage, closeRepelMessage), ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs (the heal, the poison message), ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs (TrainAsync), ShinyBotHunter/Games/Dppt/DpptLevelUp.cs (AskMoveAsync), docs/research/dppt-training.md (Caves), ShinyBotHunter/Pathfinding/Capability.cs -->
 # Supported games and features
 
 Part of the [ShinyBotHunter guide](README.md)
@@ -28,7 +28,7 @@ With any other revision the emulator does not open; see [Where do the game files
 | Hunt | HeartGold, SoulSilver | Ruby, Sapphire | Diamond, Pearl | Platinum | Notes |
 |---|:-:|:-:|:-:|:-:|---|
 | [Shiny Starter Hunt](03-dashboard.md#start-a-hunt-that-launches-its-own-emulators) | ✅ | ✅ | ✅ | ✅ | One page per game: [HeartGold and SoulSilver](04-hunts/02-hgss-starter.md), [Ruby and Sapphire](04-hunts/03-rs-starter.md), [Diamond, Pearl and Platinum](04-hunts/09-dppt-starter.md). |
-| Wild Encounter, in grass and caves | ✅ | ✅ | ✅ | ✅ | [HeartGold and SoulSilver](04-hunts/01-wild-encounter.md), [Ruby and Sapphire](04-hunts/08-rs-wild-encounter.md), [Diamond, Pearl and Platinum](04-hunts/11-dp-wild-encounter.md). Caves are untested on Ruby, Sapphire, Diamond, Pearl and Platinum. |
+| Wild Encounter, in grass and caves | ✅ | ✅ | ✅ | ✅ | [HeartGold and SoulSilver](04-hunts/01-wild-encounter.md), [Ruby and Sapphire](04-hunts/08-rs-wild-encounter.md), [Diamond, Pearl and Platinum](04-hunts/11-dp-wild-encounter.md). Caves are untested on Ruby and Sapphire. On Diamond, Pearl and Platinum battles in one cave were tried by hand; a whole hunt by the bot there was not. |
 | [Wild Encounter, by fishing](04-hunts/01-wild-encounter.md#fish-with-a-rod) | ✅ | ❌ | ❌ | ❌ | With the Old, Good or Super Rod. The Good and Super Rods are tested on HeartGold; on SoulSilver only the Old Rod is. In the other games a milestone at a rod place reads `(no hunt yet)`. |
 | Wild Encounter, by surfing or Rock Smash | ❌ | ❌ | ❌ | ❌ | A milestone at such a place reads `(no hunt yet)`. |
 | Wild Encounter, by Headbutt | ✅ | N/A | N/A | N/A | |
@@ -48,8 +48,8 @@ With any other revision the emulator does not open; see [Where do the game files
 | Walk back and forth (Run) | ✅ | ✅ | ✅ | ✅ | |
 | Walk to the milestone's anchor first | ✅ | ✅ | ✅ | ✅ | An anchor comes with 24 of the 46 grass and cave places of Ruby and Sapphire, 45 of the 86 of Diamond and Pearl, and 45 of the 90 of Platinum. You can set your own on any. |
 | Stop at a shiny for you to catch, then save and record the catch | ✅ | ✅ | ✅ | ✅ | |
-| Train a Pokémon (Train Type Standard or Switch) | ✅ | ✅ | ❌ | ❌ | On Ruby and Sapphire, a US ROM only. |
-| Walk to a Pokémon Center to heal | ✅ | ✅ | ❌ | ❌ | Only when training. |
+| Train a Pokémon (Train Type Standard or Switch) | ✅ | ✅ | ✅ | ✅ | On Ruby and Sapphire, a US ROM only. |
+| Walk to a Pokémon Center to heal | ✅ | ✅ | ✅ | ✅ | Only when training. |
 | Take Pickup items | ✅ | ✅ | ❌ | ❌ | Only when training. |
 
 ## Where can the bot walk by itself?
@@ -87,7 +87,7 @@ A message in the field stops your character. Where the bot does not close it, th
 |---|:-:|:-:|:-:|:-:|---|
 | The Repel message, on a Run hunt | ✅ | ✅ | ❌ | ❌ | On Ruby and Sapphire, a US ROM only. On Diamond, Pearl and Platinum use a Repel with Spin only. |
 | The Repel message, on a walk | ✅ | ❌ | ❌ | ❌ | |
-| The poison message, on a walk | ✅ | ❌ | ❌ | ❌ | The message that a poisoned Pokémon survived. |
+| The poison message, on a walk | ✅ | ❌ | ✅ | ✅ | The message that a poisoned Pokémon survived. On Diamond, Pearl and Platinum the bot closes it on a Run hunt too. |
 | A town or route sign, on a walk | ✅ | ❌ | ❌ | ❌ | |
 
 ## What do the dashboard and Discord show for each game?
@@ -99,6 +99,6 @@ A message in the field stops your character. Where the bot does not close it, th
 | Milestones for the Hoenn Sound and Sinnoh Sound | ✅ | N/A | N/A | N/A | |
 | [Each Pokémon's share of the encounters, on the counts window](03-dashboard.md#watch-the-counts) | ✅ | ✅ | ✅ | ✅ | |
 | [Discord shiny alert](05-discord.md#how-do-i-read-a-shiny-alert) | ✅ | ✅ | ✅ | ✅ | |
-| [Discord new-move question](05-discord.md#how-do-i-answer-a-new-move-question) | ✅ | ✅ | ❌ | ❌ | Asked only while training. |
+| [Discord new-move question](05-discord.md#how-do-i-answer-a-new-move-question) | ✅ | ✅ | ✅ | ✅ | Asked only while training. |
 
 Next: [Back to the guide](README.md)
