@@ -62,7 +62,7 @@ namespace ShinyBotHunter.Tests
             var shared = new GameCapabilities(
                 HasOverworldNavigation: true,
                 HasWildEncounters: true,
-                HasTraining: false,
+                HasTraining: true,
                 HasEggs: false,
                 CanReadBoxes: true,
                 HasSoftResetStarterHunt: true,
@@ -97,10 +97,8 @@ namespace ShinyBotHunter.Tests
                 Assert.NotNull(profile.SaveGame);
                 Assert.NotNull(profile.Rates);
                 Assert.True(profile.TellsSeekStops);
-                Assert.All(new object?[] { profile.SeekLockHandOff, profile.WildStartRefusal, profile.IsPickupMember, profile.CreatePickupVisit }, Assert.Null);
+                Assert.All(new object?[] { profile.SeekLockHandOff, profile.TrainingRefusal, profile.WildStartRefusal, profile.IsPickupMember, profile.CreatePickupVisit }, Assert.Null);
             }
-            Assert.Equal("Diamond and Pearl have no training yet.", dp.TrainingRefusal!(DpptPointerService.Dp));
-            Assert.Equal("Platinum has no training yet.", pt.TrainingRefusal!(DpptPointerService.Pt));
             Assert.Equal(Constant.MAP_Grass, dp.LandTileKind!(dp.Milestones![RomVersion.Diamond].Single(m => m.Id == "342-land")));
             Assert.Equal(Constant.MAP_CaveFloor, dp.LandTileKind(dp.Milestones[RomVersion.Diamond].Single(m => m.Id == "198-land")));
             Assert.Equal(Constant.MAP_Grass, pt.LandTileKind!(pt.Milestones![RomVersion.Platinum].Single(m => m.Id == "342-land")));

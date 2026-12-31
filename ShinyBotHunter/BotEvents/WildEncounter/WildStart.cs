@@ -36,7 +36,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         {
             GameCapabilities caps = bot.Profile.Capabilities;
             var ruledOut = DisabledByCapabilities(bot.Profile.Flavor, caps, bot.Profile.IsPickupMember is not null);
-            foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("TargetType", args.TargetType), ("TrainType", args.TrainType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
+            foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
             {
                 if (value is not null && ruledOut.TryGetValue(param, out var reasons) && reasons.TryGetValue(value, out var reason))
                 {
@@ -291,17 +291,11 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         {
             RomVersion[] versions = [.. Enum.GetValues<RomVersion>().Where(v => GoalPresets.Flavor(v) == flavor)];
             string games = string.Join(" and ", versions);
-            (string have, string doNotHave) = versions.Length == 1 ? ("has", "does not have") : ("have", "do not have");
+            string have = versions.Length == 1 ? "has" : "have";
             var disabled = new Dictionary<string, Dictionary<string, string>>();
             if (!c.HasHeadbuttTrees)
             {
                 disabled["EncounterType"] = new() { [nameof(EncounterType.Headbutt)] = $"{games} {have} no Headbutt trees." };
-            }
-            if (!c.HasTraining)
-            {
-                string noTraining = $"{games} {have} no training yet.";
-                disabled["TargetType"] = new() { [nameof(TargetType.NoTarget)] = $"No Target needs a train mode, which {games} {doNotHave} yet." };
-                disabled["TrainType"] = new() { [nameof(TrainType.Standard)] = noTraining, [nameof(TrainType.Switch)] = noTraining };
             }
             if (!hasPickup)
             {

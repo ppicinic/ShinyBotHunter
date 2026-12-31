@@ -52,7 +52,7 @@ namespace ShinyBotHunter.Games.Dppt
                 new GameCapabilities(
                     HasOverworldNavigation: true,
                     HasWildEncounters: true,
-                    HasTraining: false,
+                    HasTraining: true,
                     HasEggs: false,
                     CanReadBoxes: true,
                     HasSoftResetStarterHunt: true,
@@ -78,7 +78,6 @@ namespace ShinyBotHunter.Games.Dppt
                     provider.GetRequiredService<ILogger<DpptStarterHuntSteps>>(), CancellationToken.None),
                 createNavigatorEvent: provider => new DpptNavigatorEvent(provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync, table,
                     provider.GetRequiredService<ILogger<DpptNavigatorEvent>>()),
-                trainingRefusal: _ => flavor == GameFlavor.Pt ? "Platinum has no training yet." : "Diamond and Pearl have no training yet.",
                 milestones: milestones,
                 landTileKind: milestone => milestone.HasGrass ? Constant.MAP_Grass : Constant.MAP_CaveFloor,
                 createStarterHuntSteps: (provider, bot, entry, config) => new DpptStarterHuntSteps(bot, table, entry, config,
