@@ -21,8 +21,8 @@ The spike found the three games' battles to be HGSS's battle with other numbers:
 | FR-2 | The state reader tells the battle's screens apart as HGSS's does: the menu, the move list, a script running (with its file), the experience task's prompt states 11, 13, 21, 23 and 34, the battle over, the evolution with its state, its printer and the summary's state and cursor. The numbers that differ by game come from `DpptPointerService` (research, "Diamond and Pearl"). | Reader tests over recorded blocks for each screen, on both tables. |
 | FR-3 | The battle state (the active Pokémon's HP, moves and PP, the wild Pokémon's HP, the party) is read from the battle context's battlers at `ctx + 0x2D40` and from the party, through the pointer chain from the field system. No offset from a heap base. | Parser test over the dumps in the run folder; a QA battle. |
 | FR-4 | **Standard.** At the menu: FIGHT, checked by the menu byte leaving 1; the move the damage calculator picks, checked by the menu byte leaving the move list's value; then the wait for the turn's end. The first touch of a battle is sent 25 frames after the menu first reads, a later turn's 12 frames after. | QA: a battle fought to the faint on each game. |
-| FR-5 | **Switch**, as on HGSS: one macro for the Battler's slot (POKéMON, the Battler's cell, SHIFT, with the measured waits inside it), sent once at the menu and checked by battler 0's personality value being the Battler's. When the menu comes back without the switch, the macro is sent again, three times at most, then the bot flees, as HGSS does. | QA: a switch on each game, with the Battler in slot 2 and in another slot. |
-| FR-6 | **Level-up.** A at state 11 and at 13, each checked by the state leaving it. A move into an open slot needs no press. With four moves the Discord question is asked at state 21, as on HGSS; Keep is the bottom button then the top button at state 34; Forget is the top button, then the move's cell and (32, 172) at state 23. The waits before the buttons are 35 frames at 21 and 62 at 34; a touch is sent again only while the state still reads 21 or 34. | QA: a level-up, a learn into an open slot, a declined move and a replaced move. |
+| FR-5 | **Switch**, as on HGSS: one macro for the Battler's slot (POKéMON, 80 frames, the Battler's cell, 20 frames, SHIFT; the first wait grows with the party and 80 covers six: research, "Round 2"), sent once at the menu and checked by battler 0's personality value being the Battler's. When the menu comes back without the switch, the macro is sent again, three times at most, then the bot flees, as HGSS does. | QA: a switch on each game, with the Battler in slot 2 and in another slot. |
+| FR-6 | **Level-up.** A at state 11 and at 13, each checked by the state leaving it. A move into an open slot needs no press. With four moves the Discord question is asked at state 21, as on HGSS; Keep is the bottom button then the top button at state 34; Forget is the top button, then the move's cell and (32, 172) at state 23. The buttons at 21 and 34 are touched once the bottom screen's menu number reads 14 or 15, and 5 frames on (corrected 2026-12-30: the measured 35 and 62 frames hold on text speed FAST only; research, "Round 2"); a touch is sent again only while the state still reads 21 or 34. | QA: a level-up, a learn into an open slot, a declined move and a replaced move. |
 | FR-7 | **Evolution.** A at each waiting state of the scene (3, 12, 15, 17, 26, 28, 30, 37, 36), sent once the scene's printer reads its arrow state, and checked by the state leaving. At 21 A accepts and B declines; at 35 A. In the list (state 23, summary state 9) Down is pressed until the cursor byte reads the slot, each press checked on the cursor, then A. | QA: an evolution with a declined and with a replaced move, on Diamond and on Platinum. |
 | FR-8 | **The heal trip**, as on HGSS: before an encounter, when the fighter is at a quarter of its HP or less, or has fewer than 3 PP on damaging moves, the bot walks to the nearest Pokémon Center, heals and walks back. At the nurse: A from the free field, A at each arrow (printer state 2), A at the Yes/No wait function, A at the last wait, each checked by the state it leaves. The 17 standard centers share the tile (8, 6) below the nurse. | QA: a heal trip from grass and one from a cave. |
 | FR-9 | **A battle met on a walk** (the heal trip or the walk home) is fled, as on HGSS. | QA: the cave heal trip. |
@@ -59,7 +59,7 @@ Added 2026-12-30, with the go-ahead, from a read of the code on `main` at `3ac98
 
 ### What a check on the emulator settles before a plan rests on it
 
-One research round before the battle, level-up and nurse plans are approved, with the results in the [research doc](../research/dppt-training.md): the learner's party slot (`GET + 0x48`, from the source) and the scene's offered move (`EVO + 0x6C`, from the source); the evolution's printer gate on Diamond and Pearl; the Flee at "Use next Pokémon?" on Diamond and Pearl, its earliest frame, and what a failed one leaves on screen; the nurse's wait functions on Pearl; the prompts on text speed SLOW.
+One research round before the battle, level-up and nurse plans are approved, with the results in the [research doc](../research/dppt-training.md): who learns (`GET + 0x48` is where the game's search for the learner starts, not the learner: seen in round 2) and the scene's offered move (`EVO + 0x6C`, from the source); the evolution's printer gate on Diamond and Pearl; the Flee at "Use next Pokémon?" on Diamond and Pearl, its earliest frame, and what a failed one leaves on screen; the nurse's wait functions on Pearl; the prompts on text speed SLOW.
 
 ### Tasks
 
@@ -92,12 +92,17 @@ Emulator QA runs once, on the feature branch tip, through the Emulator gate.
 
 ## Accepted limits
 
-- Text speed FAST was the only one run. Every wait ends on a state, so a slower speed takes longer and should not break; it is not verified.
+- Text speeds FAST and SLOW were run (round 2); NORMAL was not.
+- Battle Style is always SHIFT (owner, 2026-12-30: "no. battle style is always shift."). Nothing is built or tested for SET.
+- A save that has not met Oreburgh City's guide is walked to the gym by him once; a heal trip he interrupts parks.
 - No double battles, no Safari, no fishing or surfing training.
 - A shiny met while training is treated as the wild hunt treats it: a target parks the hunt at the menu, any other is fought.
 - Struggle (no PP) is not handled: the heal trip leaves at fewer than 3 PP, before it can happen.
 
 ## Not verified by the spike
+
+Round 2 of the research (2026-12-30) has since seen the nurse on Pearl, the evolution's printer gate on Diamond, the Flee at "Use next Pokémon?" on all three games and text speed SLOW. Still open after it: the gate on Pearl, "Use next Pokémon" answered with the top button, B at the animation, a held item, the Bicycle, and the last two lines below.
+
 
 - The nurse's wait functions on Pearl. Its printer and printing function read at Diamond's addresses.
 - The evolution's printer gate on Diamond and Pearl (swept on Platinum; Diamond's timed waits match Platinum's to a few frames).
