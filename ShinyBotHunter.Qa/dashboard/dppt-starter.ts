@@ -508,7 +508,7 @@ const MOVE_LIST: Record<Flavor, number> = { DP: 3, Pt: 4 }
 /**
  * DpptStateReader's classification, ported for the screens the trace needs, from single reads (not one frame): a NULL
  * root is Transitioning; the launched app is the starter choice, the battle (the menu when app state 9, command 5 and menu
- * byte 1; the move list, which DpptStateReader does not name, at menu byte MOVE_LIST) or another; with none, the field map running with a task is FieldTask, without a task and not paused FieldFree,
+ * byte 1; the move list at menu byte MOVE_LIST) or another; with none, the field map running with a task is FieldTask, without a task and not paused FieldFree,
  * each with the save data's tile. NoEmulator while ApiHawk does not answer.
  */
 export async function readScreen(flavor: Flavor): Promise<Screen> {
