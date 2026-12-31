@@ -1,5 +1,5 @@
 import type { Appearance, RecentWindowSetting } from '../../../shared/windowContracts'
-import type { EncounterType, GoalPreset, PhaseInfo, Plan, ResyncChange, RomVersion } from '../types/api'
+import type { Anchor, EncounterType, GoalPreset, PhaseInfo, Plan, ResyncChange, RomVersion } from '../types/api'
 
 // Every request the dashboard makes to the backend, one function per endpoint. Each goes through
 // the main process and returns a Response; the call sites keep their own status and error handling.
@@ -82,6 +82,11 @@ export function getParty(apiUrl: string, pos: number): Promise<Response> {
 export function getPhoneStonesEstimate(apiUrl: string, pos: number, leaf: string, fire: string): Promise<Response> {
   const query = [leaf && `leaf=${leaf}`, fire && `fire=${fire}`].filter(Boolean).join('&')
   return request('GET', `${apiUrl}/api/bot/phoneStonesEstimate/${pos}?${query}`)
+}
+
+export function getCenterWarning(apiUrl: string, pos: number, anchor: Anchor | null): Promise<Response> {
+  const query = anchor ? `?map=${anchor.map}&x=${anchor.x}&y=${anchor.y}` : ''
+  return request('GET', `${apiUrl}/api/bot/centerWarning/${pos}${query}`)
 }
 
 export function startBotAction(apiUrl: string, pos: number, body: Record<string, unknown>): Promise<Response> {

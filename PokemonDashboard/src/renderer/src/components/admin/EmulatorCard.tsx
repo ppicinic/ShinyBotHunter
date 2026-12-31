@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import type { Dispatch } from 'react'
-import type { BotMilestones, EventArgumentOptions, LocationOption, PartySlotInfo, PhoneStonesEstimate, PickerMilestone } from '../../types/api'
+import type { Anchor, BotMilestones, EventArgumentOptions, LocationOption, PartySlotInfo, PhoneStonesEstimate, PickerMilestone } from '../../types/api'
 import { useAppContext } from '../../context/AppContext'
-import { getPhoneStonesEstimate } from '../../services/apiClient'
+import { getCenterWarning, getPhoneStonesEstimate } from '../../services/apiClient'
 import { estimateText, requiredParamsFilled, ROD_ENCOUNTER_TYPES, stonesAsked } from './actionSchema'
 import { ActionParamFields } from './ActionParamFields'
 import type { BotPositionsAction } from './botPositions'
@@ -48,6 +48,30 @@ function PhoneStonesLine({ pos, leaf, fire }: { pos: number; leaf: string; fire:
     }
   }, [apiUrl, pos, leaf, fire])
   return text ? <div data-testid="phone-stones-estimate" className="text-xs text-slate-400">{text}</div> : null
+}
+
+function CenterWarningLine({ pos, anchor }: { pos: number; anchor: Anchor | null }): JSX.Element | null {
+  const { config } = useAppContext()
+  const apiUrl = config?.apiUrl ?? ''
+  const [text, setText] = useState('')
+  useEffect(() => {
+    let dropped = false
+    const load = async (): Promise<void> => {
+      try {
+        const r = await getCenterWarning(apiUrl, pos, anchor)
+        if (!r.ok) throw new Error(`Server returned ${r.status}`)
+        const line = await r.text()
+        if (!dropped) setText(line)
+      } catch (err) {
+        console.error(`Failed to check the way to a Pokémon Center for pos ${pos}:`, err)
+      }
+    }
+    void load()
+    return () => {
+      dropped = true
+    }
+  }, [apiUrl, pos, anchor?.map, anchor?.x, anchor?.y])
+  return text ? <div data-testid="center-warning" className="text-xs text-amber-400">{text}</div> : null
 }
 
 export function EmulatorCard({
@@ -215,6 +239,9 @@ export function EmulatorCard({
                     party={party}
                     onReloadParty={onReloadParty}
                     partyLoading={partyLoading}
+                    trainTypeNote={anchorMilestone && (params['TrainType'] ?? 'None') !== 'None' ? (
+                      <CenterWarningLine key={`${anchorMilestone.name} ${anchorLine(anchorMilestone)}`} pos={pos} anchor={anchorMilestone.anchor} />
+                    ) : undefined}
                   />
                 )}
                 {action.name === 'Phone Stones' && stonesAsked(params) && (
