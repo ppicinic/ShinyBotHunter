@@ -139,6 +139,8 @@ $Scenarios = [ordered]@{
     'dp-train-faint:pt'                          = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-route201.SaveRAM; Discord logged in' }
     'dp-train-trainer'                           = @{ note = 'needs dppt/d-oreburgh-gate.SaveRAM; Discord logged in' }
     'dp-train-trainer:pt'                        = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-oreburgh-gate.SaveRAM; Discord logged in' }
+    'dp-train-form'                              = @{ note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-train-form:pt'                           = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-route201.SaveRAM' }
 }
 
 # Each area: repo paths ('**' crosses folders, '*' does not) and the spec names it selects (-like patterns).
