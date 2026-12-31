@@ -38,4 +38,4 @@ This page lists the bot's versions and says, for each one, whether your encounte
 
 A version needs a migration when it brings a new file under the bot's `ShinyBotHunter\Migrations` folder. [Is your database behind?](08-updating.md#is-your-database-behind) shows how to check which migrations your database has already had.
 
-Next: [Back to the guide](README.md)
+Next: [Supported games and features](10-supported-games.md)

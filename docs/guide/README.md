@@ -26,6 +26,7 @@ This guide is for anyone running ShinyBotHunter on their own Windows PC. Read th
 8. [When something goes wrong](07-when-something-goes-wrong.md): what you see, what it means, and what to do.
 9. [Updating and versions](08-updating.md): the versions the bot is built and tested against, how to update it, and whether your database needs a migration.
 10. [Versions](09-versions.md): the bot's versions and which of them need a database migration.
+11. [Supported games and features](10-supported-games.md): one table of which games and ROM revisions the bot runs, and what it can do in each.
 
 ## Start here
 
