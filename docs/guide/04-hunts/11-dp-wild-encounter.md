@@ -150,7 +150,8 @@ With **Train Type** on Standard or Switch the bot fights the wild Pokémon it is
 - closing the poison message, on a walk and on a Run hunt;
 - the stop at a trainer;
 - a faint, with the Flee that works and the one that fails;
-- a switch, a level-up and an evolution.
+- a switch, a level-up and an evolution;
+- a battle lost in a training hunt.
 
 These have not been tried at all:
 
@@ -159,7 +160,7 @@ These have not been tried at all:
 - Oreburgh City's guide ending the bot's walk;
 - a walk to heal through a cave with more than one floor;
 - the repeated walk to the Pokémon Center with an empty Battler slot;
-- a battle lost in a training hunt, and a nurse that does not heal;
+- a nurse that does not heal;
 - text speed NORMAL, and your character on the Bicycle;
 - places other than Route 201, Sandgem Town, Oreburgh City and Oreburgh Gate 1F.
 
@@ -186,7 +187,7 @@ The bot looks for the Pokémon in your party and boxes, saves the game, and reco
 
 If you did not catch it (it fainted, or you ran), press **Resume** all the same: nothing is recorded as caught, and the hunt goes on.
 
-A shiny you are not hunting for does not stop the bot. Without training it runs from it. With training it fights it, so with **PhaseTarget** a shiny the milestone does not need is knocked out, and with **NoTarget** every shiny is.
+A shiny you are not hunting for does not stop the bot. Without training it runs from it. With training it fights it, except on a walk and once the Target Level is reached, where it runs. So with **PhaseTarget** a shiny the milestone does not need is knocked out, and with **NoTarget** every shiny is.
 
 If the entry offers **Resume** again about 10 s later and Discord says nothing, the battle or one of its screens (the Pokédex page, the nickname question) was still open, or the bot could not read your party and boxes. Close everything until your character can walk, and press **Resume** again.
 
@@ -282,7 +283,7 @@ These start with the game file's name and end with `The hunt is waiting: finish 
 **It means** the game took the touch on RUN, but the battle menu came back, so your Pokémon did not get away. The bot does not try a second time, with training or without. The menu coming back was seen on the three games; the bot's stop was not. The Pokémon is logged, and is not one you are hunting for.
 **Do** finish the battle yourself, and press **Resume**. If it happens often, put a faster Pokémon first.
 
-If your first Pokémon faints in a hunt without training, the bot's B answers no when the game asks whether to use the next one, and the hunt can go on with a fainted Pokémon in front. If your whole party faints, the game takes your character to a Pokémon Center, and the hunt stops with a message from [The hunt stopped while looking for a battle](#the-hunt-stopped-while-looking-for-a-battle). On the walk to an anchor, the bot plans the walk again from there instead. None of this has been seen on the emulator yet. With training, see [When your Pokémon faints](#training) and the next three entries.
+If your first Pokémon faints in a hunt without training, the bot's B answers no when the game asks whether to use the next one, and the hunt can go on with a fainted Pokémon in front. If your whole party faints, the game takes your character to a Pokémon Center, and the hunt stops with a message from [The hunt stopped while looking for a battle](#the-hunt-stopped-while-looking-for-a-battle). On the walk to an anchor, the bot plans the walk again from there instead. The faint and the lost battle were seen in the game by hand, but not with the bot's B pressed through them. With training, see [When your Pokémon faints](#training) and the next three entries.
 
 **You see** `our Pokémon fainted and the one Flee failed: the game shows "Choose a Pokémon".`, ending `The hunt is waiting: send out a Pokémon and finish the battle by hand, then press Resume.`
 **It means** your Pokémon fainted while training, and the game did not let the bot flee.

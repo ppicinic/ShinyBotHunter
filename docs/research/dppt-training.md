@@ -496,6 +496,8 @@ No press is needed after either: each message ends by itself (source: `WaitButto
 
 ### Between the battle and the field
 
+The command that ends a battle differs by game: 42 was read on Diamond where Platinum read 43 and 44 (the spike's `followup.log`, noted while the state reader was built, #1549). The reader names none of them: they read as a turn for about 0.1 s, then the app state says the battle is over.
+
 | | Diamond | Pearl | Platinum |
 |---|---|---|---|
 | App state 13 with no evolution, then 15 | 2 frames | 2 | 2 to 3 |
