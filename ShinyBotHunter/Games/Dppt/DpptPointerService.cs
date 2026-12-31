@@ -19,6 +19,9 @@ namespace ShinyBotHunter.Games.Dppt
             StarterChoiceOverlayId = 64,
             StartMenuTask = 0x020352E5,
             ScriptTask = 0x02038D49,
+            YesNoWait = 0x0203AB01,
+            ButtonWait = 0x0203A4E1,
+            TrainerChallengeScript = 3850,
             MapAndTileOffset = 0xE44C,
             NameScreen = 0x021C5C54,
             NameScreenIgnoresAfterA = 16,
@@ -48,6 +51,9 @@ namespace ShinyBotHunter.Games.Dppt
             StarterChoiceOverlayId = 78,
             StartMenuTask = 0x0203AC45,
             ScriptTask = 0x0203E951,
+            YesNoWait = 0x02040825,
+            ButtonWait = 0x02040205,
+            TrainerChallengeScript = 3928,
             MapAndTileOffset = 0xE274,
             NameScreen = 0x021C0A30,
             NameScreenIgnoresAfterA = 0,
@@ -89,10 +95,16 @@ namespace ShinyBotHunter.Games.Dppt
 
         public uint StarterChoiceOverlayId { get; private init; }
 
-        // The start menu's and the field script's task functions, at task + 0x04; no symbol; values
+        // Task functions at task + 0x04, a script's wait functions at context + 0x04, a trainer's script id (3000 + the number of trainers); no symbol; values; observed Diamond, Pearl and Platinum
         public uint StartMenuTask { get; private init; }
 
         public uint ScriptTask { get; private init; }
+
+        public uint YesNoWait { get; private init; }
+
+        public uint ButtonWait { get; private init; }
+
+        public int TrainerChallengeScript { get; private init; }
 
         // Map (u32), 4 skipped, x and y (i32) in tiles, from Anchor; no symbol; offset; observed Diamond and Platinum
         public int MapAndTileOffset { get; private init; }

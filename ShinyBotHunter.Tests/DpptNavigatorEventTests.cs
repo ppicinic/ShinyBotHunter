@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Newtonsoft.Json;
 using ShinyBotHunter.BotEvents.WildEncounter;
 using ShinyBotHunter.GameIdentity;
 using ShinyBotHunter.Games;
@@ -19,13 +20,18 @@ namespace ShinyBotHunter.Tests
         private const uint PtPositionX = 0x021C5CE4;
         private const int Moving = 0xC000;
         private const int UntilCleared = -1;
-        private const int Route201 = 342, Sandgem = 418, Center = 420, CenterUpstairs = 421, House = 423, HouseUpstairs = 424, CoronetPeak = 211;
+        private const int Route201 = 342, Sandgem = 418, Center = 420, CenterUpstairs = 421, House = 423, HouseUpstairs = 424, CoronetPeak = 211, OreburghGate = 258;
 
         private const string MapCheck = ".34631596.4294908852.";
         private const string ToTheDoor = "M.Right.177.35450736:H.B.1;M.Up.842.35450744.34631596.4294908852.420:H.B.1";
         private const string ToTheEscalator = "M.Left.3.35450736:H.B.1;M.Up.10.35450744:H.B.1;M.Left.1.35450736.34631596.4294908852.421:H.B.1";
         private const string LeftToTheGrass = "M.Left.150.35450736:H.B.1";
         private const string UpToTheGrass = "M.Up.844.35450744:H.B.1";
+        private const string ToTheCounter = "M.Up.6.35450744:H.B.1";
+        private const string A = "H.A.4";
+        private const string FaceUp = "T.Up;W.5";
+        private const uint Printing = 0x0203A2F1, LastWait = 0x0203A4E1;
+        private const int Nurse = 1, Poison = 2003, TrainerOnDp = 3850;
 
         private static readonly (int Map, int X, int Y) Grass = (Route201, 150, 844);
         private static readonly MapService Dp = new(Path.Combine(RepoPaths.AppProject, "Data", "DP"), withEvents: true);
@@ -51,8 +57,11 @@ namespace ShinyBotHunter.Tests
 
         private static Read Locked(int map, int x, int y) => new(new(GameScreen.FieldTask, null, null, null, 0x02038D49, Tile: (map, x, y)));
 
+        private static Read Talk(int map, int x, int y, int script, uint native, uint? cursor = null)
+            => new(Locked(map, x, y).Game with { Script = script, Native = native, TextPrinter = cursor is null ? null : 2, TextCursor = cursor });
+
         // The reads come in stages, one per macro or clear sent so far, each repeating its last read.
-        private sealed class Walk : IGameStateReader
+        private sealed class Walk : IGameStateReader, IOverworldReader
         {
             private readonly Queue<Read>[] stages;
             private readonly DpptNavigatorEvent navigator;
@@ -66,6 +75,7 @@ namespace ShinyBotHunter.Tests
             public RecordingLogger<DpptNavigatorEvent> Logger { get; } = new();
             public Dictionary<int, int> ReadsInStage { get; } = [];
             public GameSnapshot? NotReady { get; init; }
+            public Direction Facing { get; set; } = Direction.Up;
 
             public int MacroRunsForReads { get; init; }
             public Action Reading { get; init; } = () => { };
@@ -89,6 +99,10 @@ namespace ShinyBotHunter.Tests
                     Pressed = sent =>
                     {
                         Bot!.Macros.Add(sent);
+                        if (sent == FaceUp)
+                        {
+                            Facing = Direction.Up;
+                        }
                         macro = new();
                         if (MacroRunsForReads == 0)
                         {
@@ -99,6 +113,7 @@ namespace ShinyBotHunter.Tests
                     Cleared = () => macro.TrySetResult(),
                     Memory = Position,
                     State = this,
+                    Overworld = this,
                 };
                 State = new() { Bot = Bot, Profile = Bot.Profile };
                 (State.StartMapId, State.StartX, State.StartY) = goal;
@@ -133,10 +148,28 @@ namespace ShinyBotHunter.Tests
                 return Task.FromResult((stages[stage].Count > 1 ? stages[stage].Dequeue() : stages[stage].Peek()).Game);
             }
 
-            public void AssertStopped(string message)
+            public Task<Direction> GetFacingAsync(CancellationToken cancellationToken) => Task.FromResult(Facing);
+
+            public Task<ushort> GetMapIdAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+            public Task<(short X, short Y)> GetPositionAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+            public Walk At(EventState state)
+            {
+                State.SwapState(state);
+                return this;
+            }
+
+            public async Task ResumeAsync()
+            {
+                State.SwapState(EventState.Resume);
+                await OrchestratorEvent.ResumeAsync(State, () => Task.FromResult(true), TimeSpan.Zero, NullLogger.Instance, CancellationToken.None);
+            }
+
+            public void AssertStopped(string message, EventState underneath = EventState.ReturnToStart)
             {
                 Assert.Equal([message], Messages);
-                Assert.Equal([EventState.Waiting, EventState.ReturnToStart], State.State);
+                Assert.Equal([EventState.Waiting, underneath], State.State);
             }
         }
 
@@ -464,6 +497,168 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal([LeftToTheGrass, "clear"], walk.Bot.Macros);
             Assert.Equal([EventState.ReturnToStart], walk.State.State);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP, ToTheDoor, ToTheCounter)]
+        [InlineData(GameFlavor.Pt, "M.Right.177.35413220:H.B.1;M.Up.842.35413228.34610476.4294909324.420:H.B.1", "M.Up.6.35413228:H.B.1")]
+        public async Task ToTheCenter_DoorThenTheCounter(GameFlavor flavor, string door, string counter)
+        {
+            Walk walk = new Walk(flavor, Grass, TimeSpan.FromSeconds(20), [Free(Route201, 150, 844)], [Free(Center, 8, 12)], [Free(Center, 8, 6)]).At(EventState.GoToPokemonCenter);
+
+            await walk.RunAsync();
+
+            Assert.Equal([door, counter, "clear"], walk.Bot.Macros);
+            Assert.Equal([EventState.HealAtPokemonCenter], walk.State.State);
+            Assert.Empty(walk.Messages);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP, ToTheCounter)]
+        [InlineData(GameFlavor.Pt, "M.Up.6.35413228:H.B.1")]
+        public void EveryCenter_HasAStraightWayToTheCounter(GameFlavor flavor, string counter)
+        {
+            PathfindingService pathfinding = new Walk(flavor, Grass, TimeSpan.Zero).Bot.Profile.Pathfinding!;
+            string lookup = File.ReadAllText(Path.Combine(RepoPaths.AppProject, "Data", flavor.ToString(), "mapreverselookup.json"));
+            int[] centers = [.. JsonConvert.DeserializeObject<Dictionary<int, MapLookup>>(lookup)!.Where(m => m.Value.InternalName.EndsWith("PC0101")).Select(m => m.Key)];
+
+            Assert.Equal(17, centers.Length);
+            Assert.All(centers, map => Assert.Equal(counter, pathfinding.PlanWalk(map, 8, 12, 8, 6, new Capability(), (byte)Direction.None).Macro));
+        }
+
+        [Fact]
+        public async Task AlreadyAtTheCounter_SendsNoWalk()
+        {
+            Walk walk = Start(Grass, [Free(Center, 8, 6)]).At(EventState.GoToPokemonCenter);
+
+            await walk.RunAsync();
+
+            Assert.Equal(["clear"], walk.Bot.Macros);
+            Assert.Equal([EventState.HealAtPokemonCenter], walk.State.State);
+        }
+
+        [Theory]
+        [InlineData(Direction.Up)]
+        [InlineData(Direction.Left)]
+        public async Task Heal_FacesHer_TalksAndGoesHome(Direction facing)
+        {
+            Read counter = Free(Center, 8, 6);
+            Read[][] talk = [[counter], [Talk(Center, 8, 6, Nurse, Printing, cursor: 1)], [Talk(Center, 8, 6, Nurse, LastWait)], [counter]];
+            Walk walk = Start(Grass, facing == Direction.Up ? talk : [[counter], .. talk]).At(EventState.HealAtPokemonCenter);
+            walk.Facing = facing;
+
+            await walk.RunAsync();
+
+            string[] presses = facing == Direction.Up ? [A, A, A] : [FaceUp, A, A, A];
+            Assert.Equal(presses, walk.Bot.Macros);
+            Assert.Equal([EventState.ReturnToStart], walk.State.State);
+            Assert.Empty(walk.Messages);
+        }
+
+        [Fact]
+        public async Task Heal_Stuck_ResumeWalksToTheCounter()
+        {
+            Walk walk = StartImpatient(Grass, [Free(Center, 8, 6)], [Talk(Center, 8, 6, Nurse, 0x0203B159)]).At(EventState.HealAtPokemonCenter);
+
+            await walk.RunAsync();
+
+            Assert.Equal([A], walk.Bot.Macros);
+            walk.AssertStopped("fake.nds: the walk stopped. The nurse did not heal the party: the player stands on Sandgem Town, indoors (8, 6), unable to move. "
+                + "Close what is open, then press Resume.", EventState.GoToPokemonCenter);
+        }
+
+        [Fact]
+        public async Task PoisonMidLeg_IsPassed_AndTheWalkPlansAgain()
+        {
+            Read message = Talk(Route201, 155, 844, Poison, Printing, cursor: 1);
+            Walk walk = Start(Grass, [Free(Route201, 160, 844)], [Free(Route201, 156, 844), message], [message], [Free(Route201, 150, 846)], [Free(Route201, 150, 844)]);
+
+            await walk.RunAsync();
+
+            Assert.Equal([LeftToTheGrass, "clear"], walk.Bot.Macros);
+            Assert.Equal([EventState.ReturnToStart], walk.State.State);
+
+            await walk.RunAsync();
+
+            Assert.Equal([LeftToTheGrass, "clear", A, UpToTheGrass, "clear"], walk.Bot.Macros);
+            Assert.Equal([EventState.DecideOverworldAction], walk.State.State);
+            Assert.Empty(walk.Messages);
+        }
+
+        [Fact]
+        public async Task PoisonAtTheStart_IsPassedFirst()
+        {
+            Walk walk = Start(Grass, [Talk(Route201, 160, 844, Poison, Printing, cursor: 1)], [Free(Route201, 160, 844)], [Free(Route201, 150, 844)]);
+
+            await walk.RunAsync();
+
+            Assert.Equal([A, LeftToTheGrass, "clear"], walk.Bot.Macros);
+            Assert.Equal([EventState.DecideOverworldAction], walk.State.State);
+        }
+
+        [Theory]
+        [InlineData(EventState.ReturnToStart)]
+        [InlineData(EventState.GoToPokemonCenter)]
+        public async Task TrainerMidLeg_ToldOnce(EventState trip)
+        {
+            Read challenge = Talk(OreburghGate, 24, 22, TrainerOnDp, Printing, cursor: 1);
+            Walk walk = Start((OreburghGate, 16, 23), [Free(OreburghGate, 26, 22)], [Free(OreburghGate, 25, 22), challenge], [challenge]).At(trip);
+
+            await walk.RunAsync();
+
+            string[] sent = [walk.Bot.Macros[0], "clear"];
+            Assert.StartsWith("M.", sent[0]);
+            Assert.Equal([trip], walk.State.State);
+
+            await walk.RunAsync();
+
+            Assert.Equal(sent, walk.Bot.Macros);
+            Assert.True(walk.State.StoppedForTrainer);
+            walk.AssertStopped("fake.nds: the walk stopped. A trainer challenged the player on Oreburgh Gate 1F (24, 22). Finish the battle by hand, then press Resume.", trip);
+        }
+
+        [Fact]
+        public async Task TrainerAtTheStart_ToldOnce_ResumePlansAgain()
+        {
+            Walk walk = Start(Grass, [Talk(Route201, 160, 844, TrainerOnDp, Printing, cursor: 1), Free(Route201, 160, 844)], [Free(Route201, 150, 844)]);
+
+            await walk.RunAsync();
+
+            Assert.Empty(walk.Bot.Macros);
+            Assert.True(walk.State.StoppedForTrainer);
+            walk.AssertStopped("fake.nds: the walk stopped. A trainer challenged the player on Route 201 (160, 844). Finish the battle by hand, then press Resume.");
+
+            await walk.ResumeAsync();
+            await walk.RunAsync();
+
+            Assert.Equal([LeftToTheGrass, "clear"], walk.Bot.Macros);
+            Assert.False(walk.State.StoppedForTrainer);
+            Assert.Equal([EventState.DecideOverworldAction], walk.State.State);
+            Assert.Single(walk.Messages);
+        }
+
+        [Fact]
+        public async Task NoCenter_ToldOnce_ResumeDecidesAgain()
+        {
+            Walk walk = Start(Grass, [Free(CoronetPeak, 12, 36)]).At(EventState.GoToPokemonCenter);
+
+            await walk.RunAsync();
+
+            Assert.Empty(walk.Bot.Macros);
+            string message = "fake.nds: the walk stopped. No way on foot from Mt. Coronet South Mountainside (12, 36) to a Pok\u00E9mon Center is known. "
+                + "Heal by hand and walk back to the hunting spot, or walk into any Pok\u00E9mon Center, then press Resume.";
+            walk.AssertStopped(message, EventState.DecideOverworldAction);
+        }
+
+        [Fact]
+        public async Task BattleOnTheWayToTheCenter_KeepsTheTripUnderneath()
+        {
+            Walk walk = Start(Grass, [Free(Route201, 150, 844)], [Free(Route201, 155, 844), Battle]).At(EventState.GoToPokemonCenter);
+
+            await walk.RunAsync();
+
+            Assert.Equal([ToTheDoor, "clear"], walk.Bot.Macros);
+            Assert.Equal([EventState.BattleStart, EventState.GoToPokemonCenter], walk.State.State);
         }
 
         [Theory]

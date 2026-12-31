@@ -1,5 +1,6 @@
 using ShinyBotHunter.BotEvents;
 using ShinyBotHunter.BotEvents.WildEncounter;
+using ShinyBotHunter.Macro;
 using ShinyBotHunter.Pathfinding;
 
 namespace ShinyBotHunter.Games.Dppt
@@ -7,6 +8,9 @@ namespace ShinyBotHunter.Games.Dppt
     public class DpptNavigatorEvent : AbstractBotEvent<GameState>
     {
         private const ushort LowHalfAtRest = 0x8000;
+        private const int CounterX = 8;
+        private const int CounterY = 6;
+        private static readonly TimeSpan ReadyStale = TimeSpan.FromSeconds(10);
 
         private readonly Func<string, Task> notifyStop;
         private readonly DpptPointerService addresses;
@@ -36,7 +40,11 @@ namespace ShinyBotHunter.Games.Dppt
             GameSnapshot ready;
             try
             {
-                ready = await Overworld.WaitForReadyAsync(state.Bot.State, logger, cancellationToken);
+                ready = await GameStateWait.UntilAsync(state.Bot.State, "the overworld ready", s => s.Screen == GameScreen.FieldFree || StopsTheWalk(s), ReadyStale, logger, cancellationToken);
+                if (DpptFieldScript.IsPoisonMessage(ready))
+                {
+                    ready = await DpptFieldScript.PressThroughAsync(state.Bot, addresses, "the poison message", Stale, logger, cancellationToken);
+                }
             }
             catch (GameStateTimeoutException ex)
             {
@@ -45,21 +53,45 @@ namespace ShinyBotHunter.Games.Dppt
             }
 
             (int map, int x, int y) = ready.Tile!.Value;
-            if ((maps.GetMapLookup(map).BotMapId, x, y) == (maps.GetMapLookup(state.StartMapId).BotMapId, state.StartX, state.StartY))
+            if (DpptFieldScript.IsTrainerChallenge(ready, addresses))
+            {
+                state.StoppedForTrainer = true;
+                await StopAsync(state, $"A trainer challenged the player on {Tile(maps, map, x, y)}. Finish the battle by hand, then press Resume.", $"{ready}, on {InternalName(maps, ready)}");
+                return state;
+            }
+            if (state.State.Peek() == EventState.HealAtPokemonCenter)
+            {
+                await HealAsync(state, ready, cancellationToken);
+                return state;
+            }
+            bool toHeal = state.State.Peek() == EventState.GoToPokemonCenter;
+            if (!toHeal && (maps.GetMapLookup(map).BotMapId, x, y) == (maps.GetMapLookup(state.StartMapId).BotMapId, state.StartX, state.StartY))
             {
                 OrchestratorEvent.FinishReturn(state, "already at start", logger);
                 return state;
             }
-            string goal = Tile(maps, state.StartMapId, state.StartX, state.StartY);
-            IEnumerable<NodePoint>? route = await state.Bot.Profile.Pathfinding!.FindNodePath(map, x, y,
-                state.StartMapId, state.StartX, state.StartY, new Capability(), (byte)Direction.None);
+            PathfindingService pathfinding = state.Bot.Profile.Pathfinding!;
+            List<NodePoint>? route = (toHeal
+                ? await pathfinding.FindClosestPokemonCenter(map, x, y, new Capability(), (byte)Direction.None)
+                : await pathfinding.FindNodePath(map, x, y, state.StartMapId, state.StartX, state.StartY, new Capability(), (byte)Direction.None))?.ToList();
+            if (route is null && toHeal)
+            {
+                state.SwapState(EventState.DecideOverworldAction);
+                await StopAsync(state, $"No way on foot from {Tile(maps, map, x, y)} to a Pokémon Center is known. Heal by hand and walk back to the hunting spot, or walk into any Pokémon Center, then press Resume.", $"{ready}, on {InternalName(maps, ready)}");
+                return state;
+            }
+            string goal = toHeal ? Tile(maps, route![^1].Node.MapId, CounterX, CounterY) : Tile(maps, state.StartMapId, state.StartX, state.StartY);
             if (route is null)
             {
                 await StopAsync(state, $"No way on foot from {Tile(maps, map, x, y)} to {goal} is known. Walk the player to the hunting spot by hand, then press Resume.", $"{ready}, on {InternalName(maps, ready)}");
                 return state;
             }
+            if (toHeal)
+            {
+                route.Add(new() { Node = new() { MapId = route[^1].Node.MapId, X = CounterX, Y = CounterY } });
+            }
 
-            (bool battle, (string Reason, string Read)? stop) = await WalkAsync(state.Bot, Legs(maps, [.. route]), (x, y), goal, cancellationToken);
+            (bool battle, bool script, (string Reason, string Read)? stop) = await WalkAsync(state.Bot, Legs(maps, route), (x, y), goal, cancellationToken);
             if (stop is { } stuck)
             {
                 await StopAsync(state, stuck.Reason, stuck.Read);
@@ -68,11 +100,44 @@ namespace ShinyBotHunter.Games.Dppt
             {
                 state.State.Push(EventState.BattleStart);
             }
-            else
+            else if (toHeal && !script)
+            {
+                state.SwapState(EventState.HealAtPokemonCenter);
+            }
+            else if (!script)
             {
                 OrchestratorEvent.FinishReturn(state, "arrived back at start", logger);
             }
             return state;
+        }
+
+        private bool StopsTheWalk(GameSnapshot game) => DpptFieldScript.IsPoisonMessage(game) || DpptFieldScript.IsTrainerChallenge(game, addresses);
+
+        private async Task HealAsync(GameState state, GameSnapshot ready, CancellationToken ct)
+        {
+            IBot bot = state.Bot;
+            try
+            {
+                Direction facing = await bot.Overworld.GetFacingAsync(ct);
+                if (facing != Direction.Up)
+                {
+                    (bool turned, _, _) = await GameStateWait.TryPressUntilAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, "SpinUp"), () => bot.Overworld.GetFacingAsync(ct),
+                        f => f == Direction.Up, DpptFieldScript.PressConfirm, DpptFieldScript.PressAttempts, ct, dropped: f => f == facing);
+                    if (!turned)
+                    {
+                        throw new GameStateTimeoutException("the player to face the nurse", ready);
+                    }
+                }
+                await GameStateWait.PressUntilAsync(bot, bot.State, DpptFieldScript.PressA, "the nurse's script to start", s => s.TaskFunction == addresses.ScriptTask,
+                    DpptFieldScript.PressConfirm, DpptFieldScript.PressAttempts, ct, dropped: s => s.Screen == GameScreen.FieldFree);
+                await DpptFieldScript.PressThroughAsync(bot, addresses, "the nurse's script", Stale, logger, ct);
+                state.SwapState(EventState.ReturnToStart);
+            }
+            catch (GameStateTimeoutException ex)
+            {
+                MapService maps = bot.Profile.Maps!;
+                await StopAsync(state, $"The nurse did not heal the party: {Seen(maps, ex.Last)}. Close what is open, then press Resume.", $"{ex.Message}, on {InternalName(maps, ex.Last)}");
+            }
         }
 
         private static List<Leg> Legs(MapService maps, List<NodePoint> route)
@@ -93,7 +158,7 @@ namespace ShinyBotHunter.Games.Dppt
         }
 
         // B stays held from one leg's macro to the next; the clear lets go of it and of a direction still held.
-        private async Task<(bool Battle, (string Reason, string Read)? Stop)> WalkAsync(IBot bot, List<Leg> legs, (int X, int Y) at, string goal, CancellationToken ct)
+        private async Task<(bool Battle, bool Script, (string Reason, string Read)? Stop)> WalkAsync(IBot bot, List<Leg> legs, (int X, int Y) at, string goal, CancellationToken ct)
         {
             MapService maps = bot.Profile.Maps!;
             Task macroEnded = Task.CompletedTask;
@@ -113,13 +178,18 @@ namespace ShinyBotHunter.Games.Dppt
                     Task<(bool Ended, WalkRead Last)> Wait(Task ended)
                     {
                         macroEnded = ended;
-                        return GameStateWait.TryUntilAsync(() => ReadAsync(bot, ended, ct), r => r.Battle || Arrived(r) || OnAnotherMap(r), Stale, null, ct);
+                        return GameStateWait.TryUntilAsync(() => ReadAsync(bot, ended, ct), r => r.Battle || StopsTheWalk(r.Game) || Arrived(r) || OnAnotherMap(r), Stale, null, ct);
                     }
                     (_, WalkRead last) = macro is null ? await Wait(Task.CompletedTask) : await GameStateWait.WalkAsync(bot, macro, Wait, ct);
                     if (last.Battle)
                     {
                         logger.LogInformation("[Navigator] a battle on the way to {Expected}; the walk is planned again after it", expected);
-                        return (true, null);
+                        return (true, false, null);
+                    }
+                    if (StopsTheWalk(last.Game))
+                    {
+                        logger.LogInformation("[Navigator] field script {Script} on the way to {Expected}; the walk is planned again after it", last.Game.Script, expected);
+                        return (false, true, null);
                     }
                     if (!Arrived(last))
                     {
@@ -128,11 +198,11 @@ namespace ShinyBotHunter.Games.Dppt
                         string reason = $"Stuck walking to {goal}: {Seen(maps, last.Game)}"
                             + (landedElsewhere ? $", and {expected} was expected." : $", and has not got any further for {Stale.TotalSeconds:0} s.")
                             + " Walk the player on by hand, then press Resume.";
-                        return (false, (reason, $"to {expected}, macro {macro}, last read {last}, on {InternalName(maps, last.Game)}, field task 0x{last.Game.TaskFunction ?? 0:X8}"));
+                        return (false, false, (reason, $"to {expected}, macro {macro}, last read {last}, on {InternalName(maps, last.Game)}, field task 0x{last.Game.TaskFunction ?? 0:X8}"));
                     }
                     at = (leg.ToX, leg.ToY);
                 }
-                return (false, null);
+                return (false, false, null);
             }
             finally
             {
@@ -162,6 +232,10 @@ namespace ShinyBotHunter.Games.Dppt
         {
             string sentence = $"{state.Bot.GameFileName}: the walk stopped. {reason}";
             logger.LogWarning("[Navigator] stopped: {Sentence} ({Read})", sentence, read);
+            if (state.State.Peek() == EventState.HealAtPokemonCenter)
+            {
+                state.SwapState(EventState.GoToPokemonCenter);
+            }
             state.State.Push(EventState.Waiting);
             await OrchestratorEvent.TellAsync(notifyStop, sentence, logger);
         }
