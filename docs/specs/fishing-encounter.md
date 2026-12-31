@@ -119,7 +119,7 @@ Not part of this feature, found on the way:
 
 ## Evidence
 
-Emulator QA on the feature tip `fa41f7b7`, 2026-12-29, and after the rebase on `5e6eefd0`, 2026-12-30, through `Scripts\qa.ps1 run`, three runs and one. Run folders (UTC names) are in the feature worktree's `qa-runs/` and are not committed.
+Emulator QA on the feature tip `fa41f7b7`, 2026-12-29, and after the rebase on `5e6eefd0` and `6eaf9c12`, 2026-12-30, through `Scripts\qa.ps1 run`, three runs, one and one. Run folders (UTC names) are in the feature worktree's `qa-runs/` and are not committed.
 
 Fishing, all passed:
 
@@ -149,11 +149,13 @@ Failed on keyboard focus, not on the code: `hgss-wild-catch-resume:menu-open` an
 | `rs-milestone-gender` | The shiny male run from with its row full, then stopped at once the row was raised |
 | `dp-wild-spin` | Ten battles by Spin on Diamond, each fled |
 
-The three cheat scenarios sent the cheat key through EmuHawk's key pipe ([decision](../decisions/global.md#three-hgss-and-rs-scenarios-send-the-cheat-key-through-the-pipe-too)). The other fishing scenarios and the fishing on SoulSilver were not run again after the rebase; since that run the branch took only the 0.2.2 version bump, comments and docs.
+The three cheat scenarios sent the cheat key through EmuHawk's key pipe ([decision](../decisions/global.md#three-hgss-and-rs-scenarios-send-the-cheat-key-through-the-pipe-too)). The other fishing scenarios and the fishing on SoulSilver were not run again after the rebase.
+
+**After the Cut check and the greyed labels (#1541).** One run on `6eaf9c12`, 2026-12-30, all three passed: `hgss-fishing` (the Start read "Cut is available" from the save's party and badge, then five battles), `hgss-fishing-refusals` (the new labels and the new "no path" sentence at Route 47) and `hgss-nav-cut` (the tree cut, and gone round without the badge). `hgss-headbutt-greyed`, `rs-wild-refusals`, `rs-wild-sapphire` and `rs-wild-ruby` check the same labels and were not run again.
 
 Not run: the other scenarios `qa.ps1 select` names for this change (battles, catching, speed, trainers, walks, static hunts, phone stones, rates, Jirachi), whose code the feature did not change.
 
-Not covered by any scenario: a cast refused later in a hunt, after one that worked (the refusal itself is seen in `hgss-fishing`), and a lead that follows with full friendship.
+Not covered by any scenario: a cast refused later in a hunt, after one that worked (the refusal itself is seen in `hgss-fishing`), a lead that follows with full friendship, and a fishing hunt that starts behind a Cut tree: no QA save stands in Kanto with a rod, so that Start is proven by a unit test on the real map data (Route 8 to Vermilion City).
 
 ## Decided by the owner
 
