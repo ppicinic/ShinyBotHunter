@@ -69,7 +69,8 @@ export function ActionParamFields({
   onReloadParty,
   partyLoading,
   games,
-  offerIncompleteOnly = true
+  offerIncompleteOnly = true,
+  trainTypeNote
 }: {
   schema: EventArgumentOptions
   params: Record<string, string>
@@ -84,6 +85,7 @@ export function ActionParamFields({
   games?: GameRomInfo[]
   // False in the Plan Editor, where no milestone reads as complete.
   offerIncompleteOnly?: boolean
+  trainTypeNote?: JSX.Element
 }): JSX.Element {
   const [incompleteOnly, setIncompleteOnly] = useState(false)
   const offered = offeredMilestones(schema, availablePhases)
@@ -250,6 +252,7 @@ export function ActionParamFields({
               )}
             </div>
           ))}
+          {trainTypeNote}
         </div>
       )}
       {visibleConditionals.length > 0 && (

@@ -335,6 +335,24 @@ namespace ShinyBotHunter.BotControl
                 : throw new InvalidOperationException($"{bot.GameFileName}: the phone contacts and the bag could not be read. Try again once the game is in the field.");
         }
 
+        public async Task<string?> CenterWarningAsync(int pos, (int Map, int X, int Y)? anchor)
+            => slots.Entries.TryGetValue(pos, out var entry) ? await CenterWarningAsync(entry, anchor) : null;
+
+        internal static async Task<string?> CenterWarningAsync(BotAndOrEvent entry, (int Map, int X, int Y)? anchor)
+        {
+            if (entry is not { EventTask: null, Bot: { GameFlavor: GameFlavor.DP or GameFlavor.Pt } bot })
+            {
+                return null;
+            }
+            (int Map, int X, int Y)? spot = anchor;
+            if (spot is null)
+            {
+                GameSnapshot game = await bot.State.ReadAsync(CancellationToken.None);
+                spot = game.Screen == GameScreen.FieldFree ? game.Tile : null;
+            }
+            return spot is { } tile ? await WildStart.CenterWarningAsync(bot.Profile, tile) : null;
+        }
+
         public async Task<BotMilestones?> GetMilestonesAsync(int pos)
         {
             if (GetBotAt(pos) is not { } bot)

@@ -312,6 +312,29 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             return disabled;
         }
 
+        internal static async Task<string?> CenterWarningAsync(GameProfile profile, (int Map, int X, int Y) spot)
+        {
+            string? place;
+            try
+            {
+                place = profile.Maps!.GetMapLookup(spot.Map).Place;
+            }
+            catch (KeyNotFoundException ex)
+            {
+                throw new ArgumentException($"{profile.Flavor} has no map {spot.Map}.", ex);
+            }
+            PathfindingService pathfinding = profile.Pathfinding!;
+            if (await pathfinding.FindClosestPokemonCenter(spot.Map, spot.X, spot.Y, new Capability(), (byte)Direction.None) is { } toCenter)
+            {
+                Node center = toCenter.Last().Node;
+                if (await pathfinding.FindNodePath(center.MapId, center.X, center.Y, spot.Map, spot.X, spot.Y, new Capability(), (byte)Direction.None, startInternalId: true) is not null)
+                {
+                    return null;
+                }
+            }
+            return $"No way on foot to a Pokémon Center and back from {place} ({spot.X}, {spot.Y}). When a heal is due, the hunt stops and waits for you.";
+        }
+
         internal async Task<PokemonState?> ReadPartyAsync(IBot bot)
         {
             PokemonState party;
