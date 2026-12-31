@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { GameEncounterResponse, GameEncounterResponseBase, MilestoneLocation, PhaseEncounterResponse, PhasePokemonInfo, PlanTime, RowCount } from '../types/api'
-import { PhaseCard, phaseCardRows } from './PhaseCard'
+import { floorHeight, PhaseCard, phaseCardRows, rowHeightFor } from './PhaseCard'
 
 function counts(encounters: number, shinyEncounters: number, shiniesCaught: number): { encounters: number; shinyEncounters: number; shiniesCaught: number } {
   return { encounters, shinyEncounters, shiniesCaught }
@@ -297,5 +297,26 @@ describe('phaseCardRows', () => {
     const result = phaseCardRows([pokemon('Spinarak', 167)], ['Spinarak'], phaseData, scopedData, null)
 
     expect(result[0].missed).toBe(0)
+  })
+})
+
+describe('row height and window floor', () => {
+  it('rowHeightFor: the rows never take more than the space, down to the least row height', () => {
+    for (const [space, rows] of [[42, 1], [300, 1], [126, 3], [200, 3], [336, 8], [341, 8], [607, 8]]) {
+      expect(rows * rowHeightFor(space, rows)).toBeLessThanOrEqual(space)
+    }
+    expect(rowHeightFor(200, 3)).toBe(66)
+  })
+
+  it('rowHeightFor: a row is never shorter than 42 px', () => {
+    expect(rowHeightFor(335, 8)).toBe(42)
+    expect(rowHeightFor(-10, 1)).toBe(42)
+  })
+
+  it('floorHeight: 1, 3 and 8 rows', () => {
+    for (const windowHeight of [150, 700]) {
+      const space = windowHeight - 100
+      expect([1, 3, 8].map((rows) => floorHeight(windowHeight, space, rows))).toEqual([142, 226, 436])
+    }
   })
 })
