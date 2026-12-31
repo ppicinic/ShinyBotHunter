@@ -129,6 +129,9 @@ $Scenarios = [ordered]@{
     'dp-train'                                   = @{ note = 'needs dppt/d-oreburgh-gate.SaveRAM' }
     'dp-train:p'                                 = @{ env = @{ QA_DPPT_VARIANT = 'p' }; note = 'needs dppt/d-oreburgh-gate.SaveRAM' }
     'dp-train:pt'                                = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-oreburgh-gate.SaveRAM' }
+    'dp-train-switch'                            = @{ note = 'needs dppt/d-oreburgh-gate.SaveRAM' }
+    'dp-train-switch:p'                          = @{ env = @{ QA_DPPT_VARIANT = 'p' }; note = 'needs dppt/d-oreburgh-gate.SaveRAM' }
+    'dp-train-switch:pt'                         = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-oreburgh-gate.SaveRAM' }
 }
 
 # Each area: repo paths ('**' crosses folders, '*' does not) and the spec names it selects (-like patterns).
