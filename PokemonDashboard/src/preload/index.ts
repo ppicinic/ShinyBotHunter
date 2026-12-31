@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   getWindowList: (): Promise<WindowInfo[]> => ipcRenderer.invoke(IPC.getWindowList),
   setWindowBounds: (name: string, bounds: Partial<WindowBounds>): Promise<WindowInfo[]> =>
     ipcRenderer.invoke(IPC.setWindowBounds, name, bounds),
+  setMinHeight: (height: number): void => ipcRenderer.send(IPC.setMinHeight, height),
   getSignalRState: (): Promise<SignalRSnapshot> => ipcRenderer.invoke(IPC.getSignalRState),
   request: (method: string, url: string, body?: string): Promise<{ status: number; body: string }> =>
     ipcRenderer.invoke(IPC.apiRequest, method, url, body),

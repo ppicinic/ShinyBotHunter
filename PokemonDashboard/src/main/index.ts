@@ -1,4 +1,4 @@
-import { app, ipcMain, dialog, net, protocol } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, net, protocol } from 'electron'
 import { isAbsolute, join, relative, resolve } from 'path'
 import { pathToFileURL } from 'url'
 import { readFileSync, existsSync } from 'fs'
@@ -94,6 +94,15 @@ void app.whenReady().then(() => {
   ipcMain.handle(IPC.setWindowBounds, (_event, name: unknown, bounds: unknown) => {
     if (typeof name !== 'string') throw new Error('Window name must be a string')
     return setWindowBounds(name, sanitizeBoundsPartial(bounds))
+  })
+
+  ipcMain.on(IPC.setMinHeight, (event, height: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || typeof height !== 'number' || !Number.isFinite(height)) return
+    const floor = Math.ceil(height)
+    win.setMinimumSize(win.getMinimumSize()[0], floor)
+    const bounds = win.getBounds()
+    if (bounds.height < floor) win.setBounds({ ...bounds, height: floor })
   })
 
   ipcMain.handle(IPC.getSignalRState, () => getSnapshot())
