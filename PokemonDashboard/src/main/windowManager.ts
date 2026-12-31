@@ -51,7 +51,7 @@ const closedRecentByUser = new Set<string>()
 const DEFAULTS: Record<CardKind, { width: number; height: number; minWidth: number; minHeight: number }> = {
   admin: { width: 820, height: 900, minWidth: 520, minHeight: 480 },
   recent: { width: 480, height: 700, minWidth: 360, minHeight: 280 },
-  phase: { width: 640, height: 520, minWidth: 360, minHeight: 150 },
+  phase: { width: 640, height: 520, minWidth: 360, minHeight: 140 },
   pickup: { width: 360, height: 420, minWidth: 280, minHeight: 200 }
 }
 

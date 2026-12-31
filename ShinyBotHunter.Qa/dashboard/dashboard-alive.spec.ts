@@ -289,7 +289,7 @@ test('dashboard alive: row floors, sprite files, themes per window, animation le
     step(`B grew by itself from 150 to ${grown}, saved`)
 
     await admin.getByRole('button', { name: 'Window Layout', exact: true }).click()
-    const setTo100 = async (name: string, page: Page, rows: number, highest: (floor: number) => number): Promise<number> => {
+    const setTo100 = async (name: string, page: Page, rows: number): Promise<number> => {
       const entry = admin.getByText(name, { exact: true }).locator('xpath=ancestor::div[.//input][1]')
       const input = entry.locator('input[type="number"]').nth(3)
       await input.fill('100')
@@ -301,7 +301,7 @@ test('dashboard alive: row floors, sprite files, themes per window, animation le
         const read = `${name} set to 100: ${JSON.stringify(h)}, the tab shows ${shown}`
         expect(h.rows, read).toBe(rows)
         expect(h.height, read).toBeGreaterThanOrEqual(h.floor - 2)
-        expect(h.height, read).toBeLessThanOrEqual(highest(h.floor))
+        expect(h.height, read).toBeLessThanOrEqual(h.floor + 2)
         expect(h.lastRowBottom, read).toBeLessThanOrEqual(h.clipBottom + 1)
         expect(shown, read).toBe(String(h.height))
         height = h.height
@@ -309,9 +309,8 @@ test('dashboard alive: row floors, sprite files, themes per window, animation le
       step(`${name} set to 100 ends at ${height}`)
       return height
     }
-    const floorOrFixedMinimum = (): number => 152
-    const heightA = await setTo100(A, milestoneA, 1, floorOrFixedMinimum)
-    const heightB = await setTo100(B, milestoneB, 8, (floor) => floor + 2)
+    const heightA = await setTo100(A, milestoneA, 1)
+    const heightB = await setTo100(B, milestoneB, 8)
     await expect.poll(() => [savedHeight(A), savedHeight(B)], { timeout: 15_000, message: 'the saved heights of A and B' }).toEqual([heightA, heightB])
     await shots('00-floors', { admin, milestoneA, milestoneB })
     await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
