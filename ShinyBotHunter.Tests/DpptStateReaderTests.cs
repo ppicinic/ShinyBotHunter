@@ -19,6 +19,10 @@ namespace ShinyBotHunter.Tests
         private const uint PrinterTask = 0x021B0000;
         private const uint Printer = 0x021C8000;
         private const uint ExperienceTask = 0x021D0000;
+        private const uint AppData = 0x021E0000;
+        private const uint Scene = 0x021F0000;
+        private const uint Summary = 0x02200000;
+        private const uint SummaryWork = 0x02210000;
 
         // Research "The pointer chain".
         private const uint Magic = 0x3643F;
@@ -40,7 +44,8 @@ namespace ShinyBotHunter.Tests
             uint map = 0, int x = 0, int y = 0,
             ushort scriptId = 0, uint commonContext = 0, byte commonMode = 0, uint commonNative = 0,
             byte? printer = null, uint textCursor = 0,
-            uint archive = 0, int file = 0, int? experienceState = null)
+            uint archive = 0, int file = 0, int? experienceState = null,
+            byte? evolutionState = null, uint summary = 0, uint summaryState = 0, byte summaryCursor = 0)
         {
             bool dp = t == DpptPointerService.Dp;
             FakeMemoryClient memory = new();
@@ -79,6 +84,13 @@ namespace ShinyBotHunter.Tests
             memory.Place(At(BattleContext, 0xB0), BitConverter.GetBytes(file));
             memory.Place(At(BattleContext, 0x178), BitConverter.GetBytes(experienceState is null ? 0u : ExperienceTask));
             memory.Place(At(ExperienceTask, 0x28), BitConverter.GetBytes(experienceState ?? 0));
+            memory.Place(At(App, 0x18), BitConverter.GetBytes(AppData));
+            memory.Place(At(AppData, 0x198), BitConverter.GetBytes(evolutionState is null ? 0u : Scene));
+            memory.Place(At(Scene, 0x38), BitConverter.GetBytes(summary));
+            memory.Place(At(Scene, 0x64), [evolutionState ?? 0]);
+            memory.Place(At(Summary, 0x14), BitConverter.GetBytes(summaryState));
+            memory.Place(At(Summary, 0x1C), BitConverter.GetBytes(SummaryWork));
+            memory.Place(At(SummaryWork, dp ? 0x68D : 0x6A5), [summaryCursor]);
             memory.Place(t.Anchor, BitConverter.GetBytes(TopApp));
             memory.Place(At(TopApp, t.MapAndTileOffset), BitConverter.GetBytes(map));
             memory.Place(At(TopApp, t.MapAndTileOffset + 8), BitConverter.GetBytes(x));
@@ -100,13 +112,13 @@ namespace ShinyBotHunter.Tests
         [Theory]
         [InlineData("Dp")]
         [InlineData("Pt")]
-        public async Task ReadAsync_IsOneRequestOfTwelveBlocks(string table)
+        public async Task ReadAsync_IsOneRequestOfFifteenBlocks(string table)
         {
             FakeMemoryClient memory = Memory(TableOf(table));
 
             await SnapshotOf(memory, TableOf(table));
 
-            Assert.Equal(12, memory.ChainReads[0].Blocks.Count);
+            Assert.Equal(15, memory.ChainReads[0].Blocks.Count);
             Assert.Empty(memory.ByteReads);
             Assert.Empty(memory.UIntReads);
             Assert.Empty(memory.PointerReads);
@@ -520,6 +532,68 @@ namespace ShinyBotHunter.Tests
             DpptPointerService t = TableOf(table);
 
             GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 9, battleContext: 0), t);
+
+            Assert.Equal(Screen(GameScreen.Transitioning), snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp", 13u)]
+        [InlineData("Dp", 15u)]
+        [InlineData("Pt", 13u)]
+        [InlineData("Pt", 15u)]
+        public async Task Battle_States13And15_AreBattleOver(string table, uint state)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: state), t);
+
+            Assert.Equal(Screen(GameScreen.BattleOver) with { AppState = (int)state }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Evolution_CarriesStatePrinterAndCursor(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 14, evolutionState: 12, printer: 2, textCursor: 0x022A7FA0), t);
+
+            Assert.Equal(Screen(GameScreen.Evolution) with { Prompt = 12, TextPrinter = 2, TextCursor = 0x022A7FA0 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Evolution_ForgetList_CarriesSummaryStateAndCursor(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 14, evolutionState: 23, summary: Summary, summaryState: 9, summaryCursor: 1), t);
+
+            Assert.Equal(Screen(GameScreen.Evolution) with { Prompt = 23, SummaryState = 9, SummaryCursor = 1 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Evolution_ForgetListLoading_StaysEvolution(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 14, evolutionState: 23), t);
+
+            Assert.Equal(Screen(GameScreen.Evolution) with { Prompt = 23 }, snapshot);
+        }
+
+        [Theory]
+        [InlineData("Dp")]
+        [InlineData("Pt")]
+        public async Task Evolution_SceneUnreadable_IsTransitioning(string table)
+        {
+            DpptPointerService t = TableOf(table);
+
+            GameSnapshot snapshot = await SnapshotOf(Memory(t, launchedApp: App, overlay: t.BattleOverlayId, appState: 14), t);
 
             Assert.Equal(Screen(GameScreen.Transitioning), snapshot);
         }

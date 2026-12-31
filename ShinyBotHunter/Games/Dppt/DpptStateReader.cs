@@ -16,10 +16,16 @@ namespace ShinyBotHunter.Games.Dppt
         private const int TaskFunctionOffset = 0x04;
         private const int TaskWorkOffset = 0x0C;
 
-        // app = [slots + 4]: +0x0C overlay id, +0x14 state, +0x1C work.
+        // app = [slots + 4]: +0x0C overlay id, +0x14 state, +0x18 data ([data + 0x198] the evolution scene), +0x1C work.
         private const int AppOverlayIdOffset = 0x0C;
         private const int AppStateOffset = 0x14;
+        private const int AppDataOffset = 0x18;
         private const int AppWorkOffset = 0x1C;
+        private const uint EvolutionMain = 14;
+        private const int EvolutionSceneOffset = 0x198;
+        private const int EvolutionSummaryOffset = 0x38;
+        private const int EvolutionStateOffset = 0x64;
+        private const byte ForgetMoveList = 23;
 
         // The starter choice's work: +0x00 step (3 choosing, 4 confirming, 5 done), +0x54 cursor (0 Turtwig, 1
         // Chimchar, 2 Piplup).
@@ -90,6 +96,9 @@ namespace ShinyBotHunter.Games.Dppt
         private const int CommonScriptContextBlock = 9;
         private const int PrinterBlock = 10;
         private const int ExperienceBlock = 11;
+        private const int EvolutionBlock = 12;
+        private const int SummaryStateBlock = 13;
+        private const int SummaryCursorBlock = 14;
 
         private readonly IMemoryClient memory;
         private readonly DpptPointerService addresses;
@@ -114,6 +123,9 @@ namespace ShinyBotHunter.Games.Dppt
                 new(a.FieldSystem, [TaskOffset, TaskWorkOffset, CommonScriptContextOffset, StructStart], ScriptContextNativeOffset + 4),
                 new(a.TextPrinters, [PrinterOffset, StructStart], a.TextPrinterStateOffset + 1),
                 new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppWorkOffset, BattleContextOffset, ExperienceTaskOffset, ExperienceStateOffset], 4),
+                new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppDataOffset, EvolutionSceneOffset, StructStart], EvolutionStateOffset + 1),
+                new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppDataOffset, EvolutionSceneOffset, EvolutionSummaryOffset, AppStateOffset], 4),
+                new(a.FieldSystem, [SlotsOffset, LaunchedAppOffset, AppDataOffset, EvolutionSceneOffset, EvolutionSummaryOffset, AppWorkOffset, a.SummaryCursorOffset], 1),
             ];
         }
 
@@ -156,6 +168,9 @@ namespace ShinyBotHunter.Games.Dppt
             }
             if (overlay != addresses.BattleOverlayId) return Snapshot(GameScreen.OtherApp) with { AppState = (int)state };
 
+            if (state == EvolutionMain) return Evolution(r);
+            if (state > BattleMain) return Snapshot(GameScreen.BattleOver) with { AppState = (int)state };
+
             GameSnapshot starting = Snapshot(GameScreen.BattleStarting) with { AppState = (int)state };
             if (state != BattleMain) return starting;
             if (!Ok(r[BattleContextBlock])) return Snapshot(GameScreen.Transitioning);
@@ -180,6 +195,19 @@ namespace ShinyBotHunter.Games.Dppt
                 return Snapshot(GameScreen.BattleScript) with { Script = file };
             if (command == WaitingForPlayer && menu == addresses.MoveListMenuByte) return Snapshot(GameScreen.BattleMoveList);
             return Snapshot(GameScreen.BattleTurn) with { Prompt = menu };
+        }
+
+        private GameSnapshot Evolution(ChainBlockResult[] r)
+        {
+            if (!Ok(r[EvolutionBlock]) || !OkOrNull(r[PrinterBlock])) return Snapshot(GameScreen.Transitioning);
+            byte state = r[EvolutionBlock].Bytes[EvolutionStateOffset];
+            GameSnapshot evolution = WithPrinter(Snapshot(GameScreen.Evolution) with { Prompt = state }, r[PrinterBlock]);
+            if (state != ForgetMoveList) return evolution;
+            return evolution with
+            {
+                SummaryState = Ok(r[SummaryStateBlock]) ? (int)U32(r[SummaryStateBlock].Bytes, 0) : null,
+                SummaryCursor = Ok(r[SummaryCursorBlock]) ? r[SummaryCursorBlock].Bytes[0] : null,
+            };
         }
 
         private GameSnapshot FieldTask(ChainBlockResult[] r)

@@ -30,6 +30,7 @@ namespace ShinyBotHunter.Games.Dppt
             TextPrinters = 0x021C5714,
             TextPrinterStateOffset = 0x24,
             MoveListMenuByte = 3,
+            SummaryCursorOffset = 0x68D,
         };
 
         public static readonly DpptPointerService Pt = new()
@@ -57,6 +58,7 @@ namespace ShinyBotHunter.Games.Dppt
             TextPrinters = 0x021C04E0,
             TextPrinterStateOffset = 0x28,
             MoveListMenuByte = 4,
+            SummaryCursorOffset = 0x6A5,
         };
 
         // Save base B, top app, save data a fixed distance on; moves each boot; root; observed Diamond and Platinum
@@ -108,10 +110,9 @@ namespace ShinyBotHunter.Games.Dppt
         // Facing, 0 up, 1 down, 2 left, 3 right; hops from FieldSystem; playerAvatar; observed Diamond, Pearl and Platinum
         public int[] FacingHops { get; private init; } = [];
 
-        // Battle setup flags (u32), in battle only; hops from FieldSystem; BattleSetup; observed Diamond, Pearl and Platinum
+        // Setup flags (u32), in battle only, and wild count (u32), then the first Pokemon; hops from FieldSystem; BattleSetup; observed Diamond, Pearl and Platinum
         public int[] BattleSetupFlagsHops { get; } = [0x00, 0x04, 0x18, 0x00];
 
-        // Wild count (u32), then the first Pokemon; hops from FieldSystem; BattleSetup; observed Diamond, Pearl and Platinum
         public int[] WildPartyHops { get; } = [0x00, 0x04, 0x18, 0x08, 0x04];
 
         // Battle menu byte, 1 at FIGHT/BAG/POKeMON/RUN; hops from FieldSystem; no symbol; observed Diamond, Pearl and Platinum
@@ -119,6 +120,9 @@ namespace ShinyBotHunter.Games.Dppt
 
         // The battle menu byte with the move list up; curCommandState; value; observed Diamond, Pearl and Platinum
         public byte MoveListMenuByte { get; private init; }
+
+        // The cursor (u8) of the evolution's forget list, from the summary app's work; no symbol; offset; observed Diamond and Platinum
+        public int SummaryCursorOffset { get; private init; }
 
         // The live clock's hour (i32, 0 to 23); sGFRTCWork + 0x20; static; observed Diamond and Platinum
         public uint ClockHour { get; private init; }
