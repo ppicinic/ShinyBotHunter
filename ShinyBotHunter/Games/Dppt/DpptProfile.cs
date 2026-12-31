@@ -90,6 +90,7 @@ namespace ShinyBotHunter.Games.Dppt
                     ChainBlockResult[] read = await bot.ReadChainBlocksAsync([new(table.ClockHour, [], 4), new(table.Anchor, [table.RepelSteps], 1)], ct: ct);
                     return (null, BitConverter.ToInt32(read[0].Bytes, 0), read[1].Status == ChainBlockStatus.Ok ? read[1].Bytes[0] : null);
                 },
+                isTrainerChallenge: s => DpptFieldScript.IsTrainerChallenge(s, table),
                 isRepelMessage: DpptFieldScript.IsPoisonMessage,
                 closeRepelMessage: async (bot, at, stale, _, logger, ct) =>
                 {

@@ -69,6 +69,13 @@ namespace ShinyBotHunter.Games.Dppt
             TimeSpan stale, TimeSpan checksumWindow, TimeSpan touchConfirm, TimeSpan turnStale, ILogger logger, CancellationToken ct)
         {
             IBot bot = state.Bot;
+            GameSnapshot start = await bot.State.ReadAsync(ct);
+            if (DpptFieldScript.IsTrainerChallenge(start, addresses))
+            {
+                (int map, int x, int y) = start.Tile!.Value;
+                return await StopAsync(state, $"a trainer challenged the player on {bot.Profile.Maps!.GetMapLookup(map).Place} ({x}, {y}).", notifyStop, logger);
+            }
+
             Stopwatch battleTime = Stopwatch.StartNew();
             bool logged = false;
             string mashB = MacroRegistry.Instance.GetMacro(bot.GameFlavor, "MashB");

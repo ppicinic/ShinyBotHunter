@@ -760,6 +760,19 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(DpptRunMacro(bot), bot.Macros);
         }
 
+        [Theory]
+        [InlineData(GameFlavor.DP, 3850)]
+        [InlineData(GameFlavor.Pt, 3928)]
+        public async Task DpptRun_TrainerChallenge_HandsOverToBattleStart(GameFlavor flavor, int script)
+        {
+            var (bot, presses) = DpptBot(flavor, [Free, Free, TrainerChallenge with { Script = script }]);
+
+            Assert.Empty(await RunTold(bot, bot.State, Encountering(10, 20), EventState.BattleStart));
+
+            Assert.Empty(presses);
+            Assert.Equal(DpptRunMacro(bot), bot.Macros);
+        }
+
         [Fact]
         public async Task CancelledSeek_TellsNothing()
         {

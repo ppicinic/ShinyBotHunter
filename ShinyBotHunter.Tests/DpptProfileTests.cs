@@ -98,7 +98,7 @@ namespace ShinyBotHunter.Tests
                 Assert.NotNull(profile.Rates);
                 Assert.True(profile.TellsSeekStops);
                 Assert.False(profile.IsPickupMember!(new PokemonData()));
-                Assert.All(new object?[] { profile.IsTrainerChallenge, profile.SeekLockHandOff, profile.WildStartRefusal, profile.CreatePickupVisit }, Assert.Null);
+                Assert.All(new object?[] { profile.SeekLockHandOff, profile.WildStartRefusal, profile.CreatePickupVisit }, Assert.Null);
             }
             Assert.Equal("Diamond and Pearl have no training yet.", dp.TrainingRefusal!(DpptPointerService.Dp));
             Assert.Equal("Platinum has no training yet.", pt.TrainingRefusal!(DpptPointerService.Pt));
@@ -235,15 +235,21 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
-        public void Profiles_KnowThePoisonMessage()
+        public void Profiles_KnowPoisonAndTheirOwnTrainerScript()
         {
             GameSnapshot poison = new(GameScreen.FieldTask, null, 2003, null, null);
+            GameSnapshot dpTrainer = poison with { Script = 3850 };
+            GameSnapshot ptTrainer = poison with { Script = 3928 };
 
             Assert.All([Dp(Metadata), Pt(Metadata)], profile =>
             {
                 Assert.True(profile.IsRepelMessage!(poison));
                 Assert.False(profile.IsRepelMessage(poison with { Script = 1 }));
             });
+            Assert.True(Dp(Metadata).IsTrainerChallenge!(dpTrainer));
+            Assert.False(Dp(Metadata).IsTrainerChallenge!(ptTrainer));
+            Assert.True(Pt(Metadata).IsTrainerChallenge!(ptTrainer));
+            Assert.False(Pt(Metadata).IsTrainerChallenge!(dpTrainer));
         }
 
         [Fact]
