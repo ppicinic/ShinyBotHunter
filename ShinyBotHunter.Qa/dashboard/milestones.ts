@@ -287,12 +287,19 @@ export async function launchHgss(admin: Page, handle: string, { clock = false, c
 
 export type WildForm = {
   phase: string; target?: 'PhaseTarget' | 'ShinyTarget' | 'NoTarget'; mode?: 'Run' | 'Spin' | 'Headbutt' | 'FishOldRod' | 'FishGoodRod' | 'FishSuperRod'
-  xRange?: number; yRange?: number; train?: { type: 'Standard' | 'Switch'; targetLevel: number }
+  xRange?: number; yRange?: number; train?: { type: 'Standard' | 'Switch'; targetLevel: number }; catchShinies?: boolean
 }
 
 const choose = async (field: Locator, value: string): Promise<void> => {
   await expect(field.locator(`option[value="${value}"]`), `${value} is not offered`).toBeAttached({ timeout: 30_000 })
   await field.selectOption(value)
+}
+
+export async function tickCatchShinies(card: Locator): Promise<void> {
+  const box = card.getByTestId('param-CatchShinies').locator('input')
+  await expect(box, 'the auto-catch box is unticked at first').not.toBeChecked()
+  await box.click()
+  await expect(box).toBeChecked()
 }
 
 /** Clicks the form's Run; returns its ISO time once the action's button is gone, or throws the card's red refusal. */
@@ -308,7 +315,7 @@ async function run(card: Locator, action: Locator, what: string): Promise<string
 
 /**
  * The card's Wild Encounter form through its `param-*` test ids: the saved milestone by its name; the target (PhaseTarget
- * by default), the mode (Run by default), the ranges and the training. Returns the Run click's ISO time; a refusal in the
+ * by default), the mode (Run by default), the ranges, the training and the auto-catch box. Returns the Run click's ISO time; a refusal in the
  * card's red box throws `the Run was refused: "<the server's sentence>"`.
  */
 export async function startWild(card: Locator, form: WildForm): Promise<string> {
@@ -325,6 +332,7 @@ export async function startWild(card: Locator, form: WildForm): Promise<string> 
     await card.getByTestId('param-TrainType').locator('select').selectOption(form.train.type)
     await card.getByTestId('param-TargetLevel').locator('input').fill(String(form.train.targetLevel))
   }
+  if (form.catchShinies) await tickCatchShinies(card)
   return run(card, picker, `${WILD} ${JSON.stringify(form)}`)
 }
 
@@ -337,7 +345,7 @@ export async function startPlan(card: Locator, name: string): Promise<string> {
   return run(card, picker, `Plan ${name}`)
 }
 
-async function cancelOnce(card: Locator): Promise<void> {
+export async function cancelOnce(card: Locator): Promise<void> {
   await card.page().getByRole('button', { name: 'Bot Control', exact: true }).click()
   await card.getByRole('button', { name: 'Cancel', exact: true }).click()
   await card.getByRole('button', { name: 'Yes', exact: true }).click()
@@ -548,22 +556,22 @@ export async function writeRepel(steps: number): Promise<void> {
 
 const extensionOf = (raw: Buffer): Buffer => crypt(raw.subarray(EXTENSION, MON_SIZE), raw.readUInt32LE(0))
 
-/** Party slot 1's level and current HP in its party extension: re-encrypted, only the differing bytes written, decoded back. */
-export async function writeLeadExtension({ hp, level }: { hp?: number; level?: number }): Promise<void> {
+/** The level and current HP in the party extension of slot `slot` (1-based, the lead by default): re-encrypted, only the differing bytes written, decoded back. */
+export async function writeLeadExtension({ hp, level }: { hp?: number; level?: number }, slot = 1): Promise<void> {
   await idle('writeLeadExtension')
-  const addr = await slotAddr(0)
+  const addr = await slotAddr(slot - 1)
   const raw = await readMemory(addr, MON_SIZE)
-  expect(decodeMon(raw).checksumValid, 'the lead fails its checksum before the write').toBe(true)
+  expect(decodeMon(raw).checksumValid, `slot ${slot} fails its checksum before the write`).toBe(true)
   const ext = extensionOf(raw)
-  step(`lead before: level ${ext[4]}, HP ${ext.readUInt16LE(6)}/${ext.readUInt16LE(8)}`)
+  step(`slot ${slot} before: level ${ext[4]}, HP ${ext.readUInt16LE(6)}/${ext.readUInt16LE(8)}`)
   if (level !== undefined) ext[4] = level
   if (hp !== undefined) ext.writeUInt16LE(hp, 6)
   const out = Buffer.from(raw)
   crypt(ext, raw.readUInt32LE(0)).copy(out, EXTENSION)
-  await writeLogged(`lead extension ${JSON.stringify({ hp, level })}`, addr, out)
+  await writeLogged(`slot ${slot} extension ${JSON.stringify({ hp, level })}`, addr, out)
   const after = extensionOf(await readMemory(addr, MON_SIZE))
-  if (level !== undefined) expect(after[4], 'the lead\'s level after the write').toBe(level)
-  if (hp !== undefined) expect(after.readUInt16LE(6), 'the lead\'s HP after the write').toBe(hp)
+  if (level !== undefined) expect(after[4], `slot ${slot}'s level after the write`).toBe(level)
+  if (hp !== undefined) expect(after.readUInt16LE(6), `slot ${slot}'s HP after the write`).toBe(hp)
 }
 
 // Blocks A to D in that order, decrypted: under a PID whose shuffle is 0 the stored order is ABCD, so rewritePid to such a
