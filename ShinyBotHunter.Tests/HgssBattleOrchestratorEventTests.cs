@@ -120,6 +120,139 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(0, bot.PartyReads);
         }
 
+        private sealed class HandOverRun
+        {
+            public GameState State { get; }
+            public List<string> Calls { get; } = [];
+            public bool QueueClosed { get; init; }
+
+            public HandOverRun()
+            {
+                State = StartingBattle(new FakeBot(Task.CompletedTask), new ShinyTarget());
+                State.SwapState(EventState.Waiting);
+                State.CatchShinies = true;
+                State.TargetPokemon = new() { PokemonData = new PokemonData { Name = "Pikachu" }, GameFileName = "fake.nds", Phase = "Phase" };
+            }
+
+            public Task RunAsync(Func<HgssCatchEnd> autoCatch) => HgssBattleOrchestratorEvent.HandOverAsync(State,
+                () =>
+                {
+                    Calls.Add($"catch at {State.State.Peek()}");
+                    return Task.FromResult(autoCatch());
+                },
+                s =>
+                {
+                    Calls.Add($"{s} [target {(State.TargetPokemon is null ? "gone" : "kept")}]");
+                    return QueueClosed ? throw new ChannelClosedException() : Task.CompletedTask;
+                },
+                () => { Calls.Add("end wait"); return Task.CompletedTask; }, NullLogger.Instance);
+        }
+
+        private const string LostMessage = "fake.nds: the shiny Pikachu was not caught: the wild Pokémon fainted. It stays on record as not caught. The hunt goes on. [target kept]";
+
+        [Fact]
+        public async Task TargetFound_CatchShiniesOff_StaysParkedAndNeverCallsAutoCatch()
+        {
+            HandOverRun run = new();
+            run.State.CatchShinies = false;
+
+            await run.RunAsync(() => new(CatchEndKind.Caught, ""));
+
+            Assert.Empty(run.Calls);
+            Assert.Equal([EventState.Waiting], run.State.State);
+            Assert.NotNull(run.State.TargetPokemon);
+        }
+
+        [Fact]
+        public async Task NoTarget_CatchShiniesOn_NeverCallsAutoCatch()
+        {
+            HandOverRun run = new();
+            run.State.SwapState(EventState.DecideAction);
+
+            await run.RunAsync(() => new(CatchEndKind.Caught, ""));
+
+            Assert.Empty(run.Calls);
+            Assert.Equal([EventState.DecideAction], run.State.State);
+        }
+
+        [Fact]
+        public async Task HandOver_Caught_GoesToResumeWithTheTargetKept()
+        {
+            HandOverRun run = new();
+
+            await run.RunAsync(() => new(CatchEndKind.Caught, ""));
+
+            Assert.Equal(["catch at Running"], run.Calls);
+            Assert.Equal([EventState.Resume], run.State.State);
+            Assert.NotNull(run.State.TargetPokemon);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task HandOver_Lost_TellsOnceEndsTheWaitAndGoesOn(bool queueClosed)
+        {
+            HandOverRun run = new() { QueueClosed = queueClosed };
+
+            await run.RunAsync(() => new(CatchEndKind.Lost, "the wild Pokémon fainted"));
+
+            Assert.Equal(["catch at Running", LostMessage, "end wait"], run.Calls);
+            Assert.Equal([EventState.EnemyFainted], run.State.State);
+            Assert.Null(run.State.TargetPokemon);
+        }
+
+        [Fact]
+        public async Task HandOver_NoPokemonLeft_TellsOnceAndParks()
+        {
+            HandOverRun run = new();
+
+            await run.RunAsync(() => new(CatchEndKind.NoneLeft, "no Pokémon was left to fight"));
+
+            Assert.Equal(["catch at Running", "fake.nds: the shiny Pikachu was not caught: no Pokémon was left to fight. It stays on record as not caught. The hunt is waiting: take the game back to the hunting place, then press Resume. [target kept]"], run.Calls);
+            Assert.Equal([EventState.Waiting], run.State.State);
+            Assert.Null(run.State.TargetPokemon);
+        }
+
+        [Theory]
+        [InlineData("no ball is left to throw", "no ball is left to throw")]
+        [InlineData("Waited for the bag to open (last seen: a long read); the game state stayed a long snapshot", "Waited for the bag to open")]
+        public async Task HandOver_Parked_TellsOnceAndKeepsTheTarget(string sentence, string told)
+        {
+            HandOverRun run = new();
+
+            await run.RunAsync(() => new(CatchEndKind.Parked, sentence));
+
+            Assert.Equal(["catch at Running", Parked(told)], run.Calls);
+            Assert.Equal([EventState.Waiting], run.State.State);
+            Assert.NotNull(run.State.TargetPokemon);
+        }
+
+        private static string Parked(string told) =>
+            $"fake.nds: the shiny Pikachu is waiting for you, auto-catch stopped: {told}. Finish the battle by hand, then press Resume once the game stands in the field. [target kept]";
+
+        [Fact]
+        public async Task HandOver_StaleGateThrown_TellsOnceAndParks()
+        {
+            HandOverRun run = new();
+
+            await run.RunAsync(() => throw new GameStateTimeoutException("the battle menu", default));
+
+            Assert.Equal(["catch at Running", Parked("Waited for the battle menu")], run.Calls);
+            Assert.Equal([EventState.Waiting], run.State.State);
+            Assert.NotNull(run.State.TargetPokemon);
+        }
+
+        [Fact]
+        public async Task HandOver_Cancelled_Throws_KeepsTheTarget()
+        {
+            HandOverRun run = new();
+
+            await Assert.ThrowsAsync<OperationCanceledException>(() => run.RunAsync(() => throw new OperationCanceledException()));
+
+            Assert.Equal(["catch at Running"], run.Calls);
+            Assert.NotNull(run.State.TargetPokemon);
+        }
+
         private const string TrainerSentence = "A trainer battle started on R30.";
         private static readonly GameSnapshot TrainerChallenge = new(GameScreen.FieldTask, null, 3739, null, 0x0203FF45);
 
