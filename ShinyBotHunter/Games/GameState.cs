@@ -47,6 +47,7 @@ namespace ShinyBotHunter.Games
         public TrainType TrainType { get; set; } = TrainType.None;
         public int? TargetLevel { get; set; } = null;
         public bool Pickup { get; set; } = false;
+        public bool CatchShinies { get; set; } = false;
         public bool TrainingComplete { get; set; } = false;
         // 1-based party slot of the battler switched to; set only when TrainType is Switch.
         public int? SwitchSlot { get; set; } = null;

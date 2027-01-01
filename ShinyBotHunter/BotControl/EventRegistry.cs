@@ -117,7 +117,7 @@ namespace ShinyBotHunter.BotControl
         {
             Name = name,
             RequiredParameters = ["PhaseName", "TargetType", "EncounterType"],
-            OptionalParameters = ["TrainType"],
+            OptionalParameters = ["TrainType", "CatchShinies"],
             ConditionalParameters = [new ConditionalParameters() { Condition = new Condition() { ConditionType = ConditionType.Eq, Name = "EncounterType", Value = "Run" }, Name = "xRange" },
                 new ConditionalParameters() { Condition = new Condition() { ConditionType = ConditionType.Eq, Name = "EncounterType", Value = "Run" }, Name = "yRange" },
                 new ConditionalParameters() { Condition = new Condition() { ConditionType = ConditionType.Neq, Name = "TrainType", Value = "None" }, Name = "TargetLevel" },
