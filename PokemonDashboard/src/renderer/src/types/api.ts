@@ -504,6 +504,7 @@ export interface NewEventLegArguments {
   switchSlot?: number
   // Take the Pickup Pokémon's held items after a won battle; sent only with a train mode
   pickup?: boolean
+  catchShinies?: boolean
 }
 
 // Matches C# PartySlotInfo record in ViewRecords.cs (GET /api/bot/getParty/{pos})

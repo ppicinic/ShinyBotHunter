@@ -40,6 +40,7 @@ namespace ShinyBotHunter.Tests
 
         private const string NoHeadbuttTrees = "Ruby and Sapphire have no Headbutt trees.";
         private const string NoFishing = "This game has no fishing hunt yet.";
+        private const string NoAutoCatch = "Ruby and Sapphire have no auto-catch.";
         private const string NoTrainingAddresses = "Training needs a US Ruby or Sapphire ROM (game code AXVE or AXPE).";
         private const string NoPickupMember = "No Pokémon in your party has the Pickup ability.";
         private const string PickupNeedsTrainMode = "Pickup needs a train mode: the Pokémon must be knocked out, not fled from.";
@@ -116,10 +117,11 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("Wild Encounter", wild.Name);
             var disabled = wild.DisabledChoices!;
             // No Headbutt known and no Pickup member: Headbutt's capability reason wins, and Pickup has the party's.
-            Assert.Equal(["EncounterType", "Pickup"], disabled.Keys);
+            Assert.Equal(["CatchShinies", "EncounterType", "Pickup"], disabled.Keys.Order());
             Assert.Equal(HeadbuttAndFishing, disabled["EncounterType"]);
             Assert.Equal(["true"], disabled["Pickup"].Keys);
             Assert.Equal(NoPickupMember, disabled["Pickup"]["true"]);
+            Assert.Equal(new() { ["true"] = NoAutoCatch }, disabled["CatchShinies"]);
         }
 
         [Fact]
@@ -139,8 +141,9 @@ namespace ShinyBotHunter.Tests
 
             var disabled = WildStart.DisabledByCapabilities(rs.Flavor, rs.Capabilities);
 
-            Assert.Equal(["EncounterType"], disabled.Keys);
+            Assert.Equal(["CatchShinies", "EncounterType"], disabled.Keys.Order());
             Assert.Equal(HeadbuttAndFishing, disabled["EncounterType"]);
+            Assert.Equal(new() { ["true"] = NoAutoCatch }, disabled["CatchShinies"]);
         }
 
         [Fact]
@@ -167,8 +170,9 @@ namespace ShinyBotHunter.Tests
 
             var disabled = WildStart.DisabledByCapabilities(GameFlavor.RS, caps);
 
-            Assert.Equal(["EncounterType"], disabled.Keys);
+            Assert.Equal(["CatchShinies", "EncounterType"], disabled.Keys.Order());
             Assert.Equal(HeadbuttAndFishing, disabled["EncounterType"]);
+            Assert.Equal(new() { ["true"] = NoAutoCatch }, disabled["CatchShinies"]);
         }
 
         [Fact]
@@ -177,6 +181,15 @@ namespace ShinyBotHunter.Tests
             var (service, bot, _, _) = await LaunchAsync(OneHealthy);
 
             Assert.Equal(NoHeadbuttTrees, await RefusalAsync(service, Run(a => a.EncounterType = EncounterType.Headbutt)));
+            Assert.Equal(0, bot.PartyReads);
+        }
+
+        [Fact]
+        public async Task StartWithCatchShinies_Rs_Is400()
+        {
+            var (service, bot, _, _) = await LaunchAsync(OneHealthy);
+
+            Assert.Equal(NoAutoCatch, await RefusalAsync(service, Run(a => a.CatchShinies = true)));
             Assert.Equal(0, bot.PartyReads);
         }
 
