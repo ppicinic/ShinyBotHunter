@@ -303,6 +303,35 @@ Script 10407. 16 or 17 messages at `0x021EF349`, each taken by one `H.A.4`; thre
 
 Talking to the guard with flag `0xAA7` set: one message, then `ScrCmd_WaitButton` (`0x02041075`), field free. 3 presses, 3.4 s, no Yes/No.
 
+## Checks before the auto-catch build (2027-01-01)
+
+Made for task [#1585](https://github.com/ppicinic/ShinyBotHunter/issues/1585) on two more launches, each on a grant from the Emulator gate. Reads and the touches of the tables above, no bot code. Rig: this spike's scripts, copied to `qa-runs/20270101-auto-catch-probe/` in the worktree `D:\Code\ShinyBotHunter-auto-catch`.
+
+| Launch | ROM | Save |
+|---|---|---|
+| 7 | HeartGold, as above | launch 4's save with the lead holding Leftovers and Rain Dance and Sunny Day as its third and fourth move (rig cheat) |
+| 8 | SoulSilver (`POKEMON SS`, `IPGE`, revision 0, SHA-1 `4a89193e…`) | a copy of `hgss/qa-ss-route30-catch.SaveRAM`, five in the party |
+
+**SoulSilver uses the same addresses**: the task queue, the bag and party list functions, the bag's and the party list's fields, both battlers and every read in the next table. The touches on BAG, POKé BALLS, back and POKéMON landed the same way.
+
+| Read | Where | Seen |
+|---|---|---|
+| Task queue limit and count | queue `+0x00`, `+0x02` (u16) | 160; 17 to 30 tasks |
+| The tasks' array | pointer at queue `+0x24`, `0x1C` bytes each | the queue's address + `0x2B4`; every task of the linked list is an entry of it, and the entries with a function other than 0 are the same set, at the menu, with the bag open and with the party list open |
+| Terrain | `BattleSystem + 0x2400` | 2 in grass, both games |
+| The battle's time | `BattleSystem + 0x2410` | 1 at 10:00, both games |
+| Fishing | `BattleSystem + 0x2478`, bit 3 | 0 in a grass battle |
+| Weather | `BattleContext + 0x180` | 0; `0x1` after Rain Dance; `0x10` after Sunny Day |
+| The battle's Pokédex | `[BattleSystem + 0x60]`: magic `0xBEEFCAFE`, caught bits from `+0x04`, bit species - 1 | the same bits as the save's Pokédex, both games |
+| Types, ability, held item | battle struct `+0x24` and `+0x25`, `+0x27`, `+0x78` (u16) | Typhlosion 10, 10, 66 and 234; Pidgey 0, 2, 77; Drowzee 14, 14, 108 |
+| Stat stages | battle struct `+0x18`, eight bytes | 6 each; no change of a stage was met |
+
+- **Transform.** A wild Ditto's battle struct reads the copied species (157), types and ability after its Transform, and keeps its own HP (30 of 30). The foe's own Pokémon data still says Ditto.
+- **A move the game refuses.** The touch on a move with no PP, or on one the wild Drowzee had Disabled, gives `ctx.sel` 15 and a message, and 2.0 s later `ctx.sel` 4, the move list, with no press. `S.128.175.5` on the move list goes back to the menu (`ctx.sel` 1) in 0.3 s, once.
+- **The faint question's party list** holds the chosen slot at the same place, arguments `+0x11`: 0 when it opens, 3 after the touch on slot 3, while data `+0x207A` read 1. SHIFT then sent that Pokémon out.
+- **A catch with a free party slot** (SoulSilver, Pidgey, already in the Pokédex): the getter ran to 16, 17, 19; after the No, 22, 33 and the field 1.3 s after the touch. State 25 did not come, and the party went from five to six. Script file 11 stayed through every state.
+- Not seen: the time value at night and in a cave, terrain in water and in a cave, the fishing bit set.
+
 ## The parked battle
 
 The owner's question: is a parked shiny lost when the contest's time runs out?
