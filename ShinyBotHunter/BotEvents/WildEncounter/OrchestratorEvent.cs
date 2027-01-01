@@ -60,14 +60,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             // navigation state underneath, and popping back to it lets that leg carry on.
             if(state.State.Count > 0 && state.State.Peek() == EventState.Resume)
             {
-                await ResumeAsync(state, async () =>
-                {
-                    if (!await CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState,
-                        s => provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync(s), logger, cancellationToken)) return false;
-                    // Queued after the check, so it runs behind any catch the check queued.
-                    await persistenceService.EndWaitAsync(state.Profile.Flavor, state.Bot.GameFileName, state.Milestone);
-                    return true;
-                }, TrainerResumeStale, logger, cancellationToken);
+                await ResumeAsync(state, () => CheckForCatchAndEndWaitAsync(state, NotifyStopAsync, caughtByBot: false, cancellationToken),
+                    TrainerResumeStale, logger, cancellationToken);
             }
             if(state.State.Count > 0 && state.State.Peek() == EventState.Init)
             {
@@ -103,6 +97,11 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                     {
                         await (battleEvent ??= state.Bot.Profile.CreateBattleEvent!(provider)).ExecuteWithResultAsync(state, cancellationToken);
                     }
+                    else if(topState == EventState.Resume)
+                    {
+                        await ResumeAfterBotCatchAsync(state, tell => CheckForCatchAndEndWaitAsync(state, tell, caughtByBot: true, cancellationToken),
+                            NotifyStopAsync, TrainerResumeStale, logger, cancellationToken);
+                    }
                     else if(topState == EventState.BattleComplete)
                     {
                         state.State.Pop();
@@ -128,6 +127,34 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 liveRates.EndLive(state.Bot.GameFileName);
             }
             return state.State.Count == 0 ? EventState.NotStarted : state.State.Peek();
+        }
+
+        private Task NotifyStopAsync(string sentence) => provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync(sentence);
+
+        private async Task<bool> CheckForCatchAndEndWaitAsync(GameState state, Func<string, Task> notifyStop, bool caughtByBot, CancellationToken ct)
+        {
+            if (!await CheckForCatchAsync(state, reader, provider, persistenceService.AddCaughtPokemonAsync, UpdateMilestoneState, notifyStop, logger, ct, caughtByBot))
+            {
+                return false;
+            }
+            // Queued after the check, so it runs behind any catch the check queued.
+            await persistenceService.EndWaitAsync(state.Profile.Flavor, state.Bot.GameFileName, state.Milestone);
+            return true;
+        }
+
+        internal static async Task ResumeAfterBotCatchAsync(GameState state, Func<Func<string, Task>, Task<bool>> checkForCatch, Func<string, Task> notifyStop,
+            TimeSpan fieldFreeStale, ILogger logger, CancellationToken ct)
+        {
+            bool told = false;
+            await ResumeAsync(state, () => checkForCatch(sentence =>
+            {
+                told = true;
+                return notifyStop(sentence);
+            }), fieldFreeStale, logger, ct);
+            if (state.State.Peek() == EventState.Waiting && !told)
+            {
+                await TellAsync(notifyStop, $"{state.Bot.GameFileName}: auto-catch caught the shiny {state.TargetPokemon!.PokemonData.Name}, but it was not found in the party or the boxes, or they could not be read. It is not saved and not recorded. The hunt is waiting: look for it in the game, then press Resume to check once more. If it is still not found then, the hunt goes on without recording it.", logger);
+            }
         }
 
         internal static async Task ResumeAsync(GameState state, Func<Task<bool>> checkForCatch, TimeSpan fieldFreeStale, ILogger logger, CancellationToken ct)
@@ -247,7 +274,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         // parked rather than moving on and losing the catch.
         internal static async Task<bool> CheckForCatchAsync(GameState state, PokemonStateReader reader, IServiceProvider provider,
             Func<PersistPokemonData, Task> addCaughtPokemon, Func<GameState, Task> updateMilestoneState, Func<string, Task> notifyStop,
-            ILogger logger, CancellationToken ct)
+            ILogger logger, CancellationToken ct, bool caughtByBot = false)
         {
             if (state.TargetPokemon is null)
             {
@@ -288,6 +315,10 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 await addCaughtPokemon(state.TargetPokemon!);
                 state.TargetPokemon = null;
                 await state.Bot.FlushSave();
+            }
+            else if (caughtByBot)
+            {
+                return false;
             }
             state.TargetPokemon = null;
             await updateMilestoneState(state);
