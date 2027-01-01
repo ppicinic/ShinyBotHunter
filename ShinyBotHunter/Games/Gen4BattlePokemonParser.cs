@@ -36,7 +36,7 @@ namespace ShinyBotHunter.Games
                 HeldItem = BitConverter.ToUInt16(data, 0x78),
                 // HP, Attack, Defense, Speed, Sp. Atk, Sp. Def, accuracy, evasion; raw 6 is neutral; only 6 was observed.
                 StatStages = data[0x18..0x20].Select(raw => (sbyte)(raw - 6)).ToArray(),
-                // Decomp only down to MoveNoChoice; the five stats after it observed, HeartGold only.
+                // Decomp only down to MoveNoChoice; the five stats after it observed.
                 Status2 = BitConverter.ToUInt32(data, 0x70),
                 TauntTurns = (int)(BitConverter.ToUInt32(data, 0x88) >> 8 & 7),
                 DisabledMove = BitConverter.ToUInt16(data, 0xA8),
