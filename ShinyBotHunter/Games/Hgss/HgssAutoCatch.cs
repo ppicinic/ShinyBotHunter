@@ -61,6 +61,7 @@ namespace ShinyBotHunter.Games.Hgss
         internal TimeSpan Confirm { get; init; } = TimeSpan.FromSeconds(2);
         internal TimeSpan Stale { get; init; } = TimeSpan.FromSeconds(20);
 
+        private static readonly HgssCatchEnd WildCaught = new(CatchEndKind.Caught, "");
         private static readonly HgssCatchEnd WildFainted = new(CatchEndKind.Lost, "the wild Pokémon fainted");
         private static readonly HgssCatchEnd EndedWithoutACatch = new(CatchEndKind.Lost, "the battle ended without a catch");
         private static readonly HgssCatchEnd NobodyLeft = new(CatchEndKind.NoneLeft, "no Pokémon was left to fight");
@@ -81,6 +82,10 @@ namespace ShinyBotHunter.Games.Hgss
                         s => s.Game is { Screen: GameScreen.BattleMenu, TextPrinter: null } || AsksForTheNextPokemon(s) || HowItEnded(s) is not null, ct);
                     if (HowItEnded(now) is { } ended)
                     {
+                        if (ended == WildCaught)
+                        {
+                            await PassCatchScreensAsync(bot, throwWith, now, ct);
+                        }
                         return ended;
                     }
 
@@ -137,6 +142,7 @@ namespace ShinyBotHunter.Games.Hgss
             { Screen: GameScreen.BattleExpPrompt } when s.Screen.Script is { } script && script != Table.BallThrowScript => WildFainted,
             { Screen: GameScreen.BattleOver, Outcome: BattleOutcome.Won } => WildFainted,
             { Screen: GameScreen.BattleOver, Outcome: BattleOutcome.Lost or BattleOutcome.Draw } => NobodyLeft,
+            { Screen: GameScreen.BattleOver, Outcome: BattleOutcome.Caught } => WildCaught,
             { Screen: GameScreen.BattleOver, Outcome: not null } => EndedWithoutACatch,
             _ => IsOnField(s.Game) ? EndedWithoutACatch : null,
         };
@@ -230,7 +236,7 @@ namespace ShinyBotHunter.Games.Hgss
                 return null;
             }
             await PassCatchScreensAsync(bot, throwWith, result, ct);
-            return new(CatchEndKind.Caught, "");
+            return WildCaught;
 
             BallChoice? Choose((ushort Item, ushort Count)[] balls) => CatchValue.Best(balls, wild, battle.ActivePokemon,
                 damageService.WeightHectograms(wild.Species), conditions.Terrain, conditions.Time, conditions.Fishing, conditions.SpeciesCaught, turns);

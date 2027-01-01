@@ -574,6 +574,16 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public async Task ABallThrownByHandCatches_IsCaughtOnTheField()
+        {
+            ScriptedGame game = new([Menu(MoveOne), MoveList(MoveOne), MoveUsed, Thrown(10), Thrown(19), BattleOver, Outside(GameScreen.Transitioning), Field]);
+
+            Assert.Equal(new HgssCatchEnd(CatchEndKind.Caught, ""), await RunAsync(game, CatchThrow.Bag, [Fight([Move.Headbutt])]));
+            Assert.Equal([MoveOne, MoveOne], game.Touches);
+            Assert.True(game.Finished);
+        }
+
+        [Fact]
         public async Task LastSportBallFails_IsLost()
         {
             ScriptedGame game = Contest(Thrown(1), Thrown(31), Thrown(32), Fled);
