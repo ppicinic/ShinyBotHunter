@@ -131,6 +131,8 @@ Made by the orchestrator where the requirements did not say, 2027-01-01. Those m
 - **Wild moves that stop all damage (FR-3), owner asked.** Besides recoil, Explosion and Self-Destruct: Jump Kick, High Jump Kick, a Ghost's Curse, and Thrash, Petal Dance and Outrage.
 - **Wild moves that stop ordinary attacks only.** When the wild Pokémon could act first and make the roll too low (Transform, Belly Drum, Swagger, Roost, Encore and the like), only False Swipe is used.
 - **Known limit: our own Pokémon's ability.** A wild Pokémon at low HP that hits a Pokémon with Rough Skin, Poison Point, Flame Body or Effect Spore, or one holding a Jaboca or Rowap Berry, can faint from it. Nothing in the bot prevents that; do not lead with one. The same for a wild Metronome that calls Explosion.
+- **Known limit: a Pokémon that does not obey.** A traded one above the badges' level can use another of its moves instead of the chosen one. The bot does not read this; do not bring one.
+- **Sand Stream and Snow Warning** on the bench are never switched in for a role, since their weather would faint the wild Pokémon; after a faint they come last.
 - **The roll** uses both battlers' live stats, types, ability, held item, stages and the weather. What cannot be calculated is not safe to use, and counts as danger when it is the wild Pokémon's.
 - **No Pokémon left (FR-15), owner asked.** The hunt parks with the lost-shiny message; it does not go on from a blackout.
 - **A ball's condition that does not read** counts as not met, and the log says so.
