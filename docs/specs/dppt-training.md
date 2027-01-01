@@ -96,6 +96,7 @@ Emulator QA runs once, on the feature branch tip, through the Emulator gate.
 - Battle Style is always SHIFT (owner, 2026-12-30: "no. battle style is always shift."). Nothing is built or tested for SET.
 - Once the Target Level is reached and the hunt goes on for its milestone, it only runs from battles: a faint there is fled, and no heal trip follows, as on HeartGold and SoulSilver (told to the owner on 2026-12-30).
 - A save that has not met Oreburgh City's guide is walked to the gym by him once; a heal trip he interrupts parks.
+- Until the story hides him in Oreburgh Mine, the rival stands on Oreburgh City (282, 757), in front of the Gym and on the way from Oreburgh Gate to the Pokémon Center. The maps leave out a person with a hide flag, so a heal trip from the Gate parks there with the stuck message (seen on Platinum, 2026-12-31; Diamond's data has him on the same tile). Routes by story flag are epic #28.
 - No double battles, no Safari, no fishing or surfing training.
 - A shiny met while training is treated as the wild hunt treats it: a target parks the hunt at the menu, any other is fought.
 - Struggle (no PP) is not handled: the heal trip leaves at fewer than 3 PP, before it can happen.
