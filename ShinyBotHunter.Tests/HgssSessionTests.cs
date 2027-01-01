@@ -316,6 +316,41 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((script, expected), (read.Script, read.CatchState));
         }
 
+        private const uint Pokedex = 0x023F0000;
+
+        private static FakeMemoryClient ConditionsMemory()
+        {
+            FakeMemoryClient memory = BattleMemory(menuState: 1, command: 5);
+            memory.Place(BattleSystem + 0x2400, [7]);
+            memory.Place(BattleSystem + 0x2410, [3]);
+            memory.Place(BattleSystem + 0x2478, [0x08]);
+            memory.Place(BattleContext + 0x180, [0x02]);
+            PlacePointer(memory, BattleSystem + 0x60, Pokedex);
+            memory.Place(Pokedex + 0x04 + 3, [0x10]);
+            return memory;
+        }
+
+        [Theory]
+        [InlineData(28, false)]
+        [InlineData(29, true)]
+        [InlineData(30, false)]
+        public async Task CatchConditions_Read(ushort species, bool caught)
+        {
+            Assert.Equal(new HgssSession.CatchConditions(7, 3, true, caught, 0x2),
+                await HgssSession.ReadCatchConditionsAsync(ConditionsMemory(), species, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task CatchConditions_ThatDoNotReadAreNull()
+        {
+            FakeMemoryClient noPokedex = ConditionsMemory();
+            PlacePointer(noPokedex, BattleSystem + 0x60, 0);
+
+            Assert.Equal(default, await HgssSession.ReadCatchConditionsAsync(FieldMemory(), 29, CancellationToken.None));
+            Assert.Equal(new HgssSession.CatchConditions(7, 3, true, null, 0x2),
+                await HgssSession.ReadCatchConditionsAsync(noPokedex, 29, CancellationToken.None));
+        }
+
         [Fact]
         public async Task AChainThatDoesNotReadIsNull()
         {

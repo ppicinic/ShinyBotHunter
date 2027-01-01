@@ -203,6 +203,27 @@ namespace ShinyBotHunter.Games.Hgss
                 : null;
         }
 
+        internal readonly record struct CatchConditions(int? Terrain, int? Time, bool? Fishing, bool? SpeciesCaught, uint? Weather);
+
+        internal static async Task<CatchConditions> ReadCatchConditionsAsync(IMemoryClient memory, ushort species, CancellationToken ct)
+        {
+            int dexBit = species - 1;
+            ChainBlockResult[] read = await memory.ReadChainBlocksAsync(
+            [
+                BattleSystemBlock(Table.BattleTimeOffset + 4 - Table.BattleTerrainOffset, Table.BattleTerrainOffset),
+                BattleSystemBlock(4, Table.BattleFishingOffset),
+                BattleSystemBlock(1, Table.BattlePokedexOffset, Table.PokedexCaughtOffset + (dexBit >> 3)),
+                BattleSystemBlock(4, Table.BattleContextOffset, Table.BattleWeatherOffset),
+            ], ct: ct);
+            byte[]?[] bytes = read.Select(r => r.Status == ChainBlockStatus.Ok ? r.Bytes : null).ToArray();
+            return new(
+                bytes[0] is { } terrain ? BitConverter.ToInt32(terrain, 0) : null,
+                bytes[0] is { } time ? BitConverter.ToInt32(time, Table.BattleTimeOffset - Table.BattleTerrainOffset) : null,
+                bytes[1] is { } fishing ? (BitConverter.ToUInt32(fishing, 0) & Table.BattleFishingBit) != 0 : null,
+                bytes[2] is { } caught ? (caught[0] & (1 << (dexBit & 7))) != 0 : null,
+                bytes[3] is { } weather ? BitConverter.ToUInt32(weather, 0) : null);
+        }
+
         private static ChainBlockRequest BattleSystemBlock(int length, params int[] hops)
             => new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, Table.BattleSystemOffset, .. hops], length);
 
