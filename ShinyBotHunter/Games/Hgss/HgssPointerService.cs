@@ -562,7 +562,7 @@ namespace ShinyBotHunter.Games.Hgss
         public int BattleBagSlotOffset => 0x27;
         public int BattleBagScrollOffset => 0x2C;
 
-        // Battle party list: task (overlay 8 root), state, slot (u8) observed; order (u8[6]) decomp only; QA: none yet: auto-catch
+        // Battle party list: task (overlay 8 root), state, slot (u8), order (u8[6], HeartGold only); observed; QA: none yet: auto-catch
         public uint BattlePartyListTask => 0x0221BE99;
         public int BattlePartyListStateOffset => 0x2078;
         public int BattlePartyListSlotOffset => 0x11;
