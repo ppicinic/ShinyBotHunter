@@ -400,6 +400,23 @@ namespace ShinyBotHunter.Tests
             AssertSwitch(3, Decide(Lead(Move.Growl), Wild(300, Move.Growl), [attacker, falseSwipe, sleep]));
         }
 
+        [Theory]
+        [InlineData(Ability.SandStream)]
+        [InlineData(Ability.SnowWarning)]
+        public void AnAbilityThatBringsHurtfulWeather_IsForNoRole_AndTheLastTankiest(Ability ability)
+        {
+            PokemonData[] bench = [Benched(Move.Headbutt), Benched(Move.FalseSwipe), Benched(Move.Spore)];
+            Array.ForEach(bench, data => data.Ability = (byte)ability);
+            BattlePokemon fainted = Lead(Move.Growl);
+            fainted.HP = fainted.Pokemon.HP = 0;
+            BattlePokemon notCalculated = Wild(300, Move.Magnitude);
+
+            AssertThrow(Decide(Lead(Move.Growl), Wild(300, Move.Growl), bench));
+            AssertSwitch(4, Decide(fainted, Wild(300, Move.Headbutt), [.. bench, Benched(Move.Growl, 1)]));
+            AssertSwitch(4, Decide(fainted, notCalculated, [.. bench, Benched(Move.Growl)]));
+            AssertSwitch(1, Decide(fainted, Wild(300, Move.Headbutt), bench));
+        }
+
         [Fact]
         public void TheBenchHasTheGamesTypes()
         {

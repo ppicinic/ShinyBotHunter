@@ -28,6 +28,8 @@ namespace ShinyBotHunter.Games.Hgss
         // On entry these change the roll worked out on the bench; two of them could switch in turn without end.
         private static readonly Ability[] ChangingTheRoll = [Ability.Download, Ability.Trace, Ability.Drizzle, Ability.Drought];
 
+        private static readonly Ability[] BringingHurtfulWeather = [Ability.SandStream, Ability.SnowWarning];
+
         public static HgssCatchTurn Decide(
             PokemonBattleState battle, uint? weather, IReadOnlySet<int> refusedMoves, bool canSwitch, SmogonDamageService damage)
         {
@@ -46,7 +48,9 @@ namespace ShinyBotHunter.Games.Hgss
                 .ToList();
             if (active.HP == 0)
             {
-                int tankiest = bench.MinBy(entry => (double?)StrongestHit(wild, entry.Pokemon, weather, damage) / entry.Pokemon.HP ?? double.PositiveInfinity).Index;
+                int tankiest = bench.MinBy(entry => (
+                    BringingHurtfulWeather.Contains((Ability)entry.Pokemon.Ability),
+                    (double?)StrongestHit(wild, entry.Pokemon, weather, damage) / entry.Pokemon.HP ?? double.PositiveInfinity)).Index;
                 return new(CatchAction.Switch, tankiest, "the active Pokémon fainted; this one loses the smallest share of its HP");
             }
 
@@ -62,7 +66,9 @@ namespace ShinyBotHunter.Games.Hgss
 
             int[] usable = UsableSlots(active, refusedMoves);
             var replacements = bench.Where(entry =>
-                canSwitch && !IsTrapped(active, wild) && 2 * StrongestHit(wild, entry.Pokemon, weather, damage) < entry.Pokemon.HP);
+                canSwitch && !IsTrapped(active, wild)
+                && !BringingHurtfulWeather.Contains((Ability)entry.Pokemon.Ability)
+                && 2 * StrongestHit(wild, entry.Pokemon, weather, damage) < entry.Pokemon.HP);
 
             if (IsWorthDamaging(wild, weather))
             {
