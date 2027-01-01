@@ -326,6 +326,7 @@ Made for task [#1585](https://github.com/ppicinic/ShinyBotHunter/issues/1585) on
 | Weather | `BattleContext + 0x180` | 0; `0x1` after Rain Dance; `0x10` after Sunny Day |
 | The battle's Pokédex | `[BattleSystem + 0x60]`: magic `0xBEEFCAFE`, caught bits from `+0x04`, bit species - 1 | the same bits as the save's Pokédex, both games |
 | Types, ability, held item | battle struct `+0x24` and `+0x25`, `+0x27`, `+0x78` (u16) | Typhlosion 10, 10, 66 and 234; Pidgey 0, 2, 77; Drowzee 14, 14, 108 |
+| Live stats | battle struct `+0x02` to `+0x0A` (u16): Attack, Defense, Speed, Sp. Atk, Sp. Def | 93, 68, 114, 104, 69 for the Typhlosion, as its save has them |
 | Stat stages | battle struct `+0x18`, eight bytes | 6 each; no change of a stage was met |
 
 - **Transform.** A wild Ditto's battle struct reads the copied species (157), types and ability after its Transform, and keeps its own HP (30 of 30). The foe's own Pokémon data still says Ditto.
