@@ -18,6 +18,12 @@ const AT_THE_NURSE = /\[Orchestrator\] State: HealAtPokemonCenter\s*$/
 const HOMEWARD = /\[Orchestrator\] State: ReturnToStart\s*$/
 const NURSE = /\[Navigator\] the nurse's script: A at .*, confirmed by .* \(sent: (\d)\)\s*$/
 
+// Counted from the log, not from the trip's number: a wild battle fled on a walk adds a ReturnToStart line.
+const seen = (pattern: RegExp, upTo?: RegExp): number => {
+  const log = backendLog()
+  return log.slice(0, upTo ? log.findLastIndex((l) => upTo.test(l)) + 1 : log.length).filter((l) => pattern.test(l)).length
+}
+
 type Trip = { what: string; morning: boolean; setUp?: () => Promise<void>; presses: number; goldCardSeen: boolean; pokerusIdentified: boolean }
 // The order is fixed: trip 3 has nine presses only because trip 2 set the Pokérus flag, and trip 4 needs the gold card flag of trip 3.
 const TRIPS: Trip[] = [
@@ -40,15 +46,16 @@ async function healTrip(s: Scene, n: number, { what, morning, setUp, ...expected
   step(`${trip}: the game's hour at the nurse is ${hour}`)
   if (morning) expect(hour >= 4 && hour <= 9, `${trip}: hour ${hour} is in the morning, 4 to 9`).toBe(true)
 
-  await waitDp(HOMEWARD, 2 * n - 1, 2 * MINUTE, `${trip}: the nurse heals the party; each earlier trip has two such lines`)
+  await waitDp(HOMEWARD, seen(HOMEWARD, AT_THE_NURSE) + 1, 2 * MINUTE, `${trip}: the nurse heals the party`)
   const presses = backendLog().slice(from).filter((l) => NURSE.test(l))
   step(`${trip}: ${presses.length} confirmed presses of A after the first, sent ${presses.map((l) => NURSE.exec(l)![1]).join(' ')}`)
   for (const line of presses.filter((l) => NURSE.exec(l)![1] !== '1')) step(`GATE FINDING, to report with the run: ${trip}: an A was sent twice: ${line.trim()}`)
   expect({ presses: presses.length, ...(await readNurseFlags()) }, `${trip}: the presses after the first and the nurse's two flags; its presses:\n${presses.join('\n')}`).toEqual(expected)
   expect((await readMon(1)).hp, `${trip}: HP as the walk home starts`).toBe(LEAD.maxHp)
 
-  await waitDp(CLEARING, 2 * n - 1, 8 * MINUTE, `${trip}: the walk home`)
-  await waitTrained(2 * n, 8 * MINUTE, `${trip}: one battle won after the heal`, START)
+  const home = seen(CLEARING) + 1
+  await waitDp(CLEARING, home, 8 * MINUTE, `${trip}: the walk home`)
+  await waitTrained(home + 1, 8 * MINUTE, `${trip}: one battle won after the heal`, START)
   const lines = backendLog().slice(from)
   expect([HEAL_TRIP, AT_THE_NURSE].map((p) => lines.filter((l) => p.test(l)).length), `${trip}: one heal trip and one visit to the nurse`).toEqual([1, 1])
   await shotAll(`0${n + 1}-trip-${n}`, s.pages)
