@@ -569,7 +569,7 @@ namespace ShinyBotHunter.Games.Hgss
         public int BattlePartyListOrderOffset => 0x2C;
 
         // Battle conditions: terrain, time (s32), fishing (u32, bit 3), Pokedex * in BS; caught flags in the Pokedex;
-        // weather (u32) in ctx; observed, the values in a cave decomp only; QA: none yet: auto-catch
+        // weather (u32) in ctx; observed, terrain 7, time 3 and the fishing bit HeartGold only, a cave's values decomp only; QA: none yet: auto-catch
         public int BattleTerrainOffset => 0x2400;
         public int BattleTimeOffset => 0x2410;
         public int BattleFishingOffset => 0x2478;
