@@ -1,7 +1,7 @@
 # Agent Readiness, Phase 7: Old Hunts, Open Bugs and Large Files
 
 Status: Implemented, on `main` (epic #1228). Go-ahead from the owner 2026-12-20
-Last updated: 2026-12-24
+Last updated: 2027-01-01
 Related: [Agent readiness plan](../plans/2026-12-agent-readiness.md), [Checked presses](agent-readiness-3b-presses.md), [Game session spec](game-session.md) (the "stable macro" list), [Press readings](../research/press-readings.md)
 
 ## Summary
@@ -108,7 +108,7 @@ Known gaps, none seen to fail:
 
 - Item 7 took the lint warnings to 0, but the QA driver's wire JSON is still untyped: `Json` in `driver.ts` is `any` under another name (#1239).
 - `hgss-plan-night` can meet a battle between its cancel and its plan Start, the race fixed in `hgss-milestone-anchor` (#1302).
-- Several specs and `writeLeadExtension` in `milestones.ts` make one raw checksum read, which can hit the frame in which the party is decrypted.
+- Several specs make one raw checksum read, which can hit the frame in which the party is decrypted. Closed for `writeLeadExtension` and `teachMove` in `milestones.ts` by #1605, which polls the read.
 - `rs-jirachi-soak` passed on exactly its floor of 20 rows. The floor is from before the summary view; at 174 to 192 s a cycle the hour holds 19, and the 20th comes from the cycle the scenario waits out.
 - The static scenarios' `02-summary-emulator.png` is often white, because it is taken as the summary fades in. Their checks read RAM.
 - Recorded runs from before #1304 ran slow, by about 4 % on RS and 12 % on DS, because the old recorder slowed the emulator, so their durations read long. The two speed scenarios run with no recorder and are not affected.
@@ -146,3 +146,4 @@ None yet.
 - 2026-12-23: Results name the carry-overs, the scenarios run after #1314 and the untyped `Json` (the plan session's review).
 - 2026-12-23: #1324 added (owner, relayed by the plan session): encounter rows are committed before their counts, so a failed count no longer loses the batch.
 - 2026-12-24: `hgss-wild-catch-resume` passed after #1324; Results say so. Merged to `main` on the owner's word.
+- 2027-01-01: the known gap on raw checksum reads is closed for `writeLeadExtension` and `teachMove` (#1605).
