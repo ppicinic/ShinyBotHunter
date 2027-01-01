@@ -24,6 +24,8 @@ namespace ShinyBotHunter.Tests
         private const uint Asleep = 2;
         private const uint Bound = 1 << 13;
         private const uint MeanLook = 1 << 26;
+        private const uint Torment = 1u << 31;
+        private const ushort ChoiceBand = 220;
 
         private SmogonDamageService damage = null!;
 
@@ -411,6 +413,71 @@ namespace ShinyBotHunter.Tests
             AssertSwitch(1, Decide(lead, Wild(300, Move.Headbutt), [gastly]));
             AssertSwitch(1, Decide(lead, Wild(300, Move.Ember), [vulpix]));
             AssertThrow(Decide(lead, Wild(300, Move.Ember), [Benched(Move.Spore, 60)]));
+        }
+
+        [Fact]
+        public void ARefusedMoveIsLeftOut()
+        {
+            BattlePokemon lead = Lead(Move.FalseSwipe, Move.Headbutt, Move.Spore);
+
+            AssertMove(1, Decide(lead, Wild(300, Move.Growl), refused: 0));
+            AssertMove(2, Decide(lead, Wild(300, Move.Growl), refused: [0, 1]));
+            AssertThrow(Decide(lead, Wild(300, Move.Growl), refused: [0, 1, 2]));
+        }
+
+        [Fact]
+        public void ADisabledMoveIsLeftOut()
+        {
+            BattlePokemon lead = Lead(Move.FalseSwipe, Move.Headbutt);
+            lead.DisabledMove = (ushort)Move.FalseSwipe;
+
+            AssertMove(1, Decide(lead, Wild(300, Move.Growl)));
+        }
+
+        [Fact]
+        public void ATauntedLeadUsesNoStatusMove()
+        {
+            BattlePokemon lead = Lead(Move.Spore, Move.Headbutt);
+            lead.TauntTurns = 2;
+
+            AssertMove(1, Decide(lead, Wild(300, Move.Growl)));
+            AssertThrow(Decide(lead, Wild(210, Move.Growl)));
+        }
+
+        [Fact]
+        public void AnEncoredLeadHasOnlyThatMove()
+        {
+            BattlePokemon lead = Lead(Move.FalseSwipe, Move.Spore);
+            lead.EncoredMove = (ushort)Move.Spore;
+
+            AssertMove(1, Decide(lead, Wild(300, Move.Growl)));
+            lead.EncoredMove = (ushort)Move.Headbutt;
+            AssertThrow(Decide(lead, Wild(300, Move.Growl)));
+        }
+
+        [Fact]
+        public void AChoiceLockedLeadWithNoPP_DoesNotMove()
+        {
+            BattlePokemon lead = Lead(Move.FalseSwipe, Move.Spore);
+            (lead.HeldItem, lead.MoveNoChoice) = (ChoiceBand, (ushort)Move.FalseSwipe);
+
+            AssertMove(0, Decide(lead, Wild(300, Move.Growl)));
+            lead.Move1PP = 0;
+            AssertThrow(Decide(lead, Wild(300, Move.Growl)));
+            lead.HeldItem = 0;
+            AssertMove(1, Decide(lead, Wild(300, Move.Growl)));
+        }
+
+        [Fact]
+        public void ATormentedLeadWithOneMove_DoesNotMove()
+        {
+            BattlePokemon lead = Lead(Move.FalseSwipe, Move.Spore);
+            lead.Status2 = Torment;
+
+            AssertMove(0, Decide(lead, Wild(300, Move.Growl)));
+            AssertMove(1, Decide(lead, Wild(300, Move.Growl), refused: 0));
+            lead.Move2PP = 0;
+            AssertThrow(Decide(lead, Wild(300, Move.Growl)));
         }
     }
 }

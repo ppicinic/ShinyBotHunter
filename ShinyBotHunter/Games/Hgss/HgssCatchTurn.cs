@@ -21,6 +21,7 @@ namespace ShinyBotHunter.Games.Hgss
         private const uint Sandstorm = 0x0C;
         private const uint Hail = 0xC0;
         private const uint BoundOrMeanLook = 7 << 13 | 1 << 26;
+        private const uint Torment = 1u << 31;
 
         private static readonly IReadOnlySet<int> NoneRefused = new HashSet<int>();
 
@@ -115,8 +116,22 @@ namespace ShinyBotHunter.Games.Hgss
         private static int[] SlotsWithPP(BattlePokemon pokemon) =>
             Enumerable.Range(0, 4).Where(slot => pokemon.MoveIds[slot] != 0 && pokemon.MovePP[slot] > 0).ToArray();
 
-        private static int[] UsableSlots(BattlePokemon ours, IReadOnlySet<int> refusedMoves) =>
-            SlotsWithPP(ours).Where(slot => !refusedMoves.Contains(slot)).ToArray();
+        // FIGHT attacks by itself while encored, and with Struggle when no slot is left, so those slots must not count.
+        private static int[] UsableSlots(BattlePokemon ours, IReadOnlySet<int> refusedMoves)
+        {
+            bool isChoiceLocked = ours.MoveNoChoice != 0
+                && SmogonDamageService.ItemNames[ours.HeldItem] is "Choice Band" or "Choice Scarf" or "Choice Specs";
+            int[] slots = SlotsWithPP(ours).Where(slot =>
+            {
+                ushort move = ours.MoveIds[slot];
+                return move != ours.DisabledMove
+                    && (ours.EncoredMove == 0 || move == ours.EncoredMove)
+                    && (!isChoiceLocked || move == ours.MoveNoChoice)
+                    && (ours.TauntTurns == 0 || MoveEffects.IsFalseSwipe(move) || MoveEffects.CanWeakenWith(move));
+            }).ToArray();
+            bool mayStruggle = (ours.Status2 & Torment) != 0 && slots.Length < 2;
+            return mayStruggle ? [] : slots.Where(slot => !refusedMoves.Contains(slot)).ToArray();
+        }
 
         private static int? StrongestHit(BattlePokemon wild, BattlePokemon ours, uint? weather, SmogonDamageService damage)
         {
