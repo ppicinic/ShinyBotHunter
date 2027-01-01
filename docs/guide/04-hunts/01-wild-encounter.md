@@ -1,11 +1,11 @@
-<!-- Derived from: ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs, ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs, docs/specs/hgss-state-reader.md, ShinyBotHunter/BotEvents/WildEncounter/ChainedOrchestratorEvent.cs, ShinyBotHunter/Games/Hgss/LevelUpFlow.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter", "Resume"), ShinyBotHunter/BotControl/BotService.cs (StartAsync, ResumeAsync, GetAvailableActions), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (ValidateAndBuildLeg, StartWildEncounter, StartChainedEncounter), ShinyBotHunter/Dashboard/ViewRecords.cs (TargetType), ShinyBotHunter/Games/GameState.cs (TrainType), ShinyBotHunter/BotEvents/EncounterParams.cs, ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/BotEvents/Target/NoTarget.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/Games/Hgss/HgssHeadbuttEncounterEvent.cs, ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs, ShinyBotHunter/Games/Hgss/HgssFieldMove.cs (CutAsync, ReadCapabilityAsync), ShinyBotHunter/Games/Hgss/HgssFieldScript.cs, ShinyBotHunter/BotEvents/BattleReadiness.cs, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (field labels), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (encounter type choices), docs/specs/headbutt-encounter.md (FR-3 to FR-9), docs/specs/pickup-mode.md (FR-2 to FR-7), docs/research/pickup.md, PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (Run and + Leg buttons), ApiHawk/CommandServer.cs (the M action), ShinyBotHunter/Pathfinding/Capability.cs (capabilities), ShinyBotHunter/Pathfinding/PathfindingService.cs (closest Pokemon Center node), ShinyBotHunter/Data/HGSS/graph.bin and mapreverselookup.json, OrchestratorEvent.cs (CheckForCatchAsync), ShinyBotHunter/Milestones/MilestonePicker.cs, ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (the milestone picker, milestoneFill, launchFill), ShinyBotHunter/Milestones/Goal.cs (GameFile.AnchorFor, MilestoneAnchor), ShinyBotHunter/Milestones/HeadbuttTrees.cs, OrchestratorEvent.cs (UseAnchor, AnchorWalkGoesOn), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (EncounterTypeRefusal, AnchoredLeg, SetAnchorAsync), ShinyBotHunter/BotControl/BotService.cs (SetAnchorAsync, ClearAnchorAsync), ShinyBotHunter/Milestones/MilestoneFile.cs (AnchorTileStop), ShinyBotHunter/Controllers/BotController.cs (bot/anchor), ShinyBotHunter/Milestones/MilestonePicker.cs (Anchor, AnchorSet), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (the anchor line), PokemonDashboard/src/renderer/src/components/admin/MilestoneAnchorSection.tsx (Set anchor here, Clear), ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs, ShinyBotHunter/BotEvents/Plans/HuntPlan.cs (Plan.Pick, Plan.StepActions), ShinyBotHunter/Milestones/MilestoneRows.cs (Counted, Wanted, TimeOfDay), ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs (StartPlanAsync, RefusedAsStepAsync), ShinyBotHunter/BotControl/BotService.cs (SavePlanAsync, DeletePlanAsync, RenamePlanAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync), ShinyBotHunter/Milestones/PhaseInfoService.cs (OffFileRefusal), ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (DecideOverworldAction, endsHere), ShinyBotHunter/Controllers/PhaseMetadataController.cs (plans), ShinyBotHunter/BotControl/EventRegistry.cs (PlanError), PokemonDashboard/src/renderer/src/components/admin/PlanEditorTab.tsx, ShinyBotHunter/Games/Hgss/HgssTogepiEggEvent.cs (EnsureStartPositionAsync), ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs (SoftResetAsync), ShinyBotHunter/Games/Hgss/HgssStaticEncounterEvent.cs (StaticEncounterRefusalAsync), RunEncounterEvent.cs (CloseRepelMessageAsync), ShinyBotHunter/Games/Gen4Rates.cs (Repel applies to land and surf only), ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs (WalkThen, EndsAt), ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs (StaticStepAsync), ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs (ReceivedEggRefusal), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (EncounterTypeRefusal), ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs (StartAsync, ParkOnFullParty, PlanLeavesAsync), ShinyBotHunter/BotControl/EventRegistry.cs (StepError), docs/specs/static-encounter-milestones.md (FR-24 to FR-33), ShinyBotHunter/Games/Hgss/HgssProfile.cs (saveGame), ShinyBotHunter/Games/Hgss/HgssStaticStart.cs (SaveAsync), docs/research/static-encounter-milestones.md (readings 3a and 3b), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (RodRefusal, ReadRodsAsync, RefuseMissingRodAsync), ShinyBotHunter/BotControl/BotService.cs (GetBotActionsAsync), ShinyBotHunter/Games/Hgss/HgssSession.cs (ReadRodsInBagAsync), ShinyBotHunter/Games/Hgss/HgssFishingEncounterEvent.cs, docs/specs/fishing-encounter.md (FR-1, FR-4, FR-7 to FR-11, Generated anchors), docs/research/hgss-fishing.md (Registering the rod), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (RodMilestoneRefusal, FishingSpotRefusalAsync, LocationValues), ShinyBotHunter/Milestones/Milestone.cs (HuntableWith) -->
+<!-- Derived from: ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs, ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs, docs/specs/hgss-state-reader.md, ShinyBotHunter/BotEvents/WildEncounter/ChainedOrchestratorEvent.cs, ShinyBotHunter/Games/Hgss/LevelUpFlow.cs, ShinyBotHunter/BotControl/EventRegistry.cs ("Wild Encounter", "Chained Encounter", "Resume"), ShinyBotHunter/BotControl/BotService.cs (StartAsync, ResumeAsync, GetAvailableActions), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (ValidateAndBuildLeg, StartWildEncounter, StartChainedEncounter), ShinyBotHunter/Dashboard/ViewRecords.cs (TargetType), ShinyBotHunter/Games/GameState.cs (TrainType), ShinyBotHunter/BotEvents/EncounterParams.cs, ShinyBotHunter/BotEvents/Target/PhaseTarget.cs, ShinyBotHunter/BotEvents/Target/ShinyTarget.cs, ShinyBotHunter/BotEvents/Target/NoTarget.cs, ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs, ShinyBotHunter/BotEvents/WildEncounter/SpinEncounterEvent.cs, ShinyBotHunter/Games/Hgss/HgssHeadbuttEncounterEvent.cs, ShinyBotHunter/Games/Hgss/HgssNavigatorEvent.cs, ShinyBotHunter/Games/Hgss/HgssFieldMove.cs (CutAsync, ReadCapabilityAsync), ShinyBotHunter/Games/Hgss/HgssFieldScript.cs, ShinyBotHunter/BotEvents/BattleReadiness.cs, PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (field labels), PokemonDashboard/src/renderer/src/components/admin/actionSchema.ts (encounter type choices), docs/specs/headbutt-encounter.md (FR-3 to FR-9), docs/specs/pickup-mode.md (FR-2 to FR-7), docs/research/pickup.md, PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (Run and + Leg buttons), ApiHawk/CommandServer.cs (the M action), ShinyBotHunter/Pathfinding/Capability.cs (capabilities), ShinyBotHunter/Pathfinding/PathfindingService.cs (closest Pokemon Center node), ShinyBotHunter/Data/HGSS/graph.bin and mapreverselookup.json, OrchestratorEvent.cs (CheckForCatchAsync), ShinyBotHunter/Milestones/MilestonePicker.cs, ShinyBotHunter/Milestones/Milestone.cs (NoHuntYet), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (the milestone picker, milestoneFill, launchFill), ShinyBotHunter/Milestones/Goal.cs (GameFile.AnchorFor, MilestoneAnchor), ShinyBotHunter/Milestones/HeadbuttTrees.cs, OrchestratorEvent.cs (UseAnchor, AnchorWalkGoesOn), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (EncounterTypeRefusal, AnchoredLeg, SetAnchorAsync), ShinyBotHunter/BotControl/BotService.cs (SetAnchorAsync, ClearAnchorAsync), ShinyBotHunter/Milestones/MilestoneFile.cs (AnchorTileStop), ShinyBotHunter/Controllers/BotController.cs (bot/anchor), ShinyBotHunter/Milestones/MilestonePicker.cs (Anchor, AnchorSet), PokemonDashboard/src/renderer/src/components/admin/EmulatorCard.tsx (the anchor line), PokemonDashboard/src/renderer/src/components/admin/MilestoneAnchorSection.tsx (Set anchor here, Clear), ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs, ShinyBotHunter/BotEvents/Plans/HuntPlan.cs (Plan.Pick, Plan.StepActions), ShinyBotHunter/Milestones/MilestoneRows.cs (Counted, Wanted, TimeOfDay), ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs (StartPlanAsync, RefusedAsStepAsync), ShinyBotHunter/BotControl/BotService.cs (SavePlanAsync, DeletePlanAsync, RenamePlanAsync), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (BuildWildLegAsync), ShinyBotHunter/Milestones/PhaseInfoService.cs (OffFileRefusal), ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (DecideOverworldAction, endsHere), ShinyBotHunter/Controllers/PhaseMetadataController.cs (plans), ShinyBotHunter/BotControl/EventRegistry.cs (PlanError), PokemonDashboard/src/renderer/src/components/admin/PlanEditorTab.tsx, ShinyBotHunter/Games/Hgss/HgssTogepiEggEvent.cs (EnsureStartPositionAsync), ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs (SoftResetAsync), ShinyBotHunter/Games/Hgss/HgssStaticEncounterEvent.cs (StaticEncounterRefusalAsync), RunEncounterEvent.cs (CloseRepelMessageAsync), ShinyBotHunter/Games/Gen4Rates.cs (Repel applies to land and surf only), ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs (WalkThen, EndsAt), ShinyBotHunter/Games/Hgss/HgssPlanEvent.cs (StaticStepAsync), ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs (ReceivedEggRefusal), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (EncounterTypeRefusal), ShinyBotHunter/Games/Hgss/HgssPrimoEggEvent.cs (StartAsync, ParkOnFullParty, PlanLeavesAsync), ShinyBotHunter/BotControl/EventRegistry.cs (StepError), docs/specs/static-encounter-milestones.md (FR-24 to FR-33), ShinyBotHunter/Games/Hgss/HgssProfile.cs (saveGame), ShinyBotHunter/Games/Hgss/HgssStaticStart.cs (SaveAsync), docs/research/static-encounter-milestones.md (readings 3a and 3b), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (RodRefusal, ReadRodsAsync, RefuseMissingRodAsync), ShinyBotHunter/BotControl/BotService.cs (GetBotActionsAsync), ShinyBotHunter/Games/Hgss/HgssSession.cs (ReadRodsInBagAsync), ShinyBotHunter/Games/Hgss/HgssFishingEncounterEvent.cs, docs/specs/fishing-encounter.md (FR-1, FR-4, FR-7 to FR-11, Generated anchors), docs/research/hgss-fishing.md (Registering the rod), ShinyBotHunter/BotEvents/WildEncounter/WildStart.cs (RodMilestoneRefusal, FishingSpotRefusalAsync, LocationValues), ShinyBotHunter/Milestones/Milestone.cs (HuntableWith), ShinyBotHunter/Games/Hgss/HgssBattleOrchestratorEvent.cs (HandOverAsync), ShinyBotHunter/Games/Hgss/HgssAutoCatch.cs, ShinyBotHunter/Games/Hgss/HgssCatchTurn.cs, ShinyBotHunter/Pokedex/MoveEffects.cs, ShinyBotHunter/Pokedex/CatchValue.cs (Best), ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs (ResumeAfterBotCatchAsync), ShinyBotHunter/BotControl/BotEventRunner.cs (RunEventAsync), PokemonDashboard/src/renderer/src/components/admin/ActionParamFields.tsx (the Catch shinies automatically box), docs/specs/auto-catch.md (Rulings during the build) -->
 # Wild and chained encounters
 
 Part of the [ShinyBotHunter guide](../README.md)
 
 ## What does this hunt do?
 
-The bot walks back and forth, turns on the spot, headbutts a tree, or fishes, until a wild battle starts. It reads the wild Pokémon, writes it to the encounter log, and then either runs away or fights. It stops when it finds a Pokémon you are hunting for, or when it has reached the goal you set.
+The bot walks back and forth, turns on the spot, headbutts a tree, or fishes, until a wild battle starts. It reads the wild Pokémon, writes it to the encounter log, and then either runs away or fights. It stops when it finds a Pokémon you are hunting for, or when it has reached the goal you set. It can also catch that Pokémon itself and go on; see [Catch shinies automatically](#catch-shinies-automatically).
 
 This page is for HeartGold and SoulSilver. Ruby and Sapphire have their own page: [Ruby and Sapphire wild encounters](08-rs-wild-encounter.md).
 
@@ -81,6 +81,7 @@ In a chain, picking a rod milestone fills the leg's **Encounter Type** too, but 
 | The level to train to. Shown when Train Type is not None. A whole number above 0. Training is done when the Pokémon in your first party slot reaches it. 101 is never reached, so the bot keeps fighting until you cancel it; use that to farm items with Pickup. | Target Level (101 = no end) |
 | The party slot of the Pokémon that fights in Switch training, from 2 to 6. Shown only for Switch. It starts at 2. | Battler |
 | Whether to take the items your Pickup Pokémon find. Shown when Train Type is not None. Greyed out when no Pokémon in your party has the Pickup ability. See [Farming items with Pickup](#farming-items-with-pickup). | Pickup |
+| Whether the bot catches the Pokémon you are hunting for itself, instead of waiting for you. Unticked at first. See [Catch shinies automatically](#catch-shinies-automatically). | Catch shinies automatically |
 
 A shiny Pokémon that the hunt is not looking for is treated like any other wild Pokémon: the bot runs from it, or fights it when training.
 
@@ -90,7 +91,7 @@ A milestone can have an anchor: a tile where its hunt starts, and how it is hunt
 
 A milestone at a headbutt place uses the tree picked for this game file in the Milestone Editor: the bot walks to its stand and faces it. Which Pokémon a tree gives depends on your trainer ID, so the editor's list shows each tree's kind for your file and marks the ones that give nothing the milestone still needs. With no tree picked, the bot does not choose one: it headbutts the tree your character is facing, where it stands, and **Run** is refused when that is not one of the place's trees. A plan's step at a headbutt place needs a picked tree, since the plan walks between its steps. **Run** reads your trainer ID once, to know the kind of the tree it hunts, so the counts card can show each Pokémon's share there.
 
-- **With an anchor,** pressing **Run** first walks your character to the anchor, the way the bot walks back from a Pokémon Center: with no field move but Cut, running from every wild battle on the way. Those Pokémon are still written to the encounter log, and a Pokémon you are hunting for still stops the bot. The anchor is then the hunt's home: heal trips come back to it, and the bot walks back to it before the hunt finishes.
+- **With an anchor,** pressing **Run** first walks your character to the anchor, the way the bot walks back from a Pokémon Center: with no field move but Cut, running from every wild battle on the way. Those Pokémon are still written to the encounter log, and a Pokémon you are hunting for still stops the bot, or is caught by it with **Catch shinies automatically** ticked. The anchor is then the hunt's home: heal trips come back to it, and the bot walks back to it before the hunt finishes.
 - **Picking the milestone fills the form from the anchor:** Encounter Type Headbutt at a headbutt place; the rod's fishing type at a rod place, with or without an anchor; else Spin when the anchor has no range, else Run with its X Range and Y Range. You can change them, and **your edit wins**: the hunt walks to the anchor's tile and faces its way, then hunts with the Encounter Type and range the form shows when you press **Run**. Run with both ranges at 0 is refused, and so is any type but its own at a rod milestone. A plan's step that was saved without Encounter Type and ranges is hunted with the anchor's (see [Make a plan](../03-dashboard.md#make-a-plan)).
 - **With no anchor,** the hunt starts where your character stands. A rod milestone is the exception: with no anchor, **Run** is refused.
 
@@ -124,7 +125,7 @@ HeartGold and SoulSilver only. A plan runs one of several hunts by the game's ow
 
 You make a plan in the Admin window's **Plan Editor** tab; [Make a plan](../03-dashboard.md#make-a-plan) explains the form. Each step of a plan, a rule's or the default's, is one of three things:
 
-- **Wild Encounter**: a whole Wild Encounter hunt, with every setting of the form above: its milestone, Target Type, Encounter Type, training and Pickup.
+- **Wild Encounter**: a whole Wild Encounter hunt, with every setting of the form above: its milestone, Target Type, Encounter Type, training, Pickup and **Catch shinies automatically**.
 - **Static Encounter**: Primo's Slugma egg hunt, `Slugma (Primo's egg)`, with its milestone. See [A Static Encounter step](#a-static-encounter-step).
 - **Wait**: the bot presses nothing until another step is picked.
 
@@ -141,7 +142,7 @@ If this game file has a **Follows the hunt** window (see [Watch the counts](../0
 
 The plan reads the game's clock and picks the first rule, from the top, whose **When** and **Days** both match, or the default when none does. The game's time of day is morning 4:00 to 10:00, day 10:00 to 20:00, night 20:00 to 4:00. The backend's window shows each pick as `[Plan] Johto: Friday 21h picks Route 30 - Grass`, or `... picks Wait`.
 
-- **A switch happens only between encounters.** The plan asks again at each decision of the step's hunt: after a battle, at the hunt's start (after any walk to its anchor), and after a heal trip comes back, before the next heal trip or Pickup visit. When the clock now picks another step, the hunt ends there and the next step starts. A Static Encounter step is asked once per egg instead; see [A Static Encounter step](#a-static-encounter-step). A battle, a heal trip or a walk in progress is never cut short, and a hunt waiting for you (a shiny, a fainted Pokémon, a trainer) stays on its step until you press **Resume**.
+- **A switch happens only between encounters.** The plan asks again at each decision of the step's hunt: after a battle, at the hunt's start (after any walk to its anchor), and after a heal trip comes back, before the next heal trip or Pickup visit. When the clock now picks another step, the hunt ends there and the next step starts. A Static Encounter step is asked once per egg instead; see [A Static Encounter step](#a-static-encounter-step). A battle, a heal trip or a walk in progress is never cut short, and a hunt waiting for you (a shiny the bot does not catch itself, a fainted Pokémon, a trainer) stays on its step until you press **Resume**.
 - **Pickup items are not taken at a switch.** The Pickup visit comes after that decision, so the items found in the last battle before a switch stay held until the next Pickup step's visit.
 - **The next step walks to its own anchor,** as a hunt's start does (see [Where the hunt starts: the anchor](#where-the-hunt-starts-the-anchor)). A step whose milestone has no anchor is hunted where your character stands when it starts, which after a switch is where the step before it stopped.
 - **A step that finishes is skipped until the next Run.** When a step's hunt finishes on its own, as [How does it stop?](#how-does-it-stop) describes, the plan does not pick it again in this run: the next matching rule is taken, or the default. Running the plan again starts with every step open.
@@ -218,7 +219,7 @@ For example, a chain can switch-train a Pokémon to level 20 in its first leg, t
 1. The bot walks or turns until a wild battle starts. With a fishing type it casts until one does, as [Fish with a rod](#fish-with-a-rod) describes. With Headbutt, it presses A at the tree, answers Yes, and presses through the text until the battle starts. After every battle or heal it walks back to the tile you started on and turns to face the tree before the next headbutt.
    On a Run hunt, when "Repel's effect wore off..." comes up, the bot closes it itself: it waits for the message to wait for A, presses A once (and again only if the game shows the press was dropped), waits until your character is free to walk, and walks on along the line. The backend's window shows `[Repel] Repel's effect wore off: closed with <n> A, confirmed by <state>`. Spin takes no steps, so the message does not come up while turning.
 2. It reads the wild Pokémon and writes it to the encounter log.
-3. If it is a Pokémon you are hunting for, the bot stops and waits for you, and sends a shiny alert to [Discord](../05-discord.md). See [When it finds a target](#when-it-finds-a-target-catch-it-and-press-resume).
+3. If it is a Pokémon you are hunting for, the bot stops and waits for you, and sends a shiny alert to [Discord](../05-discord.md). See [When it finds a target](#when-it-finds-a-target-catch-it-and-press-resume). With **Catch shinies automatically** ticked, it sends the alert and catches the Pokémon itself.
 4. Otherwise, with Train Type None, it runs away.
 5. When training, it fights with the move the bot's damage calculator picks. In Switch training it switches to the Battler first. If the switch does not work three times in a row, it runs from that battle instead.
 6. It runs from a battle when the Pokémon fighting is down to a quarter of its HP or less, or has no PP left on damaging moves.
@@ -233,9 +234,9 @@ If the Pokémon that knows Headbutt is the one following you, it does the headbu
 
 Only when training. Before each encounter, the bot checks the Pokémon that will fight. If it is down to a quarter of its HP or less, or has fewer than 3 PP left across its damaging moves, the bot walks to the nearest Pokémon Center, heals, and walks back home. The backend's window shows why, as `[Orchestrator] heal trip: <name> HP <hp>/<max>, damaging PP <pp>`, or `[Orchestrator] heal trip: switch slot <n> is empty`, with the Battler slot as the dashboard numbers it.
 
-It runs from any wild battle on the way there and back. Those Pokémon are still written to the encounter log, and a Pokémon you are hunting for still stops the bot.
+It runs from any wild battle on the way there and back. Those Pokémon are still written to the encounter log, and a Pokémon you are hunting for still stops the bot, or is caught by it with **Catch shinies automatically** ticked.
 
-With Train Type None the bot never heals, because it never fights.
+With Train Type None the bot never heals. It does not fight then, except to catch a shiny with **Catch shinies automatically** ticked.
 
 ## Farming items with Pickup
 
@@ -266,9 +267,11 @@ What a trip looks like: after every won battle, and once when the hunt starts, t
 
 ## What does it log?
 
-Every wild Pokémon goes into the encounter log with the game, the milestone, the Pokémon, the time and the game file. A Pokémon you are hunting for is added to your caught Pokémon once you have caught it and pressed **Resume**. [Your data](../06-your-data.md) explains where these are kept.
+Every wild Pokémon goes into the encounter log with the game, the milestone, the Pokémon, the time and the game file. A Pokémon you are hunting for is added to your caught Pokémon once you have caught it and pressed **Resume**, or once the bot has caught it and saved the game. [Your data](../06-your-data.md) explains where these are kept.
 
 ## When it finds a target: catch it and press Resume
+
+With **Catch shinies automatically** ticked, the bot does this for you; see [Catch shinies automatically](#catch-shinies-automatically).
 
 1. The card shows the bot waiting, and the shiny alert arrives on Discord.
    The battle is still on screen in the emulator.
@@ -286,11 +289,88 @@ In a chained hunt, Resume carries on with the same leg, then the rest of the cha
 
 Catch it first. On **Resume** the bot looks in your party and boxes. If the Pokémon is not there (you ran from it, or it fainted), nothing is recorded as caught, and the hunt carries on as if it had not been found.
 
+## Catch shinies automatically
+
+HeartGold and SoulSilver only. Tick **Catch shinies automatically** and the bot catches the Pokémon you are hunting for itself, instead of waiting for you. The box is unticked at first. Each leg of a chain, and each Wild Encounter step of a plan, has its own box.
+
+### Before you tick it
+
+1. Put balls in your bag. The bot never throws a Master Ball, so bring others.
+2. If you can, put a Pokémon that knows False Swipe and one that knows a sleep move in your party. Neither is required. The bot switches to one only if it would lose less than half its HP to the wild Pokémon's strongest move, so a low-level helper is not sent in.
+   If you want sleep, the Pokémon in your first slot should not know a paralysis move, such as Thunder Wave. The bot would use that first, and a paralyzed Pokémon cannot be put to sleep.
+3. Leave these out of your party:
+   - A Pokémon with the ability Rough Skin, Poison Point, Flame Body or Effect Spore, or one holding a Jaboca Berry or a Rowap Berry. They can hurt the wild Pokémon when it attacks, and it can faint from that.
+   - A traded Pokémon whose level is too high for your badges. It may not obey, and can use another move than the one the bot chose.
+
+The bot does not heal your party after such a battle, unless you are training (see [How does it heal?](#how-does-it-heal)). It does not buy balls either. Look at your party and your balls from time to time.
+
+### Which Pokémon it catches
+
+It catches what the hunt would otherwise stop for, including one it meets while it walks to a Pokémon Center, to the anchor or back. With PhaseTarget, a shiny the milestone does not need is passed, as without the box. Pick ShinyTarget to catch any shiny.
+
+### What it does in the battle
+
+The shiny alert arrives on Discord first, as always. Then, turn by turn:
+
+1. **It weakens the wild Pokémon without making it faint.** It uses an attack only when even a critical hit would leave the wild Pokémon with HP.
+2. **It puts it to sleep or paralyzes it.** The Pokémon in battle uses its own move first, sleep before paralysis. The bot switches only when it has neither. If the move misses, or the wild Pokémon wakes up, it tries again.
+3. **It throws the ball with the best chance** of those in your bag, and throws again until the Pokémon is caught or the battle ends.
+
+When the wild Pokémon could make yours faint in one hit, or knows a move whose damage the bot cannot work out, such as Magnitude, the bot only throws balls. If yours faints, the bot sends out the one that can take a hit best.
+
+It leaves out attacks that can also do something like burn, poison or trap.
+
+Which wild Pokémon it treats differently:
+
+- It does not attack one that could faint by itself, for example one that knows Explosion or Take Down, or one that is poisoned.
+- It still uses a sleep or paralysis move on those when they have no status yet, and throws balls.
+- It stops at once and waits for you when the wild Pokémon knows Teleport, Roar, Whirlwind, Memento, Healing Wish or Perish Song, because that move can end the battle.
+
+### After the battle
+
+- **Caught:** the bot gives no nickname. It looks for the Pokémon in your party and boxes, saves the game and records the catch, as **Resume** does after a catch by hand. Then the hunt goes on, or finishes if that was the last one the milestone needed.
+- **Not caught:** you get one Discord message. The Pokémon stays in the encounter log as a shiny that was not caught, and the hunt goes on.
+- **No Pokémon left:** when your last Pokémon faints, the hunt does not go on but waits for you.
+
+If you cancel the hunt during the battle, the bot stops pressing and waits for you, and a Discord message says so. Finish the battle by hand, then press **Resume**. A second cancel drops the Pokémon.
+
+### What the messages mean
+
+Each of these arrives on [Discord](../05-discord.md). `<game file>` and `<name>` stand for your game file and the Pokémon.
+
+**You see** `<game file>: the shiny <name> was not caught: the wild Pokémon fainted. It stays on record as not caught. The hunt goes on.`, or the same with `the battle ended without a catch`.
+**It means** the shiny is lost. With the second one, the battle ended another way, for example because the wild Pokémon fled.
+**Do** nothing. The bot is hunting again.
+
+**You see** `<game file>: the shiny <name> was not caught: no Pokémon was left to fight. It stays on record as not caught. The hunt is waiting: take the game back to the hunting place, then press Resume.`
+**It means** all your Pokémon fainted, and the shiny is lost. The game sends your character to a Pokémon Center.
+**Do** press through what the game shows. Walk back to the tile the hunt started on, or to the anchor if the hunt has one. Then press **Resume**.
+
+**You see** `<game file>: the shiny <name> is waiting for you, auto-catch stopped: <reason>. Finish the battle by hand, then press Resume once the game stands in the field.`
+**It means** the bot stopped and presses nothing more. The shiny is not lost: the battle is most likely still on screen. The reason is one of these:
+
+| Reason | It means |
+|---|---|
+| `the wild Pokémon knows <move>` | The wild Pokémon knows one of the moves that can end the battle, such as Teleport. |
+| `no ball is left to throw` | Your bag has no balls, or only Master Balls. |
+| `the bag showed <item>, not the chosen <ball>` | The bag did not show the ball the bot had picked. It threw nothing and closed the bag. |
+| `Waited for <what>` | The game did not show the screen the bot waited for. |
+
+**Do** catch the Pokémon yourself in the emulator. With no ball left, throw a Master Ball if you have one; otherwise the shiny cannot be caught. If it is already caught, close the screens that are left. Once your character can walk, press **Resume**. The bot looks for the Pokémon, saves and records it, and the hunt goes on. If you lost it, press **Resume** all the same: nothing is recorded as caught.
+
+**You see** `<game file>: auto-catch caught the shiny <name>, but it was not found in the party or the boxes, or they could not be read. It is not saved and not recorded. The hunt is waiting: look for it in the game, then press Resume to check once more. If it is still not found then, the hunt goes on without recording it.`
+**It means** the bot saw the catch, but could not find the Pokémon afterwards. The game is not saved yet.
+**Do** look for the Pokémon in your party and your boxes, and close every menu. Then press **Resume**. If you see the Pokémon in the game, save by hand before you press **Resume**, so that it is kept even if the bot does not find it.
+
+**You see** `<game file>: the save after the catch stopped. ...`
+**It means** the Pokémon is caught, but the save after it did not finish.
+**Do** what [the save after a catch stopped](#if-it-stops-early) says.
+
 ## How does it stop?
 
 - **It finishes.** Every row of the milestone has its amount in this game file, and any Target Level is reached. The bot walks home and the hunt completes. With NoTarget, reaching the Target Level is enough. A plan's step that finishes is skipped until the next Run; when the whole plan ends is its **Plan ends** setting, see [When the plan ends](#when-the-plan-ends).
 - **It finishes where it stands.** It could not find a way home, or a way to a Pokémon Center.
-- **It waits for you.** It found a Pokémon you are hunting for (see above). Or a trainer challenged your character. Or the Pokémon fighting fainted: take over in the emulator, then press **Resume**. Or the game stopped changing for too long while the bot waited for it. Or your character is off the run line, or off the tile it turns on. Or the field stayed locked for 15 s with no battle. Or it found no way to the milestone's anchor. Or a small tree on its way was not cut. Or, with Headbutt, the tree gave no Pokémon, there was no headbutt tree in front of you, or the bot could not get you back to the tile you started on. Or, with a fishing type, the game refused the rod, your character was not on the start tile, or a step of the fishing took too long. Or, with Pickup, a Pokémon still held an item after a trip, or a step of the trip took too long (see [If it stops early](#if-it-stops-early)).
+- **It waits for you.** It found a Pokémon you are hunting for (see above), or it was catching one itself and [had to stop](#what-the-messages-mean). Or a trainer challenged your character. Or the Pokémon fighting fainted: take over in the emulator, then press **Resume**. Or the game stopped changing for too long while the bot waited for it. Or your character is off the run line, or off the tile it turns on. Or the field stayed locked for 15 s with no battle. Or it found no way to the milestone's anchor. Or a small tree on its way was not cut. Or, with Headbutt, the tree gave no Pokémon, there was no headbutt tree in front of you, or the bot could not get you back to the tile you started on. Or, with a fishing type, the game refused the rod, your character was not on the start tile, or a step of the fishing took too long. Or, with Pickup, a Pokémon still held an item after a trip, or a step of the trip took too long (see [If it stops early](#if-it-stops-early)).
 - **You cancel it** from the dashboard, as [the dashboard page](../03-dashboard.md) describes.
 
 ## If it stops early
@@ -468,7 +548,7 @@ Catch it first. On **Resume** the bot looks in your party and boxes. If the Pok�
 **Do** look at that emulator, finish what the game shows yourself (end or run from the battle, close the message) until your character can walk, put your character back on the start tile or the line, and press **Resume**.
 
 **You see** the bot waiting, and the backend's window shows a warning from `ShinyBotHunter.BotEvents.WildEncounter.OrchestratorEvent` with `<file>: the save after the catch stopped. Waited for <what>; the game state stayed <state>, save counter <n>, last good sector <n>, save app <...>. The Pokémon is caught and still on the emulator; the catch is not recorded yet. The hunt is waiting: press Resume again once the game stands in the field, or save by hand and then press Resume.` Before it, the backend's window shows the save's own `[Static] <what>: ...` lines. If the emulator stopped answering during the save, the reads are replaced by `The emulator did not answer during the save (<error type>: <message>).` and the error follows the sentence. The same sentence goes to [Discord](../05-discord.md).
-**It means** after Resume found your catch, a step of the save did not happen: the message names the step it waited for and what it read. The Pokémon is caught in the game but not recorded yet. The hunt is still waiting with the catch kept. If you pressed Resume with a menu open, the save stops at its first step, `a free field to save from`, with nothing pressed.
+**It means** after Resume, or the bot after its own catch, found the Pokémon, a step of the save did not happen: the message names the step it waited for and what it read. The Pokémon is caught in the game but not recorded yet. The hunt is still waiting with the catch kept. If you pressed Resume with a menu open, the save stops at its first step, `a free field to save from`, with nothing pressed.
 **Do** close any menu or save screen left open in the emulator until your character can walk, then press **Resume** again, as many times as it takes. Or save by hand and then press **Resume**. The bot records the catch once, after a save it saw finish.
 
 For anything else, including the bot waiting because the game stopped changing, see [When something goes wrong](../07-when-something-goes-wrong.md).
