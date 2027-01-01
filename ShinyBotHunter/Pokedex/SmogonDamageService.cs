@@ -1,6 +1,7 @@
 ﻿using Microsoft.ClearScript;
 using Microsoft.ClearScript.V8;
 using Newtonsoft.Json;
+using PKHeX.Core;
 using ShinyBotHunter.Pokemon;
 
 namespace ShinyBotHunter.Pokedex
@@ -27,7 +28,23 @@ namespace ShinyBotHunter.Pokedex
     }
     public class SmogonDamageService : IAsyncDisposable
     {
-        private V8ScriptEngine engine;
+        private const int RainBits = 0x03;
+        private const int SandstormBits = 0x0C;
+        private const int SunBits = 0x30;
+        private const int HailBits = 0xC0;
+        private const uint ParalysisBit = 0x40;
+
+        private static readonly GameStrings Strings = GameInfo.GetStrings("en");
+        internal static readonly IReadOnlyList<string> MoveNames = Strings.movelist;
+        internal static readonly IReadOnlyList<string> AbilityNames = Strings.abilitylist;
+        internal static readonly IReadOnlyList<string> ItemNames = Strings.GetItemStrings(EntityContext.Gen4, GameVersion.HG);
+        private static readonly string[] TypeNames =
+        [
+            "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel",
+            "???", "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark",
+        ];
+
+        internal V8ScriptEngine engine;
         private PokemonMetadataService pokemonMetadataService;
         private readonly ILogger<SmogonDamageService> logger;
         public SmogonDamageService(PokemonMetadataService pokemonMetadataService, ILogger<SmogonDamageService> logger)
@@ -106,8 +123,149 @@ namespace ShinyBotHunter.Pokedex
                         hits: multiHit ? result.damage.length : 1
                     });
                 }
+
+                // calc.calculate clones its battlers and works their stats out again, which would drop the live ones.
+                function battlerAsRead(gen, read) {
+                    const pokemon = new calc.Pokemon(gen, read.name, read);
+                    // The live stages already hold the stage Download raised; the calculator would raise it again.
+                    if (read.ability === 'Download') pokemon.ability = undefined;
+                    pokemon.rawStats = read.stats;
+                    pokemon.stats = Object.assign({}, read.stats);
+                    pokemon.originalCurHP = read.hp;
+                    pokemon.types = read.types;
+                    pokemon.clone = () => pokemon;
+                    return pokemon;
+                }
+
+                function attackIsMultiplied(attacker, isPhysical, field) {
+                    return isPhysical
+                        ? attacker.hasAbility('Huge Power', 'Pure Power', 'Hustle', 'Guts')
+                            || attacker.hasAbility('Flower Gift') && field.hasWeather('Sun')
+                            || attacker.hasItem('Choice Band')
+                            || attacker.hasItem('Thick Club') && attacker.named('Cubone', 'Marowak')
+                        : attacker.hasAbility('Solar Power') && field.hasWeather('Sun')
+                            || attacker.hasItem('Choice Specs')
+                            || attacker.hasItem('Soul Dew') && attacker.named('Latios', 'Latias')
+                            || attacker.hasItem('Deep Sea Tooth') && attacker.named('Clamperl');
+                }
+
+                function defenseIsMultiplied(defender, isPhysical, field) {
+                    return isPhysical
+                        ? defender.hasAbility('Marvel Scale') && defender.status !== ''
+                            || defender.hasItem('Metal Powder') && defender.named('Ditto')
+                        : defender.hasAbility('Flower Gift') && field.hasWeather('Sun')
+                            || defender.hasItem('Soul Dew') && defender.named('Latios', 'Latias')
+                            || defender.hasItem('Deep Sea Scale') && defender.named('Clamperl')
+                            || defender.hasType('Rock') && field.hasWeather('Sand');
+                }
+
+                // -1 when the calculator rounds in another order than the game: a stage and a multiplied stat, or Ice against Fire and a weak type.
+                function highestCriticalRoll(json) {
+                    const read = JSON.parse(json);
+                    const gen = calc.Generations.get(4);
+                    const attacker = battlerAsRead(gen, read.attacker);
+                    const defender = battlerAsRead(gen, read.defender);
+                    const move = new calc.Move(gen, read.move, { isCrit: true, hits: 5 });
+                    const field = new calc.Field({ weather: read.weather });
+
+                    const isPhysical = move.category === 'Physical';
+                    const attackStage = attacker.boosts[isPhysical ? 'atk' : 'spa'];
+                    const defenseStage = defender.boosts[isPhysical ? 'def' : 'spd'];
+                    const neverCritical = defender.hasAbility('Battle Armor', 'Shell Armor');
+                    if ((attackStage > 0 || neverCritical && attackStage < 0) && attackIsMultiplied(attacker, isPhysical, field)) return -1;
+                    if ((defenseStage < 0 || neverCritical && defenseStage > 0) && defenseIsMultiplied(defender, isPhysical, field)) return -1;
+                    if (move.type === 'Ice' && defender.hasType('Fire') && defender.hasType('Grass', 'Ground', 'Flying', 'Dragon')) return -1;
+
+                    // A critical hit ignores a lowered attack and a raised defense; for Simple the calculator does not.
+                    if (attacker.hasAbility('Simple')) {
+                        attacker.boosts.atk = Math.max(0, attacker.boosts.atk);
+                        attacker.boosts.spa = Math.max(0, attacker.boosts.spa);
+                    }
+                    if (defender.hasAbility('Simple')) {
+                        defender.boosts.def = Math.min(0, defender.boosts.def);
+                        defender.boosts.spd = Math.min(0, defender.boosts.spd);
+                    }
+
+                    return Math.max.apply(null, normalizeDamage(calc.calculate(gen, attacker, defender, move, field).damage));
+                }
+
+                function weightHectograms(name) {
+                    return Math.round(new calc.Pokemon(calc.Generations.get(4), name).weightkg * 10);
+                }
             ");
         }
+
+        public int WeightHectograms(ushort species) => (int)engine.Script.weightHectograms(SpeciesName(species));
+
+        public int? HighestCriticalRoll(BattlePokemon attacker, BattlePokemon defender, int moveId, uint? weather)
+        {
+            if (weather is null
+                || MoveEffects.HasNoRoll(moveId)
+                || (Ability)attacker.Ability is Ability.AngerPoint or Ability.RoughSkin or Ability.ColorChange
+                || ItemNames[attacker.HeldItem] is "Metronome" or "Liechi Berry" or "Petaya Berry" or "Starf Berry" or "Jaboca Berry" or "Rowap Berry")
+            {
+                return null;
+            }
+            if (MoveEffects.HalvesHp(moveId))
+            {
+                return Math.Max(1, defender.HP / 2);
+            }
+
+            int asRead = Roll(attacker, attacker.HP, attacker.Status);
+            int hitFirst = Roll(attacker, 1, attacker.Status == 0 ? ParalysisBit : attacker.Status);
+            return asRead < 0 || hitFirst < 0 ? null : Math.Max(asRead, hitFirst);
+
+            int Roll(BattlePokemon from, ushort hp, uint status) => (int)engine.Script.highestCriticalRoll(JsonConvert.SerializeObject(new
+            {
+                attacker = BattlerOptions(from, hp, status),
+                defender = BattlerOptions(defender, defender.HP, defender.Status),
+                move = MoveNames[moveId],
+                weather = WeatherName(weather.Value)
+            }));
+        }
+
+        private static object BattlerOptions(BattlePokemon pokemon, ushort hp, uint status) => new
+        {
+            name = SpeciesName(pokemon.Species),
+            level = pokemon.Level,
+            gender = pokemon.Pokemon.Gender switch { 1 => "M", 2 => "F", _ => "N" },
+            ability = AbilityNames[pokemon.Ability],
+            abilityOn = (Ability)pokemon.Ability == Ability.FlashFire,
+            item = ItemNames[pokemon.HeldItem],
+            status = StatusName(status),
+            hp,
+            types = new[] { TypeNames[pokemon.Type1], TypeNames[pokemon.Type2] }.Distinct(),
+            stats = new { hp = pokemon.MaxHP, atk = pokemon.Attack, def = pokemon.Defense, spa = pokemon.SpAttack, spd = pokemon.SpDefense, spe = pokemon.Speed },
+            boosts = new { atk = pokemon.StatStages[1], def = pokemon.StatStages[2], spe = pokemon.StatStages[3], spa = pokemon.StatStages[4], spd = pokemon.StatStages[5] }
+        };
+
+        private static string SpeciesName(ushort species) => (Species)species switch
+        {
+            Species.NidoranF => "Nidoran-F",
+            Species.NidoranM => "Nidoran-M",
+            Species.Giratina => "Giratina-Origin",
+            _ => Strings.specieslist[species]
+        };
+
+        private static string StatusName(uint status) => status switch
+        {
+            _ when (status & 0x07) != 0 => "slp",
+            _ when (status & 0x08) != 0 => "psn",
+            _ when (status & 0x10) != 0 => "brn",
+            _ when (status & 0x20) != 0 => "frz",
+            _ when (status & ParalysisBit) != 0 => "par",
+            _ when (status & 0x80) != 0 => "tox",
+            _ => ""
+        };
+
+        private static string? WeatherName(uint weather) => weather switch
+        {
+            _ when (weather & RainBits) != 0 => "Rain",
+            _ when (weather & SandstormBits) != 0 => "Sand",
+            _ when (weather & SunBits) != 0 => "Sun",
+            _ when (weather & HailBits) != 0 => "Hail",
+            _ => null
+        };
 
         public DamageResult GetDamageResult(int generation, string attacker, string defender, string move, dynamic options)
         {
