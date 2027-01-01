@@ -30,6 +30,7 @@ namespace ShinyBotHunter.Games.Hgss
         private SmogonDamageService damageService;
         private ShinyAlertService shinyAlertService;
         private readonly LevelUpFlow levelUpFlow;
+        private readonly HgssAutoCatch autoCatch;
         private readonly ILogger<HgssBattleOrchestratorEvent> logger;
 
         // Must outlast the switch animation plus the opponent's reply.
@@ -61,12 +62,13 @@ namespace ShinyBotHunter.Games.Hgss
             this.shinyAlertService = shinyAlertService;
             this.logger = logger;
             levelUpFlow = new LevelUpFlow(reader, metadataService, discordBotService, levelUpLogger);
+            autoCatch = new HgssAutoCatch(damageService, logger);
         }
 
         public override async Task<GameState> ExecuteWithResultAsync(GameState state, CancellationToken cancellationToken)
         {
             HgssSession session = new(state.Bot);
-            while (state.State.Peek() != EventState.BattleComplete && state.State.Peek() != EventState.Waiting && !cancellationToken.IsCancellationRequested)
+            while (state.State.Peek() is not (EventState.BattleComplete or EventState.Waiting or EventState.Resume) && !cancellationToken.IsCancellationRequested)
             {
                 try
                 {
@@ -363,6 +365,50 @@ namespace ShinyBotHunter.Games.Hgss
         {
             switchAttempts = 0;
             menuSince = await BattleStartAsync(state, session, persistenceService.AddEncounterAsync, p => shinyAlertService.NotifyTargetFoundAsync(p), FoeWindow, logger, ct);
+            await HandOverAsync(state, () => autoCatch.RunAsync(state, CatchThrow.Bag, ct), shinyAlertService.NotifyStopAsync,
+                () => persistenceService.EndWaitAsync(state.Profile.Flavor, state.Bot.GameFileName, state.Milestone), logger);
+        }
+
+        internal static async Task HandOverAsync(GameState state, Func<Task<HgssCatchEnd>> autoCatch, Func<string, Task> notifyStop, Func<Task> endWait, ILogger logger)
+        {
+            if (!state.CatchShinies || state.State.Peek() != EventState.Waiting)
+            {
+                return;
+            }
+            state.SwapState(EventState.Running);
+            HgssCatchEnd end;
+            try
+            {
+                end = await autoCatch();
+            }
+            catch (GameStateTimeoutException ex)
+            {
+                end = new(CatchEndKind.Parked, ex.Message);
+            }
+            logger.LogInformation("[Battle] Auto-catch ended, {End}: {Sentence}", end.End, end.Sentence);
+            string shiny = $"{state.Bot.GameFileName}: the shiny {state.TargetPokemon!.PokemonData.Name}";
+            switch (end.End)
+            {
+                case CatchEndKind.Caught:
+                    state.SwapState(EventState.Resume);
+                    break;
+                case CatchEndKind.Lost:
+                    await OrchestratorEvent.TellAsync(notifyStop, $"{shiny} was not caught: {end.Sentence}. It stays on record as not caught. The hunt goes on.", logger);
+                    state.TargetPokemon = null;
+                    await endWait();
+                    state.SwapState(EventState.EnemyFainted);
+                    break;
+                case CatchEndKind.NoneLeft:
+                    await OrchestratorEvent.TellAsync(notifyStop, $"{shiny} was not caught: {end.Sentence}. It stays on record as not caught. The hunt is waiting: take the game back to the hunting place, then press Resume.", logger);
+                    state.TargetPokemon = null;
+                    state.SwapState(EventState.Waiting);
+                    break;
+                case CatchEndKind.Parked:
+                    string seen = end.Sentence.Split([" (last seen: ", "; the game state stayed "], StringSplitOptions.None)[0];
+                    state.SwapState(EventState.Waiting);
+                    await OrchestratorEvent.TellAsync(notifyStop, $"{shiny} is waiting for you, auto-catch stopped: {seen}. Finish the battle by hand, then press Resume once the game stands in the field.", logger);
+                    break;
+            }
         }
 
         internal static async Task<Stopwatch> BattleStartAsync(GameState state, HgssSession session,
