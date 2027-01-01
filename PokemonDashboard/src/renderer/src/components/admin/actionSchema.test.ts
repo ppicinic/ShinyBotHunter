@@ -27,6 +27,10 @@ describe('getParamLabel', () => {
     expect(getParamLabel('StaticEncounter')).toBe('Static Encounter')
   })
 
+  it('labels the auto-catch box', () => {
+    expect(getParamLabel('CatchShinies')).toBe('Catch shinies automatically')
+  })
+
   it('returns an unknown parameter unchanged', () => {
     expect(getParamLabel('Foo')).toBe('Foo')
   })
@@ -220,6 +224,18 @@ describe('buildLegBody', () => {
     expect(buildLegBody({ TrainType: 'None', Pickup: 'true' })).toEqual({ trainType: 'None' })
   })
 
+  it('sends catchShinies as a boolean and omits it when unset', () => {
+    expect(buildLegBody({ CatchShinies: 'true' })).toEqual({ catchShinies: true })
+    expect(buildLegBody({ CatchShinies: 'false' })).toEqual({ catchShinies: false })
+    expect(buildLegBody({ CatchShinies: '' })).toEqual({})
+    expect(buildLegBody({})).toEqual({})
+    expect(buildLegBody({ TrainType: 'None', CatchShinies: 'true' })).toEqual({ trainType: 'None', catchShinies: true })
+  })
+
+  it('LEG_PARAM_KEYS has CatchShinies', () => {
+    expect(LEG_PARAM_KEYS.has('CatchShinies')).toBe(true)
+  })
+
   it('LEG_PARAM_KEYS has Pickup', () => {
     expect(LEG_PARAM_KEYS.has('Pickup')).toBe(true)
   })
@@ -386,7 +402,7 @@ describe('pickupChoice', () => {
 const wild: EventArgumentOptions = {
   name: 'Wild Encounter',
   requiredParameters: ['PhaseName', 'TargetType', 'EncounterType'],
-  optionalParameters: ['TrainType'],
+  optionalParameters: ['TrainType', 'CatchShinies'],
   conditionalParameters: [
     { condition: { conditionType: 'Eq', name: 'EncounterType', value: 'Run' }, name: 'xRange', hideIfConditionNotMet: true, required: false },
     { condition: { conditionType: 'Eq', name: 'EncounterType', value: 'Run' }, name: 'yRange', hideIfConditionNotMet: true, required: false },
@@ -456,7 +472,7 @@ describe('stepArguments', () => {
 })
 
 describe('paramsFromArguments', () => {
-  const nulls = { phaseName: null, targetType: null, encounterType: null, xRange: null, yRange: null, trainType: null, targetLevel: null, switchSlot: null, pickup: null, huntPlan: null, soundOn: null }
+  const nulls = { phaseName: null, targetType: null, encounterType: null, xRange: null, yRange: null, trainType: null, targetLevel: null, switchSlot: null, pickup: null, catchShinies: null, huntPlan: null, soundOn: null }
   const withoutNulls = (body: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null))
 
   it("reads R6a's camelCase body with nulls back into the form's params", () => {
@@ -467,6 +483,7 @@ describe('paramsFromArguments', () => {
       TargetType: 'PhaseTarget',
       EncounterType: 'Run',
       TrainType: 'Standard',
+      CatchShinies: '',
       xRange: '2',
       yRange: '0',
       TargetLevel: '',
@@ -476,7 +493,7 @@ describe('paramsFromArguments', () => {
   })
 
   it('round-trips', () => {
-    const run = { ...nulls, eventName: 'Wild Encounter', phaseName: '1-4 Route 30', targetType: 'PhaseTarget', encounterType: 'Run', xRange: 2, yRange: 2, trainType: 'Standard', targetLevel: 101, pickup: true }
+    const run = { ...nulls, eventName: 'Wild Encounter', phaseName: '1-4 Route 30', targetType: 'PhaseTarget', encounterType: 'Run', xRange: 2, yRange: 2, trainType: 'Standard', targetLevel: 101, pickup: true, catchShinies: true }
     const spin = { ...nulls, eventName: 'Wild Encounter', phaseName: '2-1 Route 32', targetType: 'ShinyTarget', encounterType: 'Spin', trainType: 'None' }
     const waitBody = { ...nulls, eventName: 'Wait' }
 

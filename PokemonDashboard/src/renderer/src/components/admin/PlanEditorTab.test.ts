@@ -8,7 +8,7 @@ import type { PlanForm, StepForm } from './PlanEditorTab'
 const wild: EventArgumentOptions = {
   name: 'Wild Encounter',
   requiredParameters: ['PhaseName', 'TargetType', 'EncounterType'],
-  optionalParameters: ['TrainType'],
+  optionalParameters: ['TrainType', 'CatchShinies'],
   conditionalParameters: [
     { condition: { conditionType: 'Eq', name: 'EncounterType', value: 'Run' }, name: 'xRange', hideIfConditionNotMet: true, required: false },
     { condition: { conditionType: 'Eq', name: 'EncounterType', value: 'Run' }, name: 'yRange', hideIfConditionNotMet: true, required: false },
@@ -22,7 +22,7 @@ const wild: EventArgumentOptions = {
 const wait: EventArgumentOptions = { name: 'Wait', conditionalParameters: [] }
 const steps = [wild, wait]
 
-const nulls = { phaseName: null, targetType: null, encounterType: null, xRange: null, yRange: null, trainType: null, targetLevel: null, switchSlot: null, pickup: null, huntPlan: null }
+const nulls = { phaseName: null, targetType: null, encounterType: null, xRange: null, yRange: null, trainType: null, targetLevel: null, switchSlot: null, pickup: null, catchShinies: null, huntPlan: null }
 
 // R6a's example body.
 const saved: Plan = {
@@ -32,7 +32,7 @@ const saved: Plan = {
     { times: ['Night'], weekdays: [], arguments: { ...nulls, eventName: 'Wild Encounter', phaseName: '1-4 Route 30', targetType: 'PhaseTarget', encounterType: 'Run', xRange: 2, yRange: 2, trainType: 'None' } },
     { times: ['Morning'], weekdays: ['Friday'], arguments: { ...nulls, eventName: 'Wait' } }
   ],
-  default: { ...nulls, eventName: 'Wild Encounter', phaseName: '2-1 Route 32', targetType: 'ShinyTarget', encounterType: 'Spin', trainType: 'Standard', targetLevel: 101, pickup: true },
+  default: { ...nulls, eventName: 'Wild Encounter', phaseName: '2-1 Route 32', targetType: 'ShinyTarget', encounterType: 'Spin', trainType: 'Standard', targetLevel: 101, pickup: true, catchShinies: true },
   endWhenComplete: false
 }
 
@@ -47,11 +47,11 @@ describe('formOf', () => {
     expect(form.name).toBe('Johto nights')
     expect(form.endWhenComplete).toBe(false)
     expect(form.rules).toEqual([
-      step('Wild Encounter', { PhaseName: '1-4 Route 30', TargetType: 'PhaseTarget', EncounterType: 'Run', TrainType: 'None', xRange: '2', yRange: '2', TargetLevel: '', SwitchSlot: '2', Pickup: '' }, ['Night']),
+      step('Wild Encounter', { PhaseName: '1-4 Route 30', TargetType: 'PhaseTarget', EncounterType: 'Run', TrainType: 'None', CatchShinies: '', xRange: '2', yRange: '2', TargetLevel: '', SwitchSlot: '2', Pickup: '' }, ['Night']),
       step('Wait', {}, ['Morning'], ['Friday'])
     ])
     expect(form.default).toEqual(
-      step('Wild Encounter', { PhaseName: '2-1 Route 32', TargetType: 'ShinyTarget', EncounterType: 'Spin', TrainType: 'Standard', xRange: '0', yRange: '0', TargetLevel: '101', SwitchSlot: '2', Pickup: 'true' })
+      step('Wild Encounter', { PhaseName: '2-1 Route 32', TargetType: 'ShinyTarget', EncounterType: 'Spin', TrainType: 'Standard', CatchShinies: 'true', xRange: '0', yRange: '0', TargetLevel: '101', SwitchSlot: '2', Pickup: 'true' })
     )
   })
 })
