@@ -137,7 +137,7 @@ namespace ShinyBotHunter.Games.Hgss
         public Task ContinueAsync(string macro, ILogger logger, CancellationToken ct)
             => GameStateWait.PressThenAsync(bot, MacroRegistry.Instance.GetMacro(bot.GameFlavor, macro), () => Overworld.WaitForReadyAsync(bot.State, logger, ct), ct);
 
-        private const int BattlePokemonBlockSize = 108;
+        private const int BattlePokemonBlockSize = 0xC0;
 
         private static int MillisecondsToFrames(int milliseconds)
         {
