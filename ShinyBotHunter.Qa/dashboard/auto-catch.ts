@@ -68,8 +68,11 @@ export async function checkRecords(handle: string, foe: Foe): Promise<number[]> 
   return pids
 }
 
-export const oneMessage = (since: string, text: string): Promise<void> =>
-  expect.poll(async () => (await discordMessages(since, text)).length, { message: `one Discord message "${text}"`, timeout: MINUTE, intervals: [5000] }).toBe(1)
+export async function oneMessage(since: string, text: string): Promise<() => Promise<void>> {
+  const count = async (): Promise<number> => (await discordMessages(since, text)).length
+  await expect.poll(count, { message: `one Discord message "${text}"`, timeout: MINUTE, intervals: [5000] }).toBe(1)
+  return async () => expect(await count(), `still one Discord message "${text}"`).toBe(1)
+}
 
 const withAccent = (line: string): string => line.replace(/Pok.{1,2}mon/g, 'Pokémon')
 export const FOE = /(\S+), isShiny: (True|False)\s*$/
@@ -104,6 +107,7 @@ const TASK_QUEUE = 0x021d1124
 const BAG_TASK = 0x02222671
 const TASK_SIZE = 0x1c
 const TASKS = 160
+const IN_BAG = 8
 const WILD_BATTLER = 0x25eec
 const inRam = (p: number): boolean => p >= 0x02000000 && p < 0x02400000
 const at = async (p: number, offset: number): Promise<number> => (inRam(p) ? readU32(p + offset) : 0)
@@ -115,31 +119,47 @@ export async function fieldFree(): Promise<boolean> {
   return (await at(await at(fsys, 0), 4)) === 0 && (await at(fsys, 0x10)) === 0 && (await at(fsys, 0x6c)) === 1
 }
 
-async function bagScreen(): Promise<string> {
+async function* bagScreens(ctx: number): AsyncGenerator<string> {
   const tasks = await at(await readU32(TASK_QUEUE), 0x24)
-  if (!inRam(tasks)) return ''
   const half = (TASKS / 2) * TASK_SIZE
-  const all = Buffer.concat([await readMemory(tasks, half), await readMemory(tasks + half, half)])
-  const bag = Array.from({ length: TASKS }, (_, i) => i * TASK_SIZE).find((task) => all.readUInt32LE(task + 0x14) === BAG_TASK)
-  if (bag === undefined) return ''
-  const data = all.readUInt32LE(bag + 0x10)
-  const args = await at(data, 0)
-  return inRam(args) ? `bag ${(await readMemory(data + 0x114a, 1))[0]} page ${(await readMemory(args + 0x2e, 1))[0] + 1}` : ''
+  let data = 0
+  let menu: number
+  do {
+    const [first, second, sel, state] = await Promise.all([
+      readMemory(tasks, half), readMemory(tasks + half, half), readMemory(ctx, 1), inRam(data) ? readMemory(data + 0x114a, 1) : null
+    ])
+    const all = Buffer.concat([first, second])
+    const bag = Array.from({ length: TASKS }, (_, i) => i * TASK_SIZE).find((task) => all.readUInt32LE(task + 0x14) === BAG_TASK)
+    const now = bag === undefined ? 0 : all.readUInt32LE(bag + 0x10)
+    yield state !== null && now === data ? `bag ${state[0]}` : ''
+    data = now
+    menu = sel[0]
+  } while (data !== 0 || menu === IN_BAG)
 }
 
-async function battleScreen(): Promise<string | null> {
-  const app = await at(await at(await readU32(ANCHOR), 0), 4)
-  if ((await at(app, 0x0c)) !== 12) return null
-  const ctx = await at(await at(app, 0x1c), 0x30)
-  if (!inRam(ctx)) return ''
-  const read = await readMemory(ctx, 0x17c)
-  const getter = read.readUInt32LE(0x178)
-  if (read.readUInt32LE(0x08) === 22 && read.readUInt32LE(0xb0) === 11 && inRam(getter)) return `catch ${await readU32(getter + 0x28)}`
-  return read[0] === 8 ? bagScreen() : ''
+async function* battleScreens(): AsyncGenerator<string | null> {
+  while (true) {
+    const app = await at(await at(await readU32(ANCHOR), 0), 4)
+    if ((await at(app, 0x0c)) !== 12) {
+      yield null
+      await sleep(250)
+      continue
+    }
+    const ctx = await at(await at(app, 0x1c), 0x30)
+    if (!inRam(ctx)) {
+      yield ''
+      continue
+    }
+    const read = await readMemory(ctx, 0x17c)
+    const getter = read.readUInt32LE(0x178)
+    if (read[0] === IN_BAG) yield* bagScreens(ctx)
+    else yield read.readUInt32LE(0x08) === 22 && read.readUInt32LE(0xb0) === 11 && inRam(getter) ? `catch ${await readU32(getter + 0x28)}` : ''
+  }
 }
 
 export const NICKNAME = 'catch 19'
 export const POKEDEX_PAGE = 'catch 13'
+export const BALL_LIST = 'bag 2'
 export type Screen = { what: string; from: number; to: number }
 
 // `from` is the read before a screen was first seen and `to` the one after it was last seen: `to - from` is never under the time it was up.
@@ -149,9 +169,9 @@ export function watchScreens(): () => Promise<Screen[]> {
   const watch = (async () => {
     let open: Screen | null = null
     let before = Date.now()
-    while (watching) {
-      const start = Date.now()
-      const what = await battleScreen()
+    let start = before
+    for await (const what of battleScreens()) {
+      if (!watching) break
       if (open && open.what !== what) {
         open.to = Date.now()
         step(`screen: ${open.what} for at most ${open.to - open.from} ms`)
@@ -159,10 +179,10 @@ export function watchScreens(): () => Promise<Screen[]> {
       }
       if (!open && what) screens.push((open = { what, from: before, to: Date.now() }))
       before = start
-      await sleep(what === null ? 250 : 10)
+      start = Date.now()
     }
   })()
-  watch.catch(() => undefined)
+  watch.catch((e: Error) => step(`the screens are no longer read: ${e.message}`))
   return async () => {
     watching = false
     await watch
