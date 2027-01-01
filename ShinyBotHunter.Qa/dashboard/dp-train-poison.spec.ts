@@ -58,7 +58,7 @@ test(`${HANDLE}: a poisoned first Pokémon at 3 HP in a Run hunt that trains, on
     expect(HEAL_TRIP.exec(trip)!.slice(1), 'the heal trip: the name, HP, max HP and damaging PP').toEqual([LEAD.name, '3', String(LEAD.maxHp), '35'])
     await waitDp(AT_THE_NURSE, 1, 8 * MINUTE, `${walk}, in Sandgem`)
     expect(await readTile(GAME.flavor), 'the tile below the nurse').toEqual(CENTER)
-    await waitDp(HOMEWARD, 1, 2 * MINUTE, 'the nurse heals the party')
+    await waitDp(HOMEWARD, 2, 2 * MINUTE, 'the nurse heals the party; the first hunt ended on one such line')
     lead = await readMon(1)
     expect([lead.hp, lead.status], 'HP and status as the walk home starts').toEqual([LEAD.maxHp, 0])
     await waitDp(CLEARING, 2, 8 * MINUTE, 'the walk home')
