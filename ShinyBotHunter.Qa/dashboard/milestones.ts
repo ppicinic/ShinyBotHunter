@@ -557,7 +557,7 @@ export async function writeRepel(steps: number): Promise<void> {
 async function validRecord(slot: number, addr: number): Promise<Buffer> {
   let raw: Buffer = Buffer.alloc(0)
   await expect.poll(async () => decodeMon((raw = await readMemory(addr, MON_SIZE))).checksumValid,
-    { message: `slot ${slot} passes its checksum before the write (the game decrypts a record in place while it uses it)`, timeout: 5_000, intervals: [100] }).toBe(true)
+    { message: `slot ${slot} passes its checksum (the game decrypts a record in place while it uses it)`, timeout: 5_000, intervals: [100] }).toBe(true)
     .catch((e: unknown) => {
       step(`slot ${slot} fails its checksum for 5 s: flags word bytes ${raw.subarray(FLAGS, FLAGS + 2).toString('hex')}, record ${raw.toString('hex')}`)
       throw e
@@ -579,7 +579,7 @@ export async function writeLeadExtension({ hp, level }: { hp?: number; level?: n
   const out = Buffer.from(raw)
   crypt(ext, raw.readUInt32LE(0)).copy(out, EXTENSION)
   await writeLogged(`slot ${slot} extension ${JSON.stringify({ hp, level })}`, addr, out)
-  const after = extensionOf(await readMemory(addr, MON_SIZE))
+  const after = extensionOf(await validRecord(slot, addr))
   if (level !== undefined) expect(after[4], `slot ${slot}'s level after the write`).toBe(level)
   if (hp !== undefined) expect(after.readUInt16LE(6), `slot ${slot}'s HP after the write`).toBe(hp)
 }
@@ -616,9 +616,8 @@ export async function teachMove(slot: number, index: number, move: number, pp: n
   await writeLogged(`slot ${slot} move ${index} = ${move}`, addr + FLAGS + 2, record.subarray(FLAGS + 2))
   await writeLogged(`slot ${slot} flags word back`, addr + FLAGS, raw.subarray(FLAGS, FLAGS + 2))
   await settle(3000, 'stability check: the game does not overwrite the write')
-  const after = await readMemory(addr, MON_SIZE)
+  const after = await validRecord(slot, addr)
   expect(after.equals(record), `slot ${slot} changed by the game within 3 s of the write: ${after.toString('hex')}`).toBe(true)
-  expect(decodeMon(after).checksumValid, `slot ${slot} fails its checksum after the write`).toBe(true)
   const read = plainOf(after).plain
   expect([read.readUInt16LE(BLOCK_B + 2 * index), read[BLOCK_B + 8 + index]], `slot ${slot}'s move ${index} after the write`).toEqual([move, pp])
 }
