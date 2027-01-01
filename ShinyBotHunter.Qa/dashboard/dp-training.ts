@@ -9,16 +9,18 @@ import { readU8, startWild, type Mode } from './rs-wild'
 import { hex8, MINUTE } from './static'
 
 const GATE_START = { map: 258, x: 16, y: 23 }
-// Offsets from [anchor]: variable 0x4079, the bytes of flags 1689 and 1625, the byte and bit of the rival's hide flag (410 on Diamond, 380 on Platinum). land is Oreburgh Gate 1F's level and species of each slot.
+// Offsets from [anchor]: variable 0x4079, the bytes of flags 1689 and 1625, the byte and bit of the rival's hide flag (410 on Diamond, 380 on Platinum). land is Oreburgh Gate 1F's level and species of each slot. nurse is the byte of flags 0x69 and 0x6A; gold is the bytes of flags 0x964 and 0x968, the Underground flags captured and the Battle Tower record streak.
 const CAVE = GAME.flavor === 'DP'
   ? {
       save: { name: 'dppt.d-oreburgh-gate', sha: 'f67b3e4b497c44704ea984eaeb1ca40e2bb62bfd05c8aeafd2cd9c04602f28c9', start: GATE_START },
       starter: 393, guide: 0xe0a2, trainers: [0xe2c3, 0xe2bb], rival: { byte: 0xe223, bit: 1 << 2 },
+      nurse: 0xe1fd, gold: { completed: 0xe31c, contest: 0xe31d, captured: 0x10c74, streak: 0x131de },
       land: [5, 74, 5, 74, 6, 41, 6, 41, 6, 74, 6, 74, 7, 74, 7, 74, 8, 74, 8, 74, 4, 74, 4, 74]
     }
   : {
       save: { name: 'dppt.pt-oreburgh-gate', sha: '388825ff3cd3d7eb6cae12dd2302b0e628c25c0b4840fb7a5bb812dbc122bfa1', start: GATE_START },
       starter: 390, guide: 0xde92, trainers: [0xe0b3, 0xe0ab], rival: { byte: 0xe00f, bit: 1 << 4 },
+      nurse: 0xdfed, gold: { completed: 0xe10c, contest: 0xe10d, captured: 0x10cdc, streak: 0x138d4 },
       land: [5, 41, 5, 54, 6, 41, 6, 54, 5, 74, 5, 41, 7, 54, 7, 74, 7, 41, 8, 41, 7, 41, 8, 41]
     }
 export const GATE_SAVE: SaveCopy = CAVE.save
@@ -41,9 +43,10 @@ const LEVEL = 4
 const MOVES = 32
 const PP = MOVES + 8
 const EXPERIENCE = 8
+const POKERUS = 96 + 0x1a
 const STATS = { hp: 6, maxHp: 8, attack: 10, defense: 12, speed: 14, spAtk: 16, spDef: 18 } as const
 type Stats = Record<keyof typeof STATS, number>
-export type PartyMon = { pid: string; species: number; exp: number; moves: number[]; pp: number[]; status: number; level: number } & Stats
+export type PartyMon = { pid: string; species: number; exp: number; moves: number[]; pp: number[]; pokerus: number; status: number; level: number } & Stats
 export type Changes = Partial<Omit<PartyMon, 'pid' | 'species'>>
 
 const statNames = Object.keys(STATS) as (keyof Stats)[]
@@ -55,7 +58,7 @@ function decode(raw: Buffer): PartyMon {
   return {
     pid: hex8(pid), species: plain.readUInt16LE(0), exp: plain.readUInt32LE(EXPERIENCE),
     moves: [0, 1, 2, 3].map((i) => plain.readUInt16LE(MOVES + 2 * i)), pp: [0, 1, 2, 3].map((i) => plain[PP + i]),
-    status: part.readUInt32LE(0), level: part[LEVEL],
+    pokerus: plain[POKERUS], status: part.readUInt32LE(0), level: part[LEVEL],
     ...(Object.fromEntries(statNames.map((name) => [name, part.readUInt16LE(STATS[name])])) as Stats)
   }
 }
@@ -66,6 +69,7 @@ function encode(raw: Buffer, changes: Changes): Buffer {
   if (changes.exp !== undefined) plain.writeUInt32LE(changes.exp, EXPERIENCE)
   changes.moves?.forEach((move, i) => plain.writeUInt16LE(move, MOVES + 2 * i))
   changes.pp?.forEach((pp, i) => plain.writeUInt8(pp, PP + i))
+  if (changes.pokerus !== undefined) plain[POKERUS] = changes.pokerus
   const part = crypt(raw.subarray(PARTY_PART, MON_SIZE), pid)
   if (changes.status !== undefined) part.writeUInt32LE(changes.status, 0)
   if (changes.level !== undefined) part[LEVEL] = changes.level
@@ -118,6 +122,20 @@ export async function writeGuideMet(): Promise<void> {
   // The rival stands on (282, 757), on the way to the Pokémon Center, until the story hides him in the mine.
   const rival = await saveAddress(CAVE.rival.byte)
   await writeLogged('the rival in front of Oreburgh\'s Gym is hidden', rival, Buffer.from([(await readU8(rival)) | CAVE.rival.bit]))
+}
+
+export async function readNurseFlags(): Promise<{ goldCardSeen: boolean; pokerusIdentified: boolean }> {
+  const flags = await readU8(await saveAddress(CAVE.nurse))
+  return { goldCardSeen: (flags & (1 << 1)) !== 0, pokerusIdentified: (flags & (1 << 2)) !== 0 }
+}
+
+export async function writeGoldCard(): Promise<void> {
+  const { completed, contest, captured, streak } = CAVE.gold
+  const [completedAt, contestAt] = [await saveAddress(completed), await saveAddress(contest)]
+  await writeLogged('the game is completed', completedAt, Buffer.from([(await readU8(completedAt)) | (1 << 4)]))
+  await writeLogged('a Cool contest is won at master rank', contestAt, Buffer.from([(await readU8(contestAt)) | 1]))
+  await writeLogged('50 Underground flags are captured', await saveAddress(captured), Buffer.from([50]))
+  await writeLogged('the Battle Tower record streak is 100', await saveAddress(streak), Buffer.from([100]))
 }
 
 const TRAINER_BIT = 1 << 1
