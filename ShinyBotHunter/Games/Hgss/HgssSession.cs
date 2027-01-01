@@ -118,6 +118,98 @@ namespace ShinyBotHunter.Games.Hgss
                 : new(open, phoneState, null, null, null);
         }
 
+        internal readonly record struct CatchScreenRead(
+            byte? MenuState, uint? Command, int? Script, int? CatchState, BattleBagRead? Bag, BattlePartyListRead? PartyList);
+
+        internal sealed record BattleBagRead(
+            byte State, byte Page, byte Pocket, byte BallSlot, byte BallScroll, byte LastUsedPocket, ushort LastUsedItem, (ushort Item, ushort Count)[] Balls);
+
+        internal sealed record BattlePartyListRead(byte State, byte Slot, byte[] Order);
+
+        internal static async Task<CatchScreenRead> ReadCatchScreenAsync(IMemoryClient memory, CancellationToken ct)
+        {
+            int tasksPerBlock = Table.SysTaskCount / 2;
+            ChainBlockResult[] read = await memory.ReadChainBlocksAsync(
+            [
+                BattleSystemBlock(Table.GetterOffset + 4, Table.BattleContextOffset, Table.MenuStateOffset),
+                BattleSystemBlock(4, Table.BattleContextOffset, Table.GetterOffset, Table.GetterStateOffset),
+                new(Table.SaveAppTaskRoot, [Table.SysTaskArrayOffset, 0], tasksPerBlock * Table.SysTaskSize),
+                new(Table.SaveAppTaskRoot, [Table.SysTaskArrayOffset, tasksPerBlock * Table.SysTaskSize], tasksPerBlock * Table.SysTaskSize),
+            ], ct: ct);
+            (ChainBlockResult context, ChainBlockResult getter) = (read[0], read[1]);
+            uint[] functions = new[] { Required("The first half of the task array", read[2]), Required("The second half of the task array", read[3]) }
+                .SelectMany(half => half.Chunk(Table.SysTaskSize))
+                .Select(task => BitConverter.ToUInt32(task, Table.SaveAppTaskFunctionOffset)).ToArray();
+            BattleBagRead? bag = await ReadBattleBagAsync(memory, Array.IndexOf(functions, Table.BattleBagTask), ct);
+            BattlePartyListRead? partyList = await ReadBattlePartyListAsync(memory, Array.IndexOf(functions, Table.BattlePartyListTask), ct);
+            if (context.Status != ChainBlockStatus.Ok)
+            {
+                return new(null, null, null, null, bag, partyList);
+            }
+            uint command = BitConverter.ToUInt32(context.Bytes, Table.ServerCommandOffset);
+            int? script = command == HgssFieldSystemStateReader.ScriptRunning ? BitConverter.ToInt32(context.Bytes, Table.ScriptFileOffset) : null;
+            int? catchState = script == Table.BallThrowScript && getter.Status == ChainBlockStatus.Ok ? BitConverter.ToInt32(getter.Bytes, 0) : null;
+            return new(context.Bytes[Table.MenuStateOffset], command, script, catchState, bag, partyList);
+        }
+
+        private static async Task<BattleBagRead?> ReadBattleBagAsync(IMemoryClient memory, int entry, CancellationToken ct)
+        {
+            byte[][]? read = await ReadTaskAsync(memory, entry, Table.BattleBagTask,
+            [
+                ("The battle bag's state", [Table.BattleBagStateOffset], Table.BattleBagPocketOffset + 1 - Table.BattleBagStateOffset),
+                ("The battle bag's balls", [Table.BattleBagItemsOffset + Table.BattleBagBallsPocket * Table.BattleBagPocketSize], Table.BattleBagPocketSize),
+                ("The battle bag's arguments", [Table.BattleScreenArgumentsOffset, 0], Table.BattleBagScrollOffset + Table.BattleBagBallsPocket + 1),
+            ], ct);
+            if (read is null)
+            {
+                return null;
+            }
+            (byte[] state, byte[] balls, byte[] arguments) = (read[0], read[1], read[2]);
+            return new(
+                state[0],
+                state[Table.BattleBagPageOffset - Table.BattleBagStateOffset],
+                state[Table.BattleBagPocketOffset - Table.BattleBagStateOffset],
+                arguments[Table.BattleBagSlotOffset + Table.BattleBagBallsPocket],
+                arguments[Table.BattleBagScrollOffset + Table.BattleBagBallsPocket],
+                arguments[Table.BattleBagLastPocketOffset],
+                BitConverter.ToUInt16(arguments, Table.BattleBagLastItemOffset),
+                balls.Chunk(4).Select(ball => (Item: BitConverter.ToUInt16(ball, 0), Count: BitConverter.ToUInt16(ball, 2)))
+                    .TakeWhile(ball => ball.Item != 0).ToArray());
+        }
+
+        private static async Task<BattlePartyListRead?> ReadBattlePartyListAsync(IMemoryClient memory, int entry, CancellationToken ct)
+            => await ReadTaskAsync(memory, entry, Table.BattlePartyListTask,
+            [
+                ("The battle party list's state", [Table.BattlePartyListStateOffset], 1),
+                ("The battle party list's slot", [Table.BattleScreenArgumentsOffset, Table.BattlePartyListSlotOffset], 1),
+                ("The battle party list's order", [Table.BattleScreenArgumentsOffset, Table.BattlePartyListOrderOffset], PokemonStateReader.MaxPartySize),
+            ], ct) is { } read ? new(read[0][0], read[1][0], read[2]) : null;
+
+        private static async Task<byte[][]?> ReadTaskAsync(
+            IMemoryClient memory, int entry, uint function, (string What, int[] Hops, int Length)[] blocks, CancellationToken ct)
+        {
+            if (entry < 0)
+            {
+                return null;
+            }
+            int task = entry * Table.SysTaskSize;
+            ChainBlockResult[] read = await memory.ReadChainBlocksAsync(
+            [
+                new(Table.SaveAppTaskRoot, [Table.SysTaskArrayOffset, task + Table.SaveAppTaskFunctionOffset], 4),
+                .. blocks.Select(b => new ChainBlockRequest(Table.SaveAppTaskRoot, [Table.SysTaskArrayOffset, task + Table.SaveAppDataOffset, .. b.Hops], b.Length)),
+            ], ct: ct);
+            return BitConverter.ToUInt32(Required("The task's function", read[0]), 0) == function
+                ? blocks.Zip(read.Skip(1), (block, result) => Required(block.What, result)).ToArray()
+                : null;
+        }
+
+        private static ChainBlockRequest BattleSystemBlock(int length, params int[] hops)
+            => new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, Table.BattleSystemOffset, .. hops], length);
+
+        private static byte[] Required(string what, ChainBlockResult read)
+            => read.Status == ChainBlockStatus.Ok ? read.Bytes
+                : throw new InvalidOperationException($"{what} did not read: {read.Status} at hop {read.Hop}.");
+
         private static async Task<byte[]?> TryReadBlockAsync(IMemoryClient memory, int length, CancellationToken ct, params int[] hops)
         {
             ChainBlockResult read = (await memory.ReadChainBlocksAsync([new(Table.Anchor, hops, length)], ct: ct))[0];
