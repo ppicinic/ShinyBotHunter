@@ -48,6 +48,7 @@ With any other revision the emulator does not open; see [Where do the game files
 | Walk back and forth (Run) | ✅ | ✅ | ✅ | ✅ | |
 | Walk to the milestone's anchor first | ✅ | ✅ | ✅ | ✅ | An anchor comes with 24 of the 46 grass and cave places of Ruby and Sapphire, 45 of the 86 of Diamond and Pearl, and 45 of the 90 of Platinum. You can set your own on any. |
 | Stop at a shiny for you to catch, then save and record the catch | ✅ | ✅ | ✅ | ✅ | |
+| [Catch the shiny by itself](04-hunts/01-wild-encounter.md#catch-shinies-automatically) | ✅ | ❌ | ❌ | ❌ | Only with **Catch shinies automatically** ticked. |
 | Train a Pokémon (Train Type Standard or Switch) | ✅ | ✅ | ❌ | ❌ | On Ruby and Sapphire, a US ROM only. |
 | Walk to a Pokémon Center to heal | ✅ | ✅ | ❌ | ❌ | Only when training. |
 | Take Pickup items | ✅ | ✅ | ❌ | ❌ | Only when training. |
