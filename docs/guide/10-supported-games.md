@@ -60,7 +60,7 @@ The bot walks to a milestone's anchor, and when training to a Pokémon Center an
 | Feature | HeartGold, SoulSilver | Ruby, Sapphire | Diamond, Pearl | Platinum | Notes |
 |---|:-:|:-:|:-:|:-:|---|
 | Walk between maps, through doors and stairs | ✅ | ✅ | ✅ | ✅ | |
-| Run from wild battles on the way, and log them | ✅ | ✅ | ✅ | ✅ | A Pokémon you are hunting for still stops the bot. |
+| Run from wild battles on the way, and log them | ✅ | ✅ | ✅ | ✅ | A Pokémon you are hunting for still stops the bot, or is caught by it with **Catch shinies automatically** ticked. |
 | Know which people your story has moved out of the way | ❌ | ✅ | ❌ | ❌ | On Ruby and Sapphire the bot reads your save's story progress and plans round a person who still blocks a path. |
 | Cross deep snow | N/A | N/A | ❌ | ❌ | |
 | Beat a trainer on the way | ❌ | ❌ | ❌ | ❌ | The bot stops and waits for you to win and press **Resume**. |

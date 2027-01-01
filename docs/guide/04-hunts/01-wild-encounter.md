@@ -91,7 +91,7 @@ A milestone can have an anchor: a tile where its hunt starts, and how it is hunt
 
 A milestone at a headbutt place uses the tree picked for this game file in the Milestone Editor: the bot walks to its stand and faces it. Which Pokémon a tree gives depends on your trainer ID, so the editor's list shows each tree's kind for your file and marks the ones that give nothing the milestone still needs. With no tree picked, the bot does not choose one: it headbutts the tree your character is facing, where it stands, and **Run** is refused when that is not one of the place's trees. A plan's step at a headbutt place needs a picked tree, since the plan walks between its steps. **Run** reads your trainer ID once, to know the kind of the tree it hunts, so the counts card can show each Pokémon's share there.
 
-- **With an anchor,** pressing **Run** first walks your character to the anchor, the way the bot walks back from a Pokémon Center: with no field move but Cut, running from every wild battle on the way. Those Pokémon are still written to the encounter log, and a Pokémon you are hunting for still stops the bot. The anchor is then the hunt's home: heal trips come back to it, and the bot walks back to it before the hunt finishes.
+- **With an anchor,** pressing **Run** first walks your character to the anchor, the way the bot walks back from a Pokémon Center: with no field move but Cut, running from every wild battle on the way. Those Pokémon are still written to the encounter log, and a Pokémon you are hunting for still stops the bot, or is caught by it with **Catch shinies automatically** ticked. The anchor is then the hunt's home: heal trips come back to it, and the bot walks back to it before the hunt finishes.
 - **Picking the milestone fills the form from the anchor:** Encounter Type Headbutt at a headbutt place; the rod's fishing type at a rod place, with or without an anchor; else Spin when the anchor has no range, else Run with its X Range and Y Range. You can change them, and **your edit wins**: the hunt walks to the anchor's tile and faces its way, then hunts with the Encounter Type and range the form shows when you press **Run**. Run with both ranges at 0 is refused, and so is any type but its own at a rod milestone. A plan's step that was saved without Encounter Type and ranges is hunted with the anchor's (see [Make a plan](../03-dashboard.md#make-a-plan)).
 - **With no anchor,** the hunt starts where your character stands. A rod milestone is the exception: with no anchor, **Run** is refused.
 
@@ -296,11 +296,11 @@ HeartGold and SoulSilver only. Tick **Catch shinies automatically** and the bot 
 ### Before you tick it
 
 1. Put balls in your bag. The bot never throws a Master Ball, so bring others.
-2. If you can, put a Pokémon that knows False Swipe and one that knows a sleep move in your party. The bot switches to them when it needs them. Neither is required.
+2. If you can, put a Pokémon that knows False Swipe and one that knows a sleep move in your party. Neither is required. The bot switches to one only if it would lose less than half its HP to the wild Pokémon's strongest move, so a low-level helper is not sent in.
+   If you want sleep, the Pokémon in your first slot should not know a paralysis move, such as Thunder Wave. The bot would use that first, and a paralyzed Pokémon cannot be put to sleep.
 3. Leave these out of your party:
    - A Pokémon with the ability Rough Skin, Poison Point, Flame Body or Effect Spore, or one holding a Jaboca Berry or a Rowap Berry. They can hurt the wild Pokémon when it attacks, and it can faint from that.
    - A traded Pokémon whose level is too high for your badges. It may not obey, and can use another move than the one the bot chose.
-4. Tick **Catch shinies automatically**, fill in the other settings, and press **Run**.
 
 The bot does not heal your party after such a battle, unless you are training (see [How does it heal?](#how-does-it-heal)). It does not buy balls either. Look at your party and your balls from time to time.
 
@@ -313,19 +313,16 @@ It catches what the hunt would otherwise stop for, including one it meets while 
 The shiny alert arrives on Discord first, as always. Then, turn by turn:
 
 1. **It weakens the wild Pokémon without making it faint.** It uses an attack only when even a critical hit would leave the wild Pokémon with HP.
-2. **It puts it to sleep, or paralyzes it** when it has no sleep move that works. If the move misses, or the wild Pokémon wakes up, it tries again.
+2. **It puts it to sleep or paralyzes it.** The Pokémon in battle uses its own move first, sleep before paralysis. The bot switches only when it has neither. If the move misses, or the wild Pokémon wakes up, it tries again.
 3. **It throws the ball with the best chance** of those in your bag, and throws again until the Pokémon is caught or the battle ends.
 
-It switches Pokémon when another one in your party has the move it needs. When the wild Pokémon could make yours faint in one hit, the bot only throws balls. If yours faints, the bot sends out the one that can take a hit best.
+When the wild Pokémon could make yours faint in one hit, or knows a move whose damage the bot cannot work out, such as Magnitude, the bot only throws balls. If yours faints, the bot sends out the one that can take a hit best.
 
-Which attacks it uses:
-
-- It attacks only with False Swipe and with plain attacks, ones that do damage and at most make the target flinch or change a stat, and never with one that can do anything else, such as burn, poison, trap or hit several times.
-- It uses only False Swipe when the wild Pokémon knows a move that could change how much damage an attack does, such as Transform or Belly Drum.
+It leaves out attacks that can also do something like burn, poison or trap.
 
 Which wild Pokémon it treats differently:
 
-- It does not attack a wild Pokémon that could faint by itself: one that knows Explosion, Self-Destruct, a move that hurts its user such as Take Down, Jump Kick or High Jump Kick, Thrash, Petal Dance or Outrage, a Ghost type that knows Curse, one with no PP left, or one that is losing HP to poison, a burn, a sandstorm or hail.
+- It does not attack one that could faint by itself, for example one that knows Explosion or Take Down, or one that is poisoned.
 - It still uses a sleep or paralysis move on those when they have no status yet, and throws balls.
 - It stops at once and waits for you when the wild Pokémon knows Teleport, Roar, Whirlwind, Memento, Healing Wish or Perish Song, because that move can end the battle.
 
@@ -335,11 +332,11 @@ Which wild Pokémon it treats differently:
 - **Not caught:** you get one Discord message. The Pokémon stays in the encounter log as a shiny that was not caught, and the hunt goes on.
 - **No Pokémon left:** when your last Pokémon faints, the hunt does not go on but waits for you.
 
-If you cancel the hunt during the battle, the bot stops pressing and waits for you. Finish the battle by hand, then press **Resume**.
+If you cancel the hunt during the battle, the bot stops pressing and waits for you, and a Discord message says so. Finish the battle by hand, then press **Resume**. A second cancel drops the Pokémon.
 
 ### What the messages mean
 
-Each of these arrives on [Discord](../05-discord.md), once. `<game file>` and `<name>` stand for your game file and the Pokémon.
+Each of these arrives on [Discord](../05-discord.md). `<game file>` and `<name>` stand for your game file and the Pokémon.
 
 **You see** `<game file>: the shiny <name> was not caught: the wild Pokémon fainted. It stays on record as not caught. The hunt goes on.`, or the same with `the battle ended without a catch`.
 **It means** the shiny is lost. With the second one, the battle ended another way, for example because the wild Pokémon fled.
@@ -347,7 +344,7 @@ Each of these arrives on [Discord](../05-discord.md), once. `<game file>` and `<
 
 **You see** `<game file>: the shiny <name> was not caught: no Pokémon was left to fight. It stays on record as not caught. The hunt is waiting: take the game back to the hunting place, then press Resume.`
 **It means** all your Pokémon fainted, and the shiny is lost. The game sends your character to a Pokémon Center.
-**Do** press through what the game shows, and heal your party if it needs it. Walk back to the tile the hunt started on, then press **Resume**.
+**Do** press through what the game shows. Walk back to the tile the hunt started on, or to the anchor if the hunt has one. Then press **Resume**.
 
 **You see** `<game file>: the shiny <name> is waiting for you, auto-catch stopped: <reason>. Finish the battle by hand, then press Resume once the game stands in the field.`
 **It means** the bot stopped and presses nothing more. The shiny is not lost: the battle is most likely still on screen. The reason is one of these:
@@ -359,7 +356,7 @@ Each of these arrives on [Discord](../05-discord.md), once. `<game file>` and `<
 | `the bag showed <item>, not the chosen <ball>` | The bag did not show the ball the bot had picked. It threw nothing and closed the bag. |
 | `Waited for <what>` | The game did not show the screen the bot waited for. |
 
-**Do** catch the Pokémon yourself in the emulator. If it is already caught, close the screens that are left. Once your character can walk, press **Resume**. The bot looks for the Pokémon, saves and records it, and the hunt goes on. If you lost it, press **Resume** all the same: nothing is recorded as caught.
+**Do** catch the Pokémon yourself in the emulator. With no ball left, throw a Master Ball if you have one; otherwise the shiny cannot be caught. If it is already caught, close the screens that are left. Once your character can walk, press **Resume**. The bot looks for the Pokémon, saves and records it, and the hunt goes on. If you lost it, press **Resume** all the same: nothing is recorded as caught.
 
 **You see** `<game file>: auto-catch caught the shiny <name>, but it was not found in the party or the boxes, or they could not be read. It is not saved and not recorded. The hunt is waiting: look for it in the game, then press Resume to check once more. If it is still not found then, the hunt goes on without recording it.`
 **It means** the bot saw the catch, but could not find the Pokémon afterwards. The game is not saved yet.
