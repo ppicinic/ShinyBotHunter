@@ -397,28 +397,19 @@ namespace ShinyBotHunter.Games.Hgss
         // SaveData.lastGoodSector (u16), flips 0/1 per write; observed HeartGold only; QA: hgss-static-anchor-walk
         public int LastGoodSectorOffset => 0x2330A;
 
-        // gSystem.mainTaskQueue, SysTaskQueue *; ARM9 root; observed; QA: hgss-static-anchor-walk
+        // gSystem.mainTaskQueue, SysTaskQueue * (ARM9 root), and its SysTasks, func 0 when free; observed; QA: hgss-static-anchor-walk, the array none yet: auto-catch
         public uint SaveAppTaskRoot => 0x021D1124;
-
-        // The queue's last task, the save app's (queue + 0x08); observed once, HeartGold only; QA: hgss-static-anchor-walk
-        public int SaveAppTaskOffset => 0x08;
-
-        // SysTask.func, of any task on the queue (task + 0x14); observed; QA: hgss-static-anchor-walk
+        public int SysTaskArrayOffset => 0x24;
+        public int SysTaskSize => 0x1C;
+        public int SysTaskCount => 160;
         public int SaveAppTaskFunctionOffset => 0x14;
-
-        // Save app task function; no symbol; ARM9 root; observed once, HeartGold only; QA: hgss-static-anchor-walk
-        public uint SaveAppTaskFunction => 0x0225D701;
-
-        // SysTask.data, the save app's TouchSaveAppData * (task + 0x10); observed; QA: hgss-static-anchor-walk
         public int SaveAppDataOffset => 0x10;
 
-        // TouchSaveAppData.state (block + 0x0C); observed in one session, HeartGold only; QA: hgss-static-anchor-walk
+        // Save app, the queue's last task: place and func (ARM9 root, no symbol) seen once, data TouchSaveAppData * with its state seen in one session, 4 and 7 with Yes/No up; HeartGold only; QA: hgss-static-anchor-walk
+        public int SaveAppTaskOffset => 0x08;
+        public uint SaveAppTaskFunction => 0x0225D701;
         public int SaveAppStateOffset => 0x0C;
-
-        // TouchSaveAppData.state at the save question, Yes/No up; observed HeartGold only; QA: hgss-static-anchor-walk
         public uint SaveAppAskSave => 4;
-
-        // TouchSaveAppData.state at overwrite question, Yes/No up; observed HeartGold only; QA: hgss-static-anchor-walk
         public uint SaveAppAskOverwrite => 7;
 
         // App's init (app + 0x00); no symbol; ARM9 root, English HeartGold; observed; QA: none yet: hgss-static-dialga
@@ -541,11 +532,6 @@ namespace ShinyBotHunter.Games.Hgss
 
         // Refusal's printer slot (u16, work + 0x14), then its state (u16, + 0x16); observed; QA: hgss-fishing
         public int RefusedItemPrinterOffset => 0x14;
-
-        // SysTask[160], 0x1C bytes each, func 0 when free (queue + 0x24); observed; QA: none yet: auto-catch
-        public int SysTaskArrayOffset => 0x24;
-        public int SysTaskSize => 0x1C;
-        public int SysTaskCount => 160;
 
         // Battle bag: task (overlay 8 root); in its data the state, page, pocket (u8) and item tables (u16 item, count);
         // at [data + 0x00] last used pocket and item, slot and scroll (+ pocket); observed; QA: none yet: auto-catch
