@@ -80,6 +80,13 @@ namespace ShinyBotHunter.Generators
                     }
                     await new HgssMilestoneProcessor(args[1], args[2]).Generate();
                     return true;
+                case "--generatemoveeffectshgss":
+                    if (args.Length < 3)
+                    {
+                        return Usage("--generatemoveeffectshgss <pokeheartgoldDir> <outputDir>");
+                    }
+                    MoveEffectProcessor.Generate(args[1], args[2]);
+                    return true;
                 case "--generatemilestoners":
                     if (args.Length < 3)
                     {
