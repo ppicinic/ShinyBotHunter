@@ -122,6 +122,18 @@ Once, on the feature tip, HeartGold and SoulSilver (the spike ran HeartGold only
 | G | The dashboard's tick box and the guide (FR-1, FR-19) | F |
 | H | The QA scenarios, HeartGold and SoulSilver | F, G |
 
+## Rulings during the build
+
+Made by the orchestrator where the requirements did not say, 2027-01-01. Those marked **owner asked** are built as written here until he answers.
+
+- **Which attacks are safe (FR-4), owner asked.** Besides the critical roll, the move's own effect must be on a short list: plain hits, high critical, priority, flinch and stat changes. Burn, poison, trapping, confusion, several hits, several turns, U-turn and our own Explosion are never used.
+- **Wild moves that stop all damage (FR-3), owner asked.** Besides recoil, Explosion and Self-Destruct: Jump Kick, High Jump Kick, a Ghost's Curse, and Thrash, Petal Dance and Outrage.
+- **Wild moves that stop ordinary attacks only.** When the wild Pokémon could act first and make the roll too low (Transform, Belly Drum, Swagger, Roost and the like), only False Swipe is used.
+- **The roll** uses both battlers' live stats, types, ability, held item, stages and the weather. What cannot be calculated is not safe to use, and counts as danger when it is the wild Pokémon's.
+- **No Pokémon left (FR-15), owner asked.** The hunt parks with the lost-shiny message; it does not go on from a blackout.
+- **A ball's condition that does not read** counts as not met, and the log says so.
+- **A move the game refuses** (Disable) is left out, and the turn is decided again.
+
 ## Open questions
 
 None.
