@@ -1,7 +1,7 @@
 # Spec: training in Diamond, Pearl and Platinum
 
-Status: Approved by the owner on 2026-12-30 ("Build training for Diamond, Pearl and Platinum ... this message is my go-ahead to build it"). In progress. Written from the spike of 2026-12-30; the owner answered its questions the same day (below).
-Last updated: 2026-12-30
+Status: Approved by the owner on 2026-12-30 ("Build training for Diamond, Pearl and Platinum ... this message is my go-ahead to build it"). Implemented; the end QA passed on 2027-01-01 (End QA, below). Written from the spike of 2026-12-30; the owner answered its questions the same day (below).
+Last updated: 2027-01-01
 Owner: Phil
 Related: [research: the training spike](../research/dppt-training.md) (the source for every value here), the [Diamond and Pearl wild hunt](dp-wild-hunt.md) and [Platinum wild hunt](pt-wild-hunt.md) specs, the HGSS training this copies ([state reader](hgss-state-reader.md), the [Wild Encounter guide page](../guide/04-hunts/01-wild-encounter.md)), [game session](game-session.md) for the press rules.
 
@@ -110,3 +110,29 @@ Round 2 of the research (2026-12-30) has since seen the nurse on Pearl, the evol
 - The evolution's printer gate on Diamond and Pearl (swept on Platinum; Diamond's timed waits match Platinum's to a few frames).
 - "Use next Pokémon", B at the evolution's animation, a held item, the Bicycle.
 - A heal trip planned by the bot's pathfinder, and a cave with more than one floor between the hunting spot and the center.
+
+## End QA, 2027-01-01
+
+Run through `Scripts\qa.ps1` on `feature/dppt-training`, one emulator at a time. The training scenarios up to `dp-train-form` ran on `23cf9798` (two of them with the scenario corrections that merged as `268eee7d`, which changed no bot code); the rest ran on `268eee7d`. The run folders are under `ShinyBotHunter.Qa/dashboard/qa-runs/` in the feature worktree, named in `qa.log`; none is committed.
+
+Passed, 19 training runs:
+
+- `dp-train`, `:p`, `:pt`: Standard to the Target Level from Oreburgh Gate 1F, with the heal trip by the bot's own pathfinder to Oreburgh City's nurse and back (Pearl's nurse included).
+- `dp-train-switch`, `:p`, `:pt`: Switch with the Battler in slots 2, 3, 5 and 6.
+- `dp-train-poison`, `:pt`: the poison message passed with training and without, and the heal trip from Route 201's grass.
+- `dp-train-faint`, `:pt`, `:lost`: the Flee at "Use next Pokémon?" on Diamond and Platinum, the failed Flee parking with one Discord message, Resume, and a lost battle.
+- `dp-train-trainer`, `:pt`: the park at a trainer, in a Run hunt on Diamond and on the heal walk on Platinum.
+- `dp-train-form`, `:pt`: the Run form's warning.
+- `dp-train-learn`, `:pt`: four levels in one battle at text speed SLOW, a move learned over another and one declined, by Discord.
+- `dp-train-evolve`, `:pt`: two evolutions after one battle, a move learned by the first and declined by the second.
+
+Passed, 10 regression runs: `dp-wild-run`, `dp-wild-spin:pt`, `dp-wild-shiny:pt`, `dp-walk`, `dp-walk:pt`, `dppt-starter-cycle:dp`, `hgss-route33-train`, `hgss-nav-heal-return`, `rs-train`, `rs-wild-run`.
+
+What the runs changed, all in the scenarios and none in the bot:
+
+- `dp-train:pt` first parked on the heal walk at the rival in front of Oreburgh's Gym (Accepted limits); the scenarios now set his hide flag.
+- `dp-train-poison` read the HP one homeward line too early.
+- `dp-train-trainer` on Diamond found no trainer: the save was made by moving the player, so the cave's people load only once it is entered by its door. The scenario walks out to the city first.
+- `hgss-route33-train` failed once because nobody answered its Discord prompt, and passed with the answer. In that failed run the scenario's Cancel during the Discord wait did not end within 60 s; the feature changed no HGSS code, and this was not looked into.
+
+Not verified by the end QA: an evolution on Pearl, the Flee at "Use next Pokémon?" on Pearl, text speed NORMAL, a heal trip through a cave with more than one floor, B at the evolution's animation, a held item, the Bicycle.

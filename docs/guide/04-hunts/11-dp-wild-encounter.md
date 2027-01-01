@@ -9,7 +9,7 @@ The bot turns on the spot, or runs back and forth along a short line, until a wi
 
 It works in Diamond, Pearl and Platinum, and only on revision 5 of the Diamond or Pearl ROM and revision 1 of the Platinum ROM.
 
-It was worked out and timed on Route 201's grass. In a cave, Oreburgh Gate 1F, wild battles were found and fought in tests driven by hand on all three games; a whole hunt by the bot in a cave has not been seen yet. Very tall grass and water have not been tried.
+It was worked out and timed on Route 201's grass. In a cave, Oreburgh Gate 1F, wild battles were found and fought in tests driven by hand on all three games, and the bot's training hunt ran there on all three games. Very tall grass and water have not been tried.
 
 ## What do you need before you start?
 
@@ -139,19 +139,11 @@ With **Train Type** on Standard or Switch the bot fights the wild Pokémon it is
 
 **Poison.** A poisoned Pokémon loses HP as your character walks, and is cured at its last HP with a message that it survived the poisoning. The bot closes that message on a Run hunt and on every walk, with training or without. A Spin hunt takes no steps, so the message does not come up there. In a battle a poisoned Pokémon fights as usual.
 
-**Two places where the walk to heal is different:**
+**Three places where the walk to heal is different:**
 
 - **Oreburgh City.** The first time your character walks through the city, a guide leads it off. The bot's walk then stops with [`Stuck walking to`](#the-walk-stopped). Press through his messages, and press **Resume**.
+- **Oreburgh City, before Oreburgh Mine.** Until you have been to the bottom of Oreburgh Mine, your rival stands in front of the Gym, on the way from Oreburgh Gate to the Pokémon Center. The bot's map does not show him, so the walk stops beside him with [`Stuck walking to`](#the-walk-stopped). Go down the mine first.
 - **Snowpoint City.** The bot's map has no way into its Pokémon Center, so the bot looks for another one. When there is none on foot, the hunt stops and says so.
-
-**What has not been seen yet.** The game's side of these was worked out on the emulator by hand, but a hunt by the bot has not been watched doing them:
-
-- the whole walk to a Pokémon Center and back, from grass and from a cave;
-- closing the poison message, on a walk and on a Run hunt;
-- the stop at a trainer;
-- a faint, with the Flee that works and the one that fails;
-- a switch, a level-up and an evolution;
-- a battle lost in a training hunt.
 
 These have not been tried at all:
 
@@ -280,7 +272,7 @@ These start with the game file's name and end with `The hunt is waiting: finish 
 **Do** run from the battle yourself, and press **Resume**.
 
 **You see** `the escape failed: the battle menu came back after the touch on RUN was taken (<values>).`
-**It means** the game took the touch on RUN, but the battle menu came back, so your Pokémon did not get away. The bot does not try a second time, with training or without. The menu coming back was seen on the three games; the bot's stop was not. The Pokémon is logged, and is not one you are hunting for.
+**It means** the game took the touch on RUN, but the battle menu came back, so your Pokémon did not get away. The bot does not try a second time, with training or without. The menu coming back was seen on the three games; the bot's stop was seen with training on Diamond and Platinum. The Pokémon is logged, and is not one you are hunting for.
 **Do** finish the battle yourself, and press **Resume**. If it happens often, put a faster Pokémon first.
 
 If your first Pokémon faints in a hunt without training, the bot's B answers no when the game asks whether to use the next one, and the hunt can go on with a fainted Pokémon in front. If your whole party faints, the game takes your character to a Pokémon Center, and the hunt stops with a message from [The hunt stopped while looking for a battle](#the-hunt-stopped-while-looking-for-a-battle). On the walk to an anchor, the bot plans the walk again from there instead. The faint and the lost battle were seen in the game by hand, but not with the bot's B pressed through them. With training, see [When your Pokémon faints](#training) and the next three entries.
