@@ -36,7 +36,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         {
             GameCapabilities caps = bot.Profile.Capabilities;
             var ruledOut = DisabledByCapabilities(bot.Profile.Flavor, caps, bot.Profile.IsPickupMember is not null);
-            foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
+            foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null), ("CatchShinies", args.CatchShinies == true ? "true" : null) })
             {
                 if (value is not null && ruledOut.TryGetValue(param, out var reasons) && reasons.TryGetValue(value, out var reason))
                 {
@@ -257,7 +257,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 trainType,
                 trainType != TrainType.None ? args.TargetLevel : null,
                 switchSlot,
-                args.Pickup ?? false);
+                args.Pickup ?? false,
+                args.CatchShinies ?? false);
         }
 
         private static GameState NewGameStateForLeg(IBot bot, EventLeg leg, Func<Task> refresh)
@@ -272,6 +273,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 Bot = bot,
                 TrainType = leg.TrainType,
                 Pickup = leg.Pickup,
+                CatchShinies = leg.CatchShinies,
                 TargetLevel = leg.TargetLevel,
                 SwitchSlot = leg.SwitchSlot,
             };
@@ -308,6 +310,10 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 {
                     disabled["EncounterType"][type.ToString()] = NoFishing;
                 }
+            }
+            if (!c.HasAutoCatch)
+            {
+                disabled["CatchShinies"] = new() { ["true"] = $"{games} {have} no auto-catch." };
             }
             return disabled;
         }

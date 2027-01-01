@@ -16,6 +16,7 @@ namespace ShinyBotHunter.BotEvents
         public int? TargetLevel { get; set; }
         public int? SwitchSlot { get; set; }
         public bool? Pickup { get; set; }
+        public bool? CatchShinies { get; set; }
 
         public string? GameName { get; set; }
         public string? Starter { get; set; }
@@ -44,6 +45,7 @@ namespace ShinyBotHunter.BotEvents
         public int? TargetLevel { get; set; }
         public int? SwitchSlot { get; set; }
         public bool? Pickup { get; set; }
+        public bool? CatchShinies { get; set; }
         public string? Starter { get; set; }
         public int? Emulators { get; set; }
         // What this hunt's encounters are filed under; not GameName, which is the ROM to launch, shown as a picker.
@@ -67,6 +69,7 @@ namespace ShinyBotHunter.BotEvents
                 TargetLevel = TargetLevel,
                 SwitchSlot = SwitchSlot,
                 Pickup = Pickup,
+                CatchShinies = CatchShinies,
             };
         }
     }

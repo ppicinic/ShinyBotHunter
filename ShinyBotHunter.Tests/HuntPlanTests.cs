@@ -101,11 +101,13 @@ namespace ShinyBotHunter.Tests
             run.xRange = 2;
             run.TrainType = TrainType.Standard;
             run.Pickup = true;
+            run.CatchShinies = true;
             var plan = new Plan(GameFlavor.HGSS, "Johto nights",
                 [Step([SlotCondition.Night], [], run), Step([SlotCondition.Morning], [DayOfWeek.Friday, DayOfWeek.Saturday], WaitStep())],
                 Wild("2-1 Route 32"), true);
             var document = plan.ToBsonDocument();
             document.InsertAt(0, new BsonElement("_id", ObjectId.GenerateNewId()));
+            document["Default"].AsBsonDocument.Remove("CatchShinies");
 
             var read = BsonSerializer.Deserialize<Plan>(document);
 
@@ -115,12 +117,13 @@ namespace ShinyBotHunter.Tests
             Assert.Empty(read.Rules[0].Weekdays);
             NewEventArguments readRun = read.Rules[0].Arguments;
             Assert.Equal(("Wild Encounter", "1-4 Route 30", "ShinyTarget", EncounterType.Run), (readRun.EventName, readRun.PhaseName, readRun.TargetType, readRun.EncounterType));
-            Assert.Equal((2, (int?)null, TrainType.Standard, true), (readRun.xRange, readRun.yRange, readRun.TrainType, readRun.Pickup));
+            Assert.Equal((2, (int?)null, TrainType.Standard, true, true), (readRun.xRange, readRun.yRange, readRun.TrainType, readRun.Pickup, readRun.CatchShinies));
             Assert.Equal([SlotCondition.Morning], read.Rules[1].Times);
             Assert.Equal([DayOfWeek.Friday, DayOfWeek.Saturday], read.Rules[1].Weekdays);
             Assert.Equal("Wait", read.Rules[1].Arguments.EventName);
             Assert.Null(read.Rules[1].Arguments.PhaseName);
             Assert.Equal(("Wild Encounter", "2-1 Route 32"), (read.Default.EventName, read.Default.PhaseName));
+            Assert.Null(read.Default.CatchShinies);
         }
 
         [Fact]
@@ -157,6 +160,7 @@ namespace ShinyBotHunter.Tests
             spinTrained.TrainType = TrainType.Standard;
             spinTrained.TargetLevel = 101;
             spinTrained.Pickup = true;
+            spinTrained.CatchShinies = true;
             var headbuttSwitch = Wild("2-2 Route 33");
             headbuttSwitch.EncounterType = EncounterType.Headbutt;
             headbuttSwitch.TargetType = "PhaseTarget";
