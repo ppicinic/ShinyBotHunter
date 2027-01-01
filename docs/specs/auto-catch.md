@@ -1,6 +1,6 @@
 # Spec: Auto-catch (HGSS)
 
-Status: In progress, branch `feature/auto-catch`. Written from the owner's decisions of 2026-12-31 and 2027-01-01; he gave the go-ahead to build it on 2027-01-01.
+Status: Implemented, 2027-01-01, branch `feature/auto-catch`; not yet merged to `main`. Written from the owner's decisions of 2026-12-31 and 2027-01-01; he gave the go-ahead to build it on 2027-01-01.
 Owner: Phil
 Related: [research: the Bug-Catching Contest spike](../research/bug-contest.md) (the source for every address, press and timing here: "The battle reads for auto-catch", "The last ball" and "The battle bag, the catch and the faint"), [Bug-Catching Contest spec](bug-contest.md) (the first hunt that uses this), [game session](game-session.md) (how a press is gated).
 
@@ -143,6 +143,26 @@ Made by the orchestrator where the requirements did not say, 2027-01-01. Those m
 - **The contest throw (FR-8)** does not count against the 20 Sport Balls: the last one failing ends the battle, which is the loss.
 - **What it covers:** whatever parks as a target today. A shiny the milestone does not need is passed, as today.
 - **Caught, but the check does not find it:** the hunt parks with one message and keeps looking for it at Resume.
+
+## Results
+
+QA on the feature branch, 2027-01-01, through `Scripts\qa.ps1`; the runs are on [#1592](https://github.com/ppicinic/ShinyBotHunter/issues/1592).
+
+| Scenario | Result |
+|---|---|
+| `hgss-auto-catch` (HeartGold) | pass |
+| `hgss-auto-catch:ss` (SoulSilver) | pass |
+| `hgss-auto-catch-parks` (Teleport; the box on Ruby) | pass |
+| `hgss-auto-catch-faint` (the faint and the switch, a lost shiny, Stop) | pass on the tip; its parts passed in all seven runs of the day |
+| `hgss-auto-catch-faint:last` (no Pokémon left) | pass |
+| The box off: `hgss-wild-catch-resume`, `:ss`, `hgss-wild-trainer`, `hgss-route33-train-free`, `rs-wild-catch-resume` | pass |
+| `dp-wild-shiny:pt` | pass |
+
+The first scenarios ran at `43f29b7d`, Platinum at `120ce3c2`, the last two at `a82c2945`; only the QA folder, `qa.ps1` and docs changed between them. `dp-wild-shiny` was not run: a milestone of another session was in the local stores.
+
+Not shown by any run: the contest throw (the contest's own QA), a cave's terrain and time values, a wild Pokémon that flees in the middle of a battle, a move the game refuses, Encore and the other locks on a move, a status move that misses, battle style Set, the switch and the faint on SoulSilver. Most ball conditions are held by unit tests; the reads behind them were seen except in a cave.
+
+For the contest feature: `HgssAutoCatch.RunAsync` with `CatchThrow.Contest` answers a catch at the "Caught!" screen, whose own press belongs to the contest hunt, and a lost shiny or a fainted lead as `Lost` or `NoneLeft`. It does not count against the 20 Sport Balls.
 
 ## Open questions
 

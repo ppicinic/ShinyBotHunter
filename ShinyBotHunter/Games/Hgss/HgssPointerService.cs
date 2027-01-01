@@ -397,7 +397,7 @@ namespace ShinyBotHunter.Games.Hgss
         // SaveData.lastGoodSector (u16), flips 0/1 per write; observed HeartGold only; QA: hgss-static-anchor-walk
         public int LastGoodSectorOffset => 0x2330A;
 
-        // gSystem.mainTaskQueue, SysTaskQueue * (ARM9 root), and its SysTasks, func 0 when free; observed; QA: hgss-static-anchor-walk, the array none yet: auto-catch
+        // gSystem.mainTaskQueue, SysTaskQueue * (ARM9 root), and its SysTasks, func 0 when free; observed; QA: hgss-static-anchor-walk, hgss-auto-catch
         public uint SaveAppTaskRoot => 0x021D1124;
         public int SysTaskArrayOffset => 0x24;
         public int SysTaskSize => 0x1C;
@@ -534,7 +534,7 @@ namespace ShinyBotHunter.Games.Hgss
         public int RefusedItemPrinterOffset => 0x14;
 
         // Battle bag: task (overlay 8 root); in its data the state, page, pocket (u8) and item tables (u16 item, count);
-        // at [data + 0x00] last used pocket and item, slot and scroll (+ pocket); observed; QA: none yet: auto-catch
+        // at [data + 0x00] last used pocket and item, slot and scroll (+ pocket); observed; QA: hgss-auto-catch
         public uint BattleBagTask => 0x02222671;
         public int BattleScreenArgumentsOffset => 0x00;
         public int BattleBagStateOffset => 0x114A;
@@ -548,14 +548,14 @@ namespace ShinyBotHunter.Games.Hgss
         public int BattleBagSlotOffset => 0x27;
         public int BattleBagScrollOffset => 0x2C;
 
-        // Battle party list: task (overlay 8 root), state, slot (u8), order (u8[6], HeartGold only); observed; QA: none yet: auto-catch
+        // Battle party list: task (overlay 8 root), state, slot (u8), order (u8[6], HeartGold only); observed; QA: hgss-auto-catch-faint
         public uint BattlePartyListTask => 0x0221BE99;
         public int BattlePartyListStateOffset => 0x2078;
         public int BattlePartyListSlotOffset => 0x11;
         public int BattlePartyListOrderOffset => 0x2C;
 
         // Battle conditions: terrain, time (s32), fishing (u32, bit 3), Pokedex * in BS; caught flags in the Pokedex;
-        // weather (u32) in ctx; observed, terrain 7, time 3 and the fishing bit HeartGold only, a cave's values decomp only; QA: none yet: auto-catch
+        // weather (u32) in ctx; observed, terrain 7, time 3 and the fishing bit HeartGold only, a cave's values decomp only; QA: hgss-auto-catch
         public int BattleTerrainOffset => 0x2400;
         public int BattleTimeOffset => 0x2410;
         public int BattleFishingOffset => 0x2478;
@@ -564,7 +564,7 @@ namespace ShinyBotHunter.Games.Hgss
         public int PokedexCaughtOffset => 0x04;
         public int BattleWeatherOffset => 0x180;
 
-        // ctx.script file of a thrown ball; constant; observed; QA: none yet: auto-catch
+        // ctx.script file of a thrown ball; constant; observed; QA: hgss-auto-catch
         public int BallThrowScript => 11;
 
         // Layout flag, not an address.
