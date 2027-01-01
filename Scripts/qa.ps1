@@ -60,6 +60,7 @@ $Scenarios = [ordered]@{
     'hgss-auto-catch'                            = @{ note = 'needs hgss/qa-auto-catch.SaveRAM; run it before the other auto-catch scenarios: it also proves the species cheat' }
     'hgss-auto-catch:ss'                         = @{ env = @{ QA_HGSS_VARIANT = 'ss' }; note = 'needs hgss/qa-ss-auto-catch.SaveRAM; Discord logged in' }
     'hgss-auto-catch-faint'                      = @{ note = 'needs hgss/qa-auto-catch-faint.SaveRAM; Discord logged in' }
+    'hgss-auto-catch-faint:last'                 = @{ env = @{ QA_HGSS_VARIANT = 'last' }; note = 'needs hgss/qa-auto-catch-last.SaveRAM; Discord logged in' }
     'hgss-auto-catch-parks'                      = @{ note = 'needs hgss/qa-route32-catch.SaveRAM and rs/qa-route101.SaveRAM; Discord logged in; HeartGold, then Ruby' }
     'hgss-wild-catch-resume:ss'                  = @{ env = @{ QA_HGSS_VARIANT = 'ss' }; note = 'needs hgss/qa-ss-route30-catch.SaveRAM' }
     'hgss-wild-catch-resume:menu-open'           = @{ env = @{ QA_START_MENU = 'open' } }

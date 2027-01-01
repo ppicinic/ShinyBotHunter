@@ -3,11 +3,12 @@ import { backendLines, backendLog, dashboardState, readMemory, shotAll, step } f
 import { armCheat, battlesOf, checkRecords, cleanUp, END, fieldFree, FOE, oneMessage, stageAutoCatch, wildBattler, type Battle, type Foe } from './auto-catch'
 import {
   assertLocalStores, cancelEventAndBot, cancelOnce, cardWindow, clockConfig, fleeWhileParked, launchHgss, putMilestone, putPlan, seen, setAnchorHere,
-  shutdown, stageCopy, startFrame, startPlan, subscribe, teardown, WILD, writeLeadExtension, type Frame, type Plan
+  shutdown, stageCopy, startFrame, startPlan, subscribe, teardown, variant, WILD, type Frame, type Plan
 } from './milestones'
 import { writeLogged } from './rs-training'
-import { MINUTE, readPartyCount } from './static'
+import { MINUTE } from './static'
 
+const which = variant(['faint', 'last'] as const)
 const HANDLE = 'HG-AutoCatchFaint'
 const NAME = 'QA Route 32'
 const PLAN: Plan = {
@@ -21,13 +22,13 @@ const MOVE = /\[AutoCatch\] Turn .*; Move \d+: /
 const ended = (): Battle[] => battlesOf().filter((b) => b.end)
 const state = async (): Promise<string> => (await dashboardState())?.eventState
 
-test('hgss-auto-catch-faint: the lead faints and the tankiest catches, a shiny lost, a cancel in the battle, no Pokémon left', async () => {
+test(`hgss-auto-catch-faint ${which}: ${which === 'last' ? 'no Pokémon left' : 'the lead faints and the tankiest catches, a shiny lost, a cancel in the battle'}`, async () => {
   test.setTimeout(45 * MINUTE)
   const frame: Frame = { backend: null, app: null }
   assertLocalStores()
   stageAutoCatch(HANDLE, POLIWRATH)
   try {
-    stageCopy(HANDLE, { rom: 'HG-Route32.nds', save: 'hgss.qa-auto-catch-faint' })
+    stageCopy(HANDLE, { rom: 'HG-Route32.nds', save: `hgss.qa-auto-catch-${which}` })
     clockConfig(null, true)
     const admin = await startFrame(frame)
     expect((await putMilestone({ game: 'HGSS', name: NAME, location: '36-land', gameFiles: [HANDLE], archived: false })).status, `${NAME} saved`).toBe(200)
@@ -50,6 +51,22 @@ test('hgss-auto-catch-faint: the lead faints and the tankiest catches, a shiny l
         expect(battle.end!.kind, `${what}: a shiny that ended before it`).toBe('Caught')
       }
       throw new Error(`${what}: not within ${MAX_SHINIES} shinies`)
+    }
+
+    if (which === 'last') {
+      await startPlan(card, PLAN.name)
+      const last = await untilEnd('no Pokémon is left', (b) => b.end!.kind === 'NoneLeft')
+      expect(last.end!.sentence, 'how it ended').toBe('no Pokémon was left to fight')
+      expect(last.turns.filter((t) => t.action !== 'Throw -1'), 'the lead alone only throws').toEqual([])
+      await expect.poll(state, { message: 'parked with no Pokémon left', timeout: MINUTE, intervals: [500] }).toBe('Waiting')
+      await expect(resume, 'Resume offered').toBeVisible({ timeout: 30_000 })
+      const stillOne = await oneMessage(since, `${HANDLE}: the shiny Poliwrath was not caught: no Pokémon was left to fight. It stays on record as not caught. The hunt is waiting: `)
+      await shotAll('01-none-left', pages)
+      await cancelEventAndBot(card)
+      await stillOne()
+      await checkRecords(HANDLE, POLIWRATH)
+      await shutdown(frame, admin)
+      return
     }
 
     await startPlan(card, PLAN.name)
@@ -95,23 +112,10 @@ test('hgss-auto-catch-faint: the lead faints and the tankiest catches, a shiny l
     await shotAll('02-cancelled', pages)
     await fleeWhileParked()
     await expect.poll(fieldFree, { message: 'the free field after the flee', timeout: MINUTE, intervals: [250] }).toBe(true)
-    await cancelOnce(card)
-    await expect(card.getByRole('button', { name: WILD, exact: true }), 'the bot is idle').toBeVisible({ timeout: MINUTE })
-
-    await writeLeadExtension({ hp: 1 })
-    for (let slot = 2; slot <= (await readPartyCount()); slot++) await writeLeadExtension({ hp: 0 }, slot)
-    await startPlan(card, PLAN.name)
-    const last = await untilEnd('part 4, no Pokémon is left', (b) => b.end!.kind === 'NoneLeft')
-    expect(last.end!.sentence, 'how it ended').toBe('no Pokémon was left to fight')
-    expect(last.turns.filter((t) => t.action !== 'Throw -1'), 'the lead alone only throws').toEqual([])
-    await expect.poll(state, { message: 'parked with no Pokémon left', timeout: MINUTE, intervals: [500] }).toBe('Waiting')
-    await expect(resume, 'Resume offered').toBeVisible({ timeout: 30_000 })
-    const noneLeftOnce = await oneMessage(since, `${HANDLE}: the shiny Poliwrath was not caught: no Pokémon was left to fight. It stays on record as not caught. The hunt is waiting: `)
-    await shotAll('03-none-left', pages)
 
     expect(battlesOf().flatMap((b) => b.turns).filter((t) => t.action.startsWith('Move') && t.action !== 'Move 1'), 'an attack on a Pokémon with a recoil move').toEqual([])
     await cancelEventAndBot(card)
-    for (const stillOne of [lostOnce, cancelledOnce, noneLeftOnce]) await stillOne()
+    for (const stillOne of [lostOnce, cancelledOnce]) await stillOne()
     await checkRecords(HANDLE, POLIWRATH)
     await shutdown(frame, admin)
   } finally {
