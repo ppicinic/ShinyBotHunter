@@ -153,7 +153,7 @@ These have not been tried at all:
 - a walk to heal through a cave with more than one floor;
 - the repeated walk to the Pokémon Center with an empty Battler slot;
 - a nurse that does not heal;
-- text speed NORMAL, and your character on the Bicycle;
+- a text speed other than FAST, which is the only one supported, and your character on the Bicycle;
 - places other than Route 201, Sandgem Town, Oreburgh City and Oreburgh Gate 1F.
 
 ## What does not work yet?
