@@ -1,0 +1,121 @@
+# Spec: Bug-Catching Contest hunt (HGSS)
+
+Status: Draft, 2027-01-01. Written from the owner's decisions of 2026-12-31 and 2027-01-01; not approved. Code waits for his go-ahead and goes through the [feature workflow](feature-workflow.md). Built after [auto-catch](auto-catch.md), which it uses.
+Owner: Phil
+Related: [research: the spike](../research/bug-contest.md) (the source for every address, press, timing and rate here), [auto-catch spec](auto-catch.md), [hunt plans](hunt-plans-and-milestone-builder.md) (the plan this is a step of), [HGSS state reader](hgss-state-reader.md), [feature workflow](feature-workflow.md).
+
+## Summary
+
+A new HGSS action, **Bug-Catching Contest**, that can be a step of a hunt plan. The contest runs on Tuesday, Thursday and Saturday of the game's clock, so a plan rule for those weekdays is how it is meant to be used.
+
+The bot stands in the Route 35 gatehouse, makes sure the lead is healed, saves, enters the contest with the guard, walks into the grass and flees every encounter as a wild hunt does. A contest lasts 20 minutes of the game's clock and the game allows one a day, so when the time is up the bot soft resets to its gatehouse save, which gives the day back, and enters again: about 56 encounters in every 21 minutes, 160 an hour (seen, calculated from 12 timed cycles).
+
+On a shiny the bot catches it by itself with the 20 Sport Balls (auto-catch, the contest throw), then stops on the field and tells the owner. He retires, sits through judging and saves in the gatehouse by hand. For the rest of that day the plan goes back to its base rule.
+
+## Goals
+
+- G1: a contest day is hunted for as long as the day lasts, not for one contest.
+- G2: a shiny is caught by the bot, because the Sport Balls are all there is and nothing can be saved inside a contest.
+- G3: the caught shiny is never put at risk by the bot: after the catch it presses nothing on the field.
+- G4: every press is confirmed by the value it changes (the research doc's tables); nothing is timed.
+- G5: it works as a plan step, and the plan never has to know what goes on inside a contest.
+
+## Non-goals
+
+- The Route 36 gatehouse. The hunt uses Route 35's (decision 14); the other has the same script and was not run.
+- Retire, judging, the prize and the save after a catch. The owner does them (decision 5).
+- A second catch in one contest and its choice of which to keep (decision 3).
+- Winning the contest.
+- Getting to Goldenrod from elsewhere in the story. From the owner's current save the park is behind Ilex Forest's Cut tree.
+- The National Dex tables, for now (owner, 2027-01-01). Neither of the owner's saves has the National Dex; only the table without it was seen. On a save with the National Dex the Start is refused.
+
+## Requirements
+
+| ID | Requirement | Acceptance |
+|---|---|---|
+| FR-1 | `EventRegistry` gains **Bug-Catching Contest**, HGSS only, behind a new capability `HasBugContest`. It is added to the plan's step actions. Its start method lives in `Games/Hgss/` | `EventRegistryTests`: an idle HGSS bot lists it, another flavor does not; a plan accepts it as a step |
+| FR-2 | A save with the National Dex is refused at Start with one sentence (its tables are not built). A plan rule for it must name weekdays, and only Tuesday, Thursday or Saturday. Started on its own on another day of the game's clock it is refused with one sentence naming the three days | Unit tests on both refusals |
+| FR-3 | Start also refuses a party of six with the PC full (the guard refuses; the game's code, not run) and a contest that is already running. The read of the day is the game's clock, as the bot reads it | Unit tests over `FakeMemoryClient` |
+| FR-4 | **The milestones** come from the game's data, never made by hand (owner, 2027-01-01): the generator writes one for each contest day, "National Park - Bug-Catching Contest (Tuesday)", "(Thursday)" and "(Saturday)", from the game's contest table (`files/data/mushi/mushi_encount.csv`): the ten species with their shares 20, 20, 10, 10, 10, 10, 5, 5, 5, 5. Without the National Dex the three hold the same table. The generator stops dropping map 487 for them. The hunt counts its encounters against the milestone of the weekday the contest was entered on, read from the contest itself | The generator's summary names the three; each holds ten rows that add to 100; a contest entered on Tuesday and ended on Wednesday counts on Tuesday's |
+| FR-5 | **Getting there** (owner, 2027-01-01): the hunt walks with the navigator to the guard's tile, (25, 3) of the Route 35 gatehouse facing Left, from any map it can path from. No path is a refusal at Start, as for other wild hunts | QA: a Start in Goldenrod ends at the guard |
+| FR-6 | **The heal check**, before the save and so before every entry of the day (decisions 7 and 15): the lead's HP and the PP of its moves are read from the party. Each has a threshold, higher than training's (owner, 2027-01-01); training heals at a quarter of the HP and when no damaging PP is left. The numbers are his: heal when the lead is below half its HP, or when False Swipe or its status move (sleep or paralysis) is below half its PP. A move the lead does not know is not checked. Below a threshold the hunt goes to the Goldenrod Pokémon Center with the bot's existing heal and back to the guard's tile. The walk to the Center and back was not run by the spike | Unit tests on both thresholds; QA: a lead at low PP is healed before the first entry |
+| FR-7 | **The save** is the bot's (owner, 2027-01-01). Standing at the guard, healed, before the first entry, the bot saves with `HgssStaticStart.SaveAsync`. This is the save every soft reset returns to. A save that stops parks the hunt | QA: the save counter is one higher before the first entry |
+| FR-8 | **Entering.** A at the guard (gate: the script task), then the script press loop to the end of the script: A at each message, Yes at the entry question, and Yes at "go with the lead alone", which comes only with more than one Pokémon in the party. Entry is confirmed by the contest existing (`[FS + 0x118]` not 0) and the contest-running flag (`0x996`). Seen three times: 17 or 18 presses, 29 to 30 s, none dropped | QA: `hgss-bug-contest-enter` |
+| FR-9 | **The script reader reads the running context.** The guard's script calls the contest's with `CallStd`: the count of contexts reads 2, context 0 waits and the natives to press at are in the last context (research doc). `HgssFieldScript.PressThroughScriptAsync` reads context 0 today and would stand at the first message. It is changed to read context `count - 1`; with one context that is the read it makes today | Unit tests with one and two contexts; the script hunts that use the loop are in the regression QA |
+| FR-10 | **The hunt inside** is the existing wild hunt: the walk from the entrance (40, 86) to the grass at (50, 61) on the park map, then the Run seek pacing (50, 58) to (50, 60), each battle handed to the HGSS battle event in flee mode with the contest milestone's target. A contest battle reads as an ordinary wild battle on every value the bot uses (seen, 57 battles). The dropped RUN touch is the existing "Run repeats" site, not a new one | QA: encounters logged at about 21 to 22 s each |
+| FR-11 | **Time up.** The contest ends on the first field frame after 20 minutes: script 10400 starts by itself. The bot presses nothing at it. On that script, or on the contest gone, it soft resets (FR-13). It does not wait for the minute: it hunts until the game ends the contest | Unit test: the time-up script leads to a reset and no press |
+| FR-12 | **A shiny** is handed to auto-catch with the contest throw: the lead alone, no switching, the BALL button, the bot's own count of the 20 balls. Caught: A at the Pokédex page when it shows, A at the "Caught!" screen (gate: the screen's work value 2 and no printer left), then the field. There the hunt parks in Waiting and sends nothing more, with one Discord message: the species, that it is caught but not saved, and what to do by hand (Retire, judging, save in the gatehouse, then Resume) | QA: a forced shiny caught in the contest, the hunt waiting on the field |
+| FR-13 | **The soft reset**, the bot's existing held reset and its wait for the field, used by the static hunts: back at the guard's tile with the day's contest flag (`0xAA7`) clear (seen: 17.6 s to the field, 49.7 s to standing in a new contest). Before entering again the bot reads the game's clock: still a contest day, enter (FR-8); otherwise the step is over (FR-15) | Unit test on both branches; QA: two contests in a row |
+| FR-14 | **A shiny not caught** (the last ball failed, the lead fainted, the wild Pokémon fainted): auto-catch records it and sends its message (auto-catch FR-14). In the first two cases the game has already ended the contest with no menu (seen). The hunt soft resets and the contest day goes on (decision 13) | Unit test: a reset follows and the hunt continues |
+| FR-15 | **The plan.** The plan is asked only between contests, standing in the gatehouse after a soft reset or at the start of the step, never inside one. A contest entered before midnight runs its 20 minutes into the next day (seen) and is hunted to its end. After a catch the contest step counts as done for the rest of that game day and the plan picks its base rule (decision 2); on the next contest day the step is open again | Unit tests: the plan is not asked inside a contest; after a catch the base rule is picked the same day and the contest the next Tuesday |
+| FR-16 | **Resume** after the catch's park does what Resume does today after a catch by hand: the catch check and the save, then the plan goes on (FR-15). The owner has retired, sat through judging and is back on the field by then; Resume pressed earlier waits or parks again, as today | QA: after the owner's judging, Resume records the catch |
+| FR-17 | **Stops.** Every other stop parks in Waiting with one Discord message naming the step and what was seen: a stale press or wait, a contest that did not start, a walk that ended elsewhere, a save that stopped. Elm's phone call is not an obstacle and nothing dismisses it | Unit tests: one message per stop |
+| FR-18 | New reads go on `HgssPointerService` in its address-table format, from the research doc: the contest (`[FS + 0x118]`: weekday, caught, Sport Balls, minutes, table), the flags `0x996` and `0xAA7`, the count of script contexts (environment `+0x09`), the "Caught!" screen's work value | Reviewer check against the research doc |
+| FR-19 | Every wait goes through `GameStateWait` and ends in its state, cancellation or a stale-timeout naming what it saw | `ci-local` passes with no new banned-symbol count |
+| FR-20 | Logging: one `[BugContest]` line per entry (presses, seconds), per contest ended (encounters, minutes, how it ended), per reset and per stop. A guide page `docs/guide/04-hunts/12-bug-contest.md` with its line in `guide/README.md`: what the save and the party need, the plan rule, what happens on a shiny and what the owner does by hand, the stops | QA logs; reviewer check |
+
+## What the game decides
+
+All seen on the game unless marked; the research doc has the readings.
+
+- **One contest a day.** Judging sets a daily flag and the guard then refuses. The soft reset clears it because the flag is on the save and the save was made before entering.
+- **Nothing is saved inside.** The contest's start menu has no Save and no Bag. A caught Pokémon is in memory only until judging has run and the game is saved outside.
+- **A battle is never cut short.** One held for 22 minutes kept its catch; the contest ended on the first field frame after it. So auto-catch may take as many turns as it needs.
+- **The last ball failing ends the battle at once**, with no menu, and judging begins.
+- **The lead fainting ends the contest**, with no question and no blackout, and judging begins. The other Pokémon are held by the guard, so there is nothing to switch to.
+- **The field is not safe after a catch.** Once the 20 minutes are up the time-up script starts by itself. It only shows its message until A is pressed, and the bot presses nothing (G3).
+
+## Depends on
+
+- [Auto-catch](auto-catch.md), built first.
+- The navigator's walk between Goldenrod, its Pokémon Center and the Route 35 gatehouse. The spike walked Goldenrod to the gatehouse with its own walker; gaps in the bot's pathfinding go on #28 and are not part of this feature.
+- A "done for today" notion in the plan (FR-15). `Plan.Pick` takes a set of done steps today; how a step is done for one game day only is the planner's to design, smallest change first.
+
+## Code
+
+| Where | What |
+|---|---|
+| `Games/Hgss/HgssBugContestEvent.cs` | new: heal check, save, enter, the hunt inside, time up, reset, the stop after a catch |
+| `Games/Hgss/HgssFieldScript.cs` | the running script context (FR-9) |
+| `Games/Hgss/HgssPointerService.cs` | the contest reads |
+| `Games/GameCapabilities.cs`, `HgssProfile.cs` | the capability |
+| `BotControl/EventRegistry.cs`, `BotEvents/Plans/HuntPlan.cs`, `Games/Hgss/HgssPlanEvent.cs` | the action, the plan step, done for the day |
+| `Generators/Milestones/HgssMilestoneProcessor.cs`, `Data/HGSS/milestones.json.gz` | the contest milestone |
+| the dashboard's action form and plan editor, `types/api.ts` | the new action as a start and as a step |
+| `docs/guide/04-hunts/12-bug-contest.md`, `docs/guide/README.md` | the guide page |
+| `docs/decisions/hunt-plans-and-milestones.md` | a new section: the contest has a milestone and is a plan step, which changes the non-goal of 2026-11 |
+
+New names to list in the PR: the action, the capability, the event class, the milestone. No new package or config key.
+
+## Out of scope
+
+SoulSilver differences beyond running the same QA on it (the spike ran HeartGold only). Saturday was not run by the spike and is covered by QA. The daily flag clearing by itself at a day change was not run and is not relied on: the hunt always resets.
+
+## QA
+
+Once, on the feature tip, on a save standing in Goldenrod with the lead knowing a catching move (the spike's `hg-bug-gate35-fs.SaveRAM` is the model; its moves were written in):
+
+- Walk, heal check, save, enter, ten encounters fled, on HeartGold and SoulSilver.
+- Two contests in a row: time up, the soft reset, a second entry. The emulator clock is set near the end of a contest for it.
+- A forced shiny: caught with Sport Balls, the hunt waiting on the field, the Discord message; then judging by hand and Resume recording the catch.
+- The last ball failing on a shiny (the count written to 1): the message, the reset, the hunt going on.
+- As a plan step: a Tuesday rule with a base rule; the contest on Tuesday, the base rule on Wednesday, and the base rule on Tuesday after a catch.
+- A contest entered before midnight hunted to its end.
+- Each refusal.
+- Regression, held to what can regress: the hunts that press through a script with the changed loop (FR-9), and a plan with its existing steps.
+
+## Open questions
+
+None.
+
+## Answered by the owner, 2027-01-01
+
+- The National Dex tables: not for now.
+- The hunt walks to the gatehouse.
+- The milestones come from the game's data, one for each contest day.
+- The heal check has a threshold for HP and one for PP, both higher than training's: half the HP, and half the PP of False Swipe or the status move.
+- The bot makes the gatehouse save itself.
+
+## Decided by the owner
+
+Listed in the [research doc](../research/bug-contest.md#decisions): decisions 1, 2, 3, 4, 5, 7, 11, 13, 14, 15, 25 to 29 and 31.
