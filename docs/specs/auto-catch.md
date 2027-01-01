@@ -85,7 +85,8 @@ Sleep does not last: the counter the game sets read 2 to 5, it falls on each of 
 
 | Where | What |
 |---|---|
-| `Games/Hgss/HgssAutoCatch.cs` | new: the turn decision, the two throws, the presses after a catch |
+| `Games/Hgss/HgssCatchTurn.cs` | new: the turn decision, no presses |
+| `Games/Hgss/HgssAutoCatch.cs` | new: the loop, the two throws, the switch, the presses after a catch |
 | `Games/Hgss/HgssBattleOrchestratorEvent.cs` | hands a found target to auto-catch when it is on |
 | `Games/Hgss/HgssPointerService.cs`, `HgssFieldSystemStateReader.cs` | the task list walk and the bag reads |
 | `Games/Gen4BattlePokemonParser.cs`, `Pokemon/BattlePokemon.cs` | status and PP |
@@ -132,7 +133,13 @@ Made by the orchestrator where the requirements did not say, 2027-01-01. Those m
 - **The roll** uses both battlers' live stats, types, ability, held item, stages and the weather. What cannot be calculated is not safe to use, and counts as danger when it is the wild Pokémon's.
 - **No Pokémon left (FR-15), owner asked.** The hunt parks with the lost-shiny message; it does not go on from a blackout.
 - **A ball's condition that does not read** counts as not met, and the log says so.
-- **A move the game refuses** (Disable) is left out, and the turn is decided again.
+- **A move the game refuses** (Disable) is left out, and the turn is decided again. Encore, Taunt, Torment and a Choice item are read, since there FIGHT can attack at once, or with Struggle.
+- **Damage is done (FR-4)** at HP of 1 plus a sixteenth of the max or less, so that Leftovers do not keep False Swipe going. None is done while the wild Pokémon is poisoned or burned, or loses HP to sandstorm or hail, **owner asked**.
+- **The moves of FR-1b** are looked for at every menu, not only the first.
+- **Switching (FR-5)** is one new switch for the menu and the faint question, each touch gated on the party list; the training hunts keep their macros.
+- **The contest throw (FR-8)** does not count against the 20 Sport Balls: the last one failing ends the battle, which is the loss.
+- **What it covers:** whatever parks as a target today. A shiny the milestone does not need is passed, as today.
+- **Caught, but the check does not find it:** the hunt parks with one message and keeps looking for it at Resume.
 
 ## Open questions
 
