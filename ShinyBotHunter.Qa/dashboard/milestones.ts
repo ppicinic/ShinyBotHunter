@@ -554,14 +554,24 @@ export async function writeRepel(steps: number): Promise<void> {
   await writeLogged(`Repel steps ${steps}`, await repelAddr(), Buffer.from([steps]))
 }
 
+async function validRecord(slot: number, addr: number): Promise<Buffer> {
+  let raw: Buffer = Buffer.alloc(0)
+  await expect.poll(async () => decodeMon((raw = await readMemory(addr, MON_SIZE))).checksumValid,
+    { message: `slot ${slot} passes its checksum before the write (the game decrypts a record in place while it uses it)`, timeout: 5_000, intervals: [100] }).toBe(true)
+    .catch((e: unknown) => {
+      step(`slot ${slot} fails its checksum for 5 s: flags word bytes ${raw.subarray(FLAGS, FLAGS + 2).toString('hex')}, record ${raw.toString('hex')}`)
+      throw e
+    })
+  return raw
+}
+
 const extensionOf = (raw: Buffer): Buffer => crypt(raw.subarray(EXTENSION, MON_SIZE), raw.readUInt32LE(0))
 
 /** The level and current HP in the party extension of slot `slot` (1-based, the lead by default): re-encrypted, only the differing bytes written, decoded back. */
 export async function writeLeadExtension({ hp, level }: { hp?: number; level?: number }, slot = 1): Promise<void> {
   await idle('writeLeadExtension')
   const addr = await slotAddr(slot - 1)
-  const raw = await readMemory(addr, MON_SIZE)
-  expect(decodeMon(raw).checksumValid, `slot ${slot} fails its checksum before the write`).toBe(true)
+  const raw = await validRecord(slot, addr)
   const ext = extensionOf(raw)
   step(`slot ${slot} before: level ${ext[4]}, HP ${ext.readUInt16LE(6)}/${ext.readUInt16LE(8)}`)
   if (level !== undefined) ext[4] = level
@@ -595,8 +605,7 @@ const FLAGS = 4
 export async function teachMove(slot: number, index: number, move: number, pp: number): Promise<void> {
   await idle('teachMove')
   const addr = await slotAddr(slot - 1)
-  const raw = await readMemory(addr, MON_SIZE)
-  expect(decodeMon(raw).checksumValid, `slot ${slot} fails its checksum before the write`).toBe(true)
+  const raw = await validRecord(slot, addr)
   const { flat, plain } = plainOf(raw)
   step(`slot ${slot} move ${index}: ${plain.readUInt16LE(BLOCK_B + 2 * index)} PP ${plain[BLOCK_B + 8 + index]} -> ${move} PP ${pp}`)
   plain.writeUInt16LE(move, BLOCK_B + 2 * index)
