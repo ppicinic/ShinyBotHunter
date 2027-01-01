@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import { expect, test } from '@playwright/test'
 import { backendLines, backendLog, dashboardState, settle, shotAll, step } from './driver'
-import { anchoredMilestone, GAME, MILESTONE, waitDp, withHunt, type Scene } from './dp-wild'
+import { anchoredMilestone, GAME, MILESTONE, waitDp, walkTo, withHunt, type Scene } from './dp-wild'
 import { GATE_SAVE, setMon, startTraining, trainersBeaten, writeGuideMet } from './dp-training'
 import { dpptVariant, readTile } from './dppt-starter'
 import { CLEARING, HEAL_TRIP } from './milestones'
@@ -11,7 +11,9 @@ import { MINUTE, saveOf, shutdown } from './static'
 
 const ON_A_WALK = dpptVariant(['d', 'pt'] as const) === 'pt'
 const HANDLE = `${GAME.handle}-Trainer`
-const BESIDE_HIS_SIGHT = { map: 258, x: 23, y: 22 }
+// The save was made by moving the player, so the cave's trainers are loaded only once the cave is entered by its door.
+const OUTSIDE = { name: 'QA DP Outside', tile: { map: 45, x: 258, y: 749 } }
+const BESIDE_HIS_SIGHT = { map: 258, x: 25, y: 22 }
 const SEEN_AT = { map: 258, x: 24, y: 22 }
 
 const STOP = /\[(?:DpptBattle|Navigator)\] stopped: (.+ then press Resume\.)/
@@ -32,7 +34,9 @@ async function startHealTrip(s: Scene): Promise<string> {
 }
 
 async function startRunHunt(s: Scene): Promise<string> {
+  await writeGuideMet()
   await setMon(1, { speed: 200 })
+  await walkTo(s, OUTSIDE.name, OUTSIDE.tile)
   return startWild(s.card, { mode: 'Run', xRange: 1 }, undefined, { milestone: MILESTONE })
 }
 
@@ -42,7 +46,10 @@ async function notPastHim(): Promise<void> {
 
 test(`${HANDLE}: the trainer in Oreburgh Gate 1F challenges the player ${ON_A_WALK ? 'on the heal trip' : 'in a Run hunt'}, and the hunt parks`, async () => {
   test.setTimeout(30 * MINUTE)
-  const before = ON_A_WALK ? undefined : (): void => anchoredMilestone(HANDLE, MILESTONE, BESIDE_HIS_SIGHT)
+  const before = ON_A_WALK ? undefined : (): void => {
+    anchoredMilestone(HANDLE, OUTSIDE.name, OUTSIDE.tile)
+    anchoredMilestone(HANDLE, MILESTONE, BESIDE_HIS_SIGHT)
+  }
   await withHunt(HANDLE, GAME.rom, { save: GATE_SAVE, before }, async (s) => {
     expect(await trainersBeaten(), 'neither trainer of the cave is beaten').toEqual([false, false])
     await shotAll('01-launched', s.pages)
