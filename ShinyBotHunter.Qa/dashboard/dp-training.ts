@@ -9,16 +9,16 @@ import { readU8, startWild, type Mode } from './rs-wild'
 import { hex8, MINUTE } from './static'
 
 const GATE_START = { map: 258, x: 16, y: 23 }
-// Offsets from [anchor]: variable 0x4079, the bytes of flags 1689 and 1625, the options, the byte and bit of the rival's hide flag (410 on Diamond, 380 on Platinum). land is Oreburgh Gate 1F's level and species of each slot.
+// Offsets from [anchor]: variable 0x4079, the bytes of flags 1689 and 1625, the byte and bit of the rival's hide flag (410 on Diamond, 380 on Platinum). land is Oreburgh Gate 1F's level and species of each slot.
 const CAVE = GAME.flavor === 'DP'
   ? {
       save: { name: 'dppt.d-oreburgh-gate', sha: 'f67b3e4b497c44704ea984eaeb1ca40e2bb62bfd05c8aeafd2cd9c04602f28c9', start: GATE_START },
-      starter: 393, guide: 0xe0a2, trainers: [0xe2c3, 0xe2bb], options: 0xd274, rival: { byte: 0xe223, bit: 1 << 2 },
+      starter: 393, guide: 0xe0a2, trainers: [0xe2c3, 0xe2bb], rival: { byte: 0xe223, bit: 1 << 2 },
       land: [5, 74, 5, 74, 6, 41, 6, 41, 6, 74, 6, 74, 7, 74, 7, 74, 8, 74, 8, 74, 4, 74, 4, 74]
     }
   : {
       save: { name: 'dppt.pt-oreburgh-gate', sha: '388825ff3cd3d7eb6cae12dd2302b0e628c25c0b4840fb7a5bb812dbc122bfa1', start: GATE_START },
-      starter: 390, guide: 0xde92, trainers: [0xe0b3, 0xe0ab], options: 0xd058, rival: { byte: 0xe00f, bit: 1 << 4 },
+      starter: 390, guide: 0xde92, trainers: [0xe0b3, 0xe0ab], rival: { byte: 0xe00f, bit: 1 << 4 },
       land: [5, 41, 5, 54, 6, 41, 6, 54, 5, 74, 5, 41, 7, 54, 7, 74, 7, 41, 8, 41, 7, 41, 8, 41]
     }
 export const GATE_SAVE: SaveCopy = CAVE.save
@@ -131,13 +131,6 @@ export async function writeTrainersBeaten(): Promise<void> {
     const addr = await saveAddress(flag)
     await writeLogged('a trainer of Oreburgh Gate 1F is beaten', addr, Buffer.from([(await readU8(addr)) | TRAINER_BIT]))
   }
-}
-
-export async function writeTextSpeedSlow(): Promise<void> {
-  const addr = await saveAddress(CAVE.options)
-  const options = await readU8(addr)
-  expect(options & 0x0f, 'the save\'s text speed is FAST').toBe(2)
-  await writeLogged('text speed SLOW', addr, Buffer.from([options & 0xf0]))
 }
 
 async function rateAddress(): Promise<number> {

@@ -1,8 +1,8 @@
 import * as fs from 'fs'
 import { expect, test } from '@playwright/test'
 import { backendLog, shotAll, step } from './driver'
-import { ENCOUNTER, GAME, parseEncounter, START, waitDp, withHunt } from './dp-wild'
-import { ASKING, checkTouches, gain, operator, readMon, setMon, startTraining, STAT_BOX, waitTrained, writeTextSpeedSlow } from './dp-training'
+import { ENCOUNTER, GAME, parseEncounter, START, withHunt } from './dp-wild'
+import { ASKING, checkTouches, gain, operator, readMon, setMon, startTraining, STAT_BOX, waitTrained } from './dp-training'
 import { dpptVariant } from './dppt-starter'
 import { cancelBot, HEAL_TRIP } from './milestones'
 import { discordMode, expAt } from './rs-training'
@@ -22,25 +22,12 @@ const LEAD = GAME.flavor === 'DP'
       forget: 'Pound', learned: ['Ember', '52'], declined: ['Taunt', '269'], movesAfter: [10, 43, 52, 45]
     }
 
-const GAME_STATE = /\[GameState\] /
-const LIST_CLOSED = /\[GameState\] the forget list to close after slot \d: /
 const ANSWERED = /\[DpptLevelUp\] (.+ at BattleMoveLearnPrompt \d+), \d+ ms: confirmed by /
 
-async function logTimeAfterForget(): Promise<void> {
-  const closed = await waitDp(LIST_CLOSED, 1, 2 * MINUTE, 'the forget list closes')
-  const from = Date.now()
-  const log = backendLog()
-  const seen = log.slice(0, log.indexOf(closed) + 1).filter((l) => GAME_STATE.test(l)).length
-  await waitDp(GAME_STATE, seen + 1, 2 * MINUTE, 'the messages after the Forget end')
-  step(`after the Forget the game state stayed unchanged for ${((Date.now() - from) / 1000).toFixed(1)} s at text speed SLOW. ` +
-    'DpptLevelUp stops at 60 s; near 45 s means raising that to 90 s. 33 s was measured on Platinum')
-}
-
-test(`${HANDLE}: at text speed SLOW one battle gives ${LEAD.target - LEAD.level} levels, ${LEAD.learned[0]} learned over ${LEAD.forget} and ${LEAD.declined[0]} declined`, async () => {
+test(`${HANDLE}: one battle gives ${LEAD.target - LEAD.level} levels, ${LEAD.learned[0]} learned over ${LEAD.forget} and ${LEAD.declined[0]} declined`, async () => {
   test.setTimeout(60 * MINUTE)
   await withHunt(HANDLE, GAME.rom, {}, async (s) => {
     expect(await discordMode(), 'the operator answers in Discord, so the backend is logged in').toBe(true)
-    await writeTextSpeedSlow()
     const exp = expAt(LEAD.target) - 1
     await setMon(1, { level: LEAD.level, exp, moves: LEAD.moves, pp: LEAD.pp, attack: 250, speed: 200 })
     await shotAll('01-launched', s.pages)
@@ -49,7 +36,6 @@ test(`${HANDLE}: at text speed SLOW one battle gives ${LEAD.target - LEAD.level}
     await startTraining(s.card, { trainType: 'Standard', targetLevel: LEAD.target })
     const first = await operator(1, LEAD.forget)
     expect(ASKING.exec(first)!.slice(1), 'the first question').toEqual([LEAD.name, ...LEAD.learned])
-    await logTimeAfterForget()
     const second = await operator(2, null)
     expect(ASKING.exec(second)!.slice(1), 'the second question').toEqual([LEAD.name, ...LEAD.declined])
     await waitTrained(1, 5 * MINUTE, 'one battle won', START)

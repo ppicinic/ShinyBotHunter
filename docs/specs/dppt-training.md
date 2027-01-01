@@ -92,7 +92,7 @@ Emulator QA runs once, on the feature branch tip, through the Emulator gate.
 
 ## Accepted limits
 
-- Text speeds FAST and SLOW were run (round 2); NORMAL was not.
+- Text speeds FAST and SLOW were run (round 2); NORMAL was not. Only FAST is supported and covered by QA (owner, 2027-01-01: "i only care about fast text speed").
 - Battle Style is always SHIFT (owner, 2026-12-30: "no. battle style is always shift."). Nothing is built or tested for SET.
 - Once the Target Level is reached and the hunt goes on for its milestone, it only runs from battles: a faint there is fled, and no heal trip follows, as on HeartGold and SoulSilver (told to the owner on 2026-12-30).
 - A save that has not met Oreburgh City's guide is walked to the gym by him once; a heal trip he interrupts parks.
