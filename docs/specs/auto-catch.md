@@ -1,6 +1,6 @@
 # Spec: Auto-catch (HGSS)
 
-Status: Draft, 2027-01-01. Written from the owner's decisions of 2026-12-31 and 2027-01-01; not approved. Code waits for his go-ahead and goes through the [feature workflow](feature-workflow.md).
+Status: In progress, branch `feature/auto-catch`. Written from the owner's decisions of 2026-12-31 and 2027-01-01; he gave the go-ahead to build it on 2027-01-01.
 Owner: Phil
 Related: [research: the Bug-Catching Contest spike](../research/bug-contest.md) (the source for every address, press and timing here: "The battle reads for auto-catch", "The last ball" and "The battle bag, the catch and the faint"), [Bug-Catching Contest spec](bug-contest.md) (the first hunt that uses this), [game session](game-session.md) (how a press is gated).
 
@@ -108,6 +108,19 @@ Once, on the feature tip, HeartGold and SoulSilver (the spike ran HeartGold only
 - A ball from the pocket's second page.
 - A ball that fails, then one that catches; a species already in the Pokédex.
 - The contest throw is covered by the contest's QA.
+
+## Tasks
+
+| Task | What | Depends on |
+|---|---|---|
+| A | The battle reads: status, moves and PP, the bag, the party list and the getter's state (FR-2, FR-17) | |
+| B | The data and the damage question: highest roll with a critical hit, move effects, species catch data (FR-1b, FR-3, FR-4, FR-6) | |
+| C | The catch value of each ball and the choice (FR-10) | B |
+| D | The turn decision, no presses (FR-1b to FR-7, the tankiest of FR-15, FR-16) | A, B |
+| E | The presses: both throws, the switch, the faint, the catch, parking, the log (FR-5, FR-8, FR-9, FR-11, FR-12, FR-15, FR-15b, FR-18, FR-19) | A, C, D |
+| F | The tick box in the backend and the hand-over, going on after a catch or a loss (FR-1, FR-13, FR-14) | E |
+| G | The dashboard's tick box and the guide (FR-1, FR-19) | F |
+| H | The QA scenarios, HeartGold and SoulSilver | F, G |
 
 ## Open questions
 
