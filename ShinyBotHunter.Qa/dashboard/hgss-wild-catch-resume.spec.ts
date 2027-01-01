@@ -284,6 +284,7 @@ test(`hgss-wild-catch-resume ${which}${MENU === 'open' ? ' start menu open' : ''
     await expect.poll(() => count(FOE), { message: 'the hunt goes on: an encounter after Resume', timeout: 5 * MINUTE, intervals: [2000] })
       .toBeGreaterThan(foesBefore)
     expect(backendLog().filter((l) => CRASHED.test(l) || l.includes('GameStateTimeoutException')), 'a crash after Resume').toEqual([])
+    expect(count(/\[AutoCatch\]/), 'auto-catch ran with its box off').toBe(0)
     await shotAll('03-resumed', pages)
 
     await expect.poll(() => mongo(`db.CaughtPokemon.countDocuments({ GameFileName: ${JSON.stringify(HANDLE)}, 'Pokemon.PID': ${caught.pid} })`),
