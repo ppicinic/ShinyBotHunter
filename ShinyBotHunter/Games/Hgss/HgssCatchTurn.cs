@@ -10,6 +10,7 @@ namespace ShinyBotHunter.Games.Hgss
     public record HgssCatchTurn(CatchAction Action, int Slot, string Why)
     {
         private const int NoSlot = -1;
+        private const byte FlyingType = 2;
         private const byte GroundType = 4;
         private const byte RockType = 5;
         private const byte SteelType = 8;
@@ -19,6 +20,7 @@ namespace ShinyBotHunter.Games.Hgss
         private const uint PoisonedOrBurned = 0x98;
         private const uint Sandstorm = 0x0C;
         private const uint Hail = 0xC0;
+        private const uint BoundOrMeanLook = 7 << 13 | 1 << 26;
 
         private static readonly IReadOnlySet<int> NoneRefused = new HashSet<int>();
 
@@ -58,7 +60,8 @@ namespace ShinyBotHunter.Games.Hgss
             }
 
             int[] usable = UsableSlots(active, refusedMoves);
-            var replacements = bench.Where(_ => canSwitch);
+            var replacements = bench.Where(entry =>
+                canSwitch && !IsTrapped(active, wild) && 2 * StrongestHit(wild, entry.Pokemon, weather, damage) < entry.Pokemon.HP);
 
             if (IsWorthDamaging(wild, weather))
             {
@@ -130,6 +133,16 @@ namespace ShinyBotHunter.Games.Hgss
             int leftoversHeal = Math.Max(1, wild.MaxHP / 16);
             return !losesHpByItself && wild.HP > 1 + leftoversHeal && !MoveEffects.CanFaintItself(wild);
         }
+
+        private static bool IsTrapped(BattlePokemon ours, BattlePokemon wild) =>
+            (ours.Status2 & BoundOrMeanLook) != 0
+            || (Ability)wild.Ability switch
+            {
+                Ability.ShadowTag => (Ability)ours.Ability != Ability.ShadowTag,
+                Ability.MagnetPull => HasType(ours, SteelType),
+                Ability.ArenaTrap => !HasType(ours, FlyingType) && (Ability)ours.Ability != Ability.Levitate,
+                _ => false
+            };
 
         private static bool HasType(BattlePokemon pokemon, byte type) => pokemon.Type1 == type || pokemon.Type2 == type;
 

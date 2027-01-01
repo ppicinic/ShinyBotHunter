@@ -12,14 +12,18 @@ namespace ShinyBotHunter.Tests
     {
         private const byte Normal = 0;
         private const byte Fighting = 1;
+        private const byte Flying = 2;
         private const byte Ground = 4;
         private const byte Rock = 5;
         private const byte Ghost = 7;
+        private const byte Steel = 8;
         private const byte Ice = 15;
         private const uint Clear = 0;
         private const uint Sandstorm = 0x04;
         private const uint Hail = 0x40;
         private const uint Asleep = 2;
+        private const uint Bound = 1 << 13;
+        private const uint MeanLook = 1 << 26;
 
         private SmogonDamageService damage = null!;
 
@@ -326,6 +330,18 @@ namespace ShinyBotHunter.Tests
             AssertThrow(Decide(Lead(Move.Growl), Wild(300, Move.Growl), bench));
         }
 
+        [Theory]
+        [InlineData(420, CatchAction.Throw)]
+        [InlineData(421, CatchAction.Switch)]
+        public void NoSwitchToOneThatCannotTakeTwoHits(ushort hp, CatchAction action)
+        {
+            BattlePokemon lead = Lead(Move.Growl);
+            lead.HP = 999;
+
+            Assert.Equal(action, Decide(lead, WildMachamp(Move.Headbutt), [Benched(Move.FalseSwipe, hp)]).Action);
+            Assert.Equal(action, Decide(lead, WildMachamp(Move.Headbutt), [Benched(Move.Spore, hp)]).Action);
+        }
+
         [Fact]
         public void NoSwitchForDamageWhileItSleeps()
         {
@@ -334,6 +350,26 @@ namespace ShinyBotHunter.Tests
 
             AssertThrow(Decide(Lead(Move.Growl), wild, [Benched(Move.FalseSwipe)]));
             AssertMove(0, Decide(Lead(Move.FalseSwipe), wild));
+        }
+
+        [Theory]
+        [InlineData(Bound, Ability.Pressure, Ability.Pressure, Normal, true)]
+        [InlineData(MeanLook, Ability.Pressure, Ability.Pressure, Normal, true)]
+        [InlineData(0, Ability.ShadowTag, Ability.Pressure, Normal, true)]
+        [InlineData(0, Ability.ShadowTag, Ability.ShadowTag, Normal, false)]
+        [InlineData(0, Ability.MagnetPull, Ability.Pressure, Steel, true)]
+        [InlineData(0, Ability.MagnetPull, Ability.Pressure, Normal, false)]
+        [InlineData(0, Ability.ArenaTrap, Ability.Pressure, Normal, true)]
+        [InlineData(0, Ability.ArenaTrap, Ability.Pressure, Flying, false)]
+        [InlineData(0, Ability.ArenaTrap, Ability.Levitate, Normal, false)]
+        public void NoSwitchWhenTrapped(uint status2, Ability wildAbility, Ability ability, byte type, bool isTrapped)
+        {
+            BattlePokemon lead = Lead(Move.Growl);
+            (lead.Status2, lead.Ability, lead.Type2) = (status2, (byte)ability, type);
+            BattlePokemon wild = Wild(300, Move.Growl);
+            wild.Ability = (byte)wildAbility;
+
+            Assert.Equal(isTrapped ? CatchAction.Throw : CatchAction.Switch, Decide(lead, wild, [Benched(Move.FalseSwipe)]).Action);
         }
 
         [Fact]
@@ -360,6 +396,21 @@ namespace ShinyBotHunter.Tests
             attacker.Ability = falseSwipe.Ability = sleep.Ability = (byte)ability;
 
             AssertSwitch(3, Decide(Lead(Move.Growl), Wild(300, Move.Growl), [attacker, falseSwipe, sleep]));
+        }
+
+        [Fact]
+        public void TheBenchHasTheGamesTypes()
+        {
+            BattlePokemon lead = Lead(Move.Growl);
+            lead.HP = 999;
+            PokemonData gastly = Benched(Move.Spore, 10);
+            gastly.Species = (ushort)Species.Gastly;
+            PokemonData vulpix = Benched(Move.Spore, 60);
+            vulpix.Species = (ushort)Species.Vulpix;
+
+            AssertSwitch(1, Decide(lead, Wild(300, Move.Headbutt), [gastly]));
+            AssertSwitch(1, Decide(lead, Wild(300, Move.Ember), [vulpix]));
+            AssertThrow(Decide(lead, Wild(300, Move.Ember), [Benched(Move.Spore, 60)]));
         }
     }
 }
