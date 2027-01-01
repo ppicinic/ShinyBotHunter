@@ -337,7 +337,7 @@ Made for task [#1585](https://github.com/ppicinic/ShinyBotHunter/issues/1585) on
 - **The list's order.** Six bytes at the party list's arguments `+0x2C` give the party slot at each place: 0 1 2 3 4 5, then 3 1 2 0 4 5 after the first switch (place 3), 1 3 2 0 4 5 after the second (place 1), 0 3 2 1 4 5 after the third (place 3). The chosen slot at `+0x11` is the place touched, not the party slot. The battle party itself never changed order.
 - **Ball slot 5** is `S.190.130.5` (slot 5 at arguments `+0x29`, the Net Ball), once. That throw caught a species not in the Pokédex: the getter's states to 13 all came with script file 11.
 - **An A at the Pokédex page can be lost.** On launch 11 `H.A.4` sent 0.6 s after the getter read 13 was not taken: it still read 13 twenty seconds later, when the run ended. Launch 5's, 0.5 s after, were taken. So the press is sent again while the state is 13; the first moment the page takes input was not swept.
-- "Use next Pokémon" at the faint question opened the list (its state 1) 1.2 s after the touch.
+- "Use next Pokémon" at the faint question opened the list (its state 1) 1.2 s after the touch. That touch was sent 1.5 s and more after script file 231 appeared; when the question first takes input was not swept. Script 231 runs on for about 4 s after the new Pokémon is in the battle struct.
 - Not seen: the terrain and the time value in a cave, the time value after midnight.
 
 ## The parked battle

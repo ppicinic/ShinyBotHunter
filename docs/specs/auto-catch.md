@@ -129,7 +129,10 @@ Made by the orchestrator where the requirements did not say, 2027-01-01. Those m
 
 - **Which attacks are safe (FR-4), owner asked.** Besides the critical roll, the move's own effect must be on a short list: plain hits, high critical, priority, flinch and stat changes. Burn, poison, trapping, confusion, several hits, several turns, U-turn and our own Explosion are never used.
 - **Wild moves that stop all damage (FR-3), owner asked.** Besides recoil, Explosion and Self-Destruct: Jump Kick, High Jump Kick, a Ghost's Curse, and Thrash, Petal Dance and Outrage.
-- **Wild moves that stop ordinary attacks only.** When the wild Pokémon could act first and make the roll too low (Transform, Belly Drum, Swagger, Roost and the like), only False Swipe is used.
+- **Wild moves that stop ordinary attacks only.** When the wild Pokémon could act first and make the roll too low (Transform, Belly Drum, Swagger, Roost, Encore and the like), only False Swipe is used.
+- **Known limit: our own Pokémon's ability.** A wild Pokémon at low HP that hits a Pokémon with Rough Skin, Poison Point, Flame Body or Effect Spore, or one holding a Jaboca or Rowap Berry, can faint from it. Nothing in the bot prevents that; do not lead with one. The same for a wild Metronome that calls Explosion.
+- **Known limit: a Pokémon that does not obey.** A traded one above the badges' level can use another of its moves instead of the chosen one. The bot does not read this; do not bring one.
+- **Sand Stream and Snow Warning** on the bench are never switched in for a role, since their weather would faint the wild Pokémon; after a faint they come last.
 - **The roll** uses both battlers' live stats, types, ability, held item, stages and the weather. What cannot be calculated is not safe to use, and counts as danger when it is the wild Pokémon's.
 - **No Pokémon left (FR-15), owner asked.** The hunt parks with the lost-shiny message; it does not go on from a blackout.
 - **A ball's condition that does not read** counts as not met, and the log says so.
