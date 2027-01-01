@@ -405,6 +405,18 @@ namespace ShinyBotHunter.Tests
         }
 
         [Fact]
+        public void ChainedLegCarriesCatchShinies()
+        {
+            var state = new GameState { Profile = FakeBot.DefaultProfile() };
+
+            ChainedOrchestratorEvent.ApplyLeg(state, new EventLeg(null!, "a", new EncounterParams(EncounterType.Spin), TrainType.None, null, null, CatchShinies: true));
+            Assert.True(state.CatchShinies);
+            ChainedOrchestratorEvent.ApplyLeg(state, new EventLeg(null!, "b", new EncounterParams(EncounterType.Spin), TrainType.None, null, null));
+
+            Assert.False(state.CatchShinies);
+        }
+
+        [Fact]
         public async Task StartWithHeadbuttWhenThePartyCannotBeRead_Is400WithTheReadSentence()
         {
             var (service, bot) = await LaunchAsync(WithHeadbutt);

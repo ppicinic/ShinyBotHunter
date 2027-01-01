@@ -97,9 +97,9 @@ namespace ShinyBotHunter.Tests
         }
 
         [Theory]
-        [InlineData(GameFlavor.DP, "dp-party-slot1.bin", "Diamond and Pearl have no Headbutt trees.", "No Target needs a train mode, which Diamond and Pearl do not have yet.", "Diamond and Pearl have no training yet.")]
-        [InlineData(GameFlavor.Pt, "pt-party-slot1.bin", "Platinum has no Headbutt trees.", "No Target needs a train mode, which Platinum does not have yet.", "Platinum has no training yet.")]
-        public async Task DpptBot_ListsWildEncounterOnly_WithWhatItCannotDoGreyed(GameFlavor flavor, string party, string noTrees, string noTarget, string noTraining)
+        [InlineData(GameFlavor.DP, "dp-party-slot1.bin", "Diamond and Pearl have no Headbutt trees.", "No Target needs a train mode, which Diamond and Pearl do not have yet.", "Diamond and Pearl have no training yet.", "Diamond and Pearl have no auto-catch.")]
+        [InlineData(GameFlavor.Pt, "pt-party-slot1.bin", "Platinum has no Headbutt trees.", "No Target needs a train mode, which Platinum does not have yet.", "Platinum has no training yet.", "Platinum has no auto-catch.")]
+        public async Task DpptBot_ListsWildEncounterOnly_WithWhatItCannotDoGreyed(GameFlavor flavor, string party, string noTrees, string noTarget, string noTraining, string noAutoCatch)
         {
             var settings = Options.Create(new ApplicationSettings { MaxEmulators = new() { ["DS"] = 2 } });
             var factory = new FakeBotFactory(settings, Task.CompletedTask, DpptWithAnyRevision(flavor));
@@ -111,7 +111,7 @@ namespace ShinyBotHunter.Tests
             var wild = Assert.Single(await service.GetBotActionsAsync(0));
 
             Assert.Equal("Wild Encounter", wild.Name);
-            Assert.Equal(["EncounterType", "Pickup", "TargetType", "TrainType"], wild.DisabledChoices!.Keys.Order());
+            Assert.Equal(["CatchShinies", "EncounterType", "Pickup", "TargetType", "TrainType"], wild.DisabledChoices!.Keys.Order());
             Assert.Equal(new()
             {
                 ["Headbutt"] = noTrees,
@@ -122,6 +122,7 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new() { ["NoTarget"] = noTarget }, wild.DisabledChoices["TargetType"]);
             Assert.Equal(new() { ["Standard"] = noTraining, ["Switch"] = noTraining }, wild.DisabledChoices["TrainType"]);
             Assert.Equal(new() { ["true"] = noTraining }, wild.DisabledChoices["Pickup"]);
+            Assert.Equal(new() { ["true"] = noAutoCatch }, wild.DisabledChoices["CatchShinies"]);
         }
 
         private static Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildDpptLeg(GameFlavor flavor, NewEventArguments args)
@@ -199,8 +200,8 @@ namespace ShinyBotHunter.Tests
 
             var actions = await service.GetBotActionsAsync(0);
 
-            Assert.Equal(["TrainType"], actions.Single(a => a.Name == "Wild Encounter").OptionalParameters!);
-            Assert.Equal(["TrainType"], actions.Single(a => a.Name == "Chained Encounter").LegParameters!.OptionalParameters!);
+            Assert.Equal(["TrainType", "CatchShinies"], actions.Single(a => a.Name == "Wild Encounter").OptionalParameters!);
+            Assert.Equal(["TrainType", "CatchShinies"], actions.Single(a => a.Name == "Chained Encounter").LegParameters!.OptionalParameters!);
             Assert.Equal(["HuntPlan"], actions.Single(a => a.Name == "Plan").RequiredParameters!);
         }
 
@@ -250,7 +251,7 @@ namespace ShinyBotHunter.Tests
 
             var actions = await service.GetBotActionsAsync(0);
 
-            Assert.Equal(["TrainType"], actions.Single(a => a.Name == "Wild Encounter").OptionalParameters!);
+            Assert.Equal(["TrainType", "CatchShinies"], actions.Single(a => a.Name == "Wild Encounter").OptionalParameters!);
         }
 
         [Fact]
@@ -667,6 +668,18 @@ namespace ShinyBotHunter.Tests
                 ConditionalParameters pickup = schema.ConditionalParameters.Single(cp => cp.Name == "Pickup");
                 Assert.Equal((ConditionType.Neq, "TrainType", "None"), (pickup.Condition.ConditionType, pickup.Condition.Name, pickup.Condition.Value));
                 Assert.True(pickup.HideIfConditionNotMet);
+            }
+        }
+
+        [Fact]
+        public void EncounterCatchShiniesIsOptional()
+        {
+            EventArgumentOptions[] schemas = [EventRegistry.Get("Wild Encounter").Options, EventRegistry.Get("Chained Encounter").Options.LegParameters!];
+
+            foreach (EventArgumentOptions schema in schemas)
+            {
+                Assert.Contains("CatchShinies", schema.OptionalParameters!);
+                Assert.DoesNotContain(schema.ConditionalParameters, cp => cp.Name == "CatchShinies");
             }
         }
 

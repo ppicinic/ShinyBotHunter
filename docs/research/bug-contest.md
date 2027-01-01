@@ -305,13 +305,14 @@ Talking to the guard with flag `0xAA7` set: one message, then `ScrCmd_WaitButton
 
 ## Checks before the auto-catch build (2027-01-01)
 
-Made for task [#1585](https://github.com/ppicinic/ShinyBotHunter/issues/1585) on three more launches, each on a grant from the Emulator gate. Reads and the touches of the tables above, no bot code. Rig: this spike's scripts, copied to `qa-runs/20270101-auto-catch-probe/` in the worktree `D:\Code\ShinyBotHunter-auto-catch`.
+Made for task [#1585](https://github.com/ppicinic/ShinyBotHunter/issues/1585) on five more launches, each on a grant from the Emulator gate. Reads and the touches of the tables above, no bot code. Rig: this spike's scripts, copied to `qa-runs/20270101-auto-catch-probe/` in the worktree `D:\Code\ShinyBotHunter-auto-catch`.
 
 | Launch | ROM | Save |
 |---|---|---|
 | 7 | HeartGold, as above | launch 4's save with the lead holding Leftovers and Rain Dance and Sunny Day as its third and fourth move (rig cheat) |
 | 8 | SoulSilver (`POKEMON SS`, `IPGE`, revision 0, SHA-1 `4a89193e…`) | a copy of `hgss/qa-ss-route30-catch.SaveRAM`, five in the party |
 | 9 | HeartGold | a copy of `hgss/qa-fishing-old.SaveRAM`, clock 21:00, the Old Rod written into the registered slot (rig cheat) |
+| 10, 11 | HeartGold | launch 6's `hg-bug-gate35-balls9.SaveRAM` |
 
 **SoulSilver uses the same addresses**: the task queue, the bag and party list functions, the bag's and the party list's fields, both battlers and every read in the next table. The touches on BAG, POKé BALLS, back and POKéMON landed the same way.
 
@@ -331,6 +332,11 @@ Made for task [#1585](https://github.com/ppicinic/ShinyBotHunter/issues/1585) on
 - **A move the game refuses.** The touch on a move with no PP, or on one the wild Drowzee had Disabled, gives `ctx.sel` 15 and a message, and 2.0 s later `ctx.sel` 4, the move list, with no press. `S.128.175.5` on the move list goes back to the menu (`ctx.sel` 1) in 0.3 s, once.
 - **The faint question's party list** holds the chosen slot at the same place, arguments `+0x11`: 0 when it opens, 3 after the touch on slot 3, while data `+0x207A` read 1. SHIFT then sent that Pokémon out.
 - **A catch with a free party slot** (SoulSilver, Pidgey, already in the Pokédex): the getter ran to 16, 17, 19; after the No, 22, 33 and the field 1.3 s after the touch. State 25 did not come, and the party went from five to six. Script file 11 stayed through every state.
+- **Switching from the menu.** POKéMON, a place in the list, SHIFT (`S.128.105.5`): the list is gone 1.2 to 1.9 s after SHIFT, the new Pokémon is in the battle struct at 5.2 to 5.9 s and the menu back at 12 to 15 s; 4 switches, the last three in one battle (on launch 10 the wild Abra used Teleport in the same turn).
+- **The list's order.** Six bytes at the party list's arguments `+0x2C` give the party slot at each place: 0 1 2 3 4 5, then 3 1 2 0 4 5 after the first switch (place 3), 1 3 2 0 4 5 after the second (place 1), 0 3 2 1 4 5 after the third (place 3). The chosen slot at `+0x11` is the place touched, not the party slot. The battle party itself never changed order.
+- **Ball slot 5** is `S.190.130.5` (slot 5 at arguments `+0x29`, the Net Ball), once. That throw caught a species not in the Pokédex: the getter's states to 13 all came with script file 11.
+- **An A at the Pokédex page can be lost.** On launch 11 `H.A.4` sent 0.6 s after the getter read 13 was not taken: it still read 13 twenty seconds later, when the run ended. Launch 5's, 0.5 s after, were taken. So the press is sent again while the state is 13; the first moment the page takes input was not swept.
+- "Use next Pokémon" at the faint question opened the list (its state 1) 1.2 s after the touch.
 - Not seen: the terrain and the time value in a cave, the time value after midnight.
 
 ## The parked battle
