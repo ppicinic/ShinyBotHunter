@@ -10,7 +10,7 @@ namespace ShinyBotHunter.Games.Hgss
 
         // ctx.command, constants/battle.h:594-642 (pointer-discovery.md, "Server command").
         private const uint WaitingForChoice = 5;
-        private const uint ScriptRunning = 22;
+        internal const uint ScriptRunning = 22;
         private const uint BattleDone = 45;
 
         // ctx.sel, battle_controller_player.c:243-262 (pointer-discovery.md, "Player menu state").

@@ -1,9 +1,10 @@
+using ShinyBotHunter.Emulators;
 using ShinyBotHunter.Games.Hgss;
 using ShinyBotHunter.Milestones;
 
 namespace ShinyBotHunter.Tests
 {
-    // The offsets are docs/research/phone-stones.md's, written out so that a wrong member of the table fails here.
+    // The offsets are docs/research/phone-stones.md's and bug-contest.md's, written out so that a wrong member of the table fails here.
     public class HgssSessionTests
     {
         private const uint Anchor = 0x021D4158;
@@ -154,6 +155,200 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new HgssSession.PokegearRead(false, null, null, null, null), await HgssSession.ReadPokegearAsync(noApp, CancellationToken.None));
             Assert.Equal(new HgssSession.PokegearRead(false, null, null, null, null), await HgssSession.ReadPokegearAsync(otherApp, CancellationToken.None));
             Assert.Equal(new HgssSession.PokegearRead(null, null, null, null, null), await HgssSession.ReadPokegearAsync(new FakeMemoryClient(), CancellationToken.None));
+        }
+
+        private const uint TaskQueue = 0x02390000;
+        private const uint TaskArray = TaskQueue + 0x2B4;
+        private const uint ScreenData = 0x023A0000;
+        private const uint ScreenArguments = 0x023B0000;
+        private const uint BattleSystem = 0x023C0000;
+        private const uint BattleContext = 0x023D0000;
+        private const uint Getter = 0x023E0000;
+        private const uint BagTask = 0x02222671;
+        private const uint PartyListTask = 0x0221BE99;
+
+        private static FakeMemoryClient BattleMemory(byte menuState, uint command, uint script = 0)
+        {
+            FakeMemoryClient memory = FieldMemory();
+            PlacePointer(memory, FieldSystem, AppSlots);
+            PlacePointer(memory, AppSlots + 0x04, App);
+            PlacePointer(memory, App + 0x1C, BattleSystem);
+            PlacePointer(memory, BattleSystem + 0x30, BattleContext);
+            memory.Place(BattleContext, [menuState]);
+            memory.Place(BattleContext + 0x08, BitConverter.GetBytes(command));
+            memory.Place(BattleContext + 0xB0, BitConverter.GetBytes(script));
+            PlacePointer(memory, 0x021D1124, TaskQueue);
+            PlacePointer(memory, TaskQueue + 0x24, TaskArray);
+            return memory;
+        }
+
+        private static void PlaceTask(FakeMemoryClient memory, uint entry, uint function)
+        {
+            PlacePointer(memory, TaskArray + entry * 0x1C + 0x10, ScreenData);
+            PlacePointer(memory, TaskArray + entry * 0x1C + 0x14, function);
+            PlacePointer(memory, ScreenData, ScreenArguments);
+        }
+
+        private static void PlaceBag(FakeMemoryClient memory, uint entry)
+        {
+            PlaceTask(memory, entry, BagTask);
+            memory.Place(ScreenData + 0x114A, [2, 0, 1, 2]);
+            ushort[] balls = [4, 52, 12, 6, 492, 1, 3, 130, 2, 97, 6, 5, 7, 5, 8, 5, 13, 5];
+            memory.Place(ScreenData + 0x3C + 0x90 * 2, balls.SelectMany(BitConverter.GetBytes).ToArray());
+            memory.Place(ScreenArguments + 0x1F, [2, 4, 0]);
+            memory.Place(ScreenArguments + 0x29, [2]);
+            memory.Place(ScreenArguments + 0x2E, [1]);
+        }
+
+        [Fact]
+        public async Task CatchScreen_BagOpen()
+        {
+            FakeMemoryClient memory = BattleMemory(menuState: 8, command: 5);
+            PlaceBag(memory, entry: 12);
+
+            HgssSession.CatchScreenRead read = await HgssSession.ReadCatchScreenAsync(memory, CancellationToken.None);
+
+            Assert.Equal(((byte?)8, (uint?)5, (int?)null, (int?)null), (read.MenuState, read.Command, read.Script, read.CatchState));
+            Assert.Null(read.PartyList);
+            HgssSession.BattleBagRead bag = read.Bag!;
+            Assert.Equal((2, 1, 2), (bag.State, bag.Page, bag.Pocket));
+            Assert.Equal((2, 1), (bag.BallSlot, bag.BallScroll));
+            Assert.Equal((2, 4), (bag.LastUsedPocket, bag.LastUsedItem));
+            Assert.Equal(9, bag.Balls.Length);
+            Assert.Equal((4, 52), bag.Balls[0]);
+            Assert.Equal((13, 5), bag.Balls[6 * bag.BallScroll + bag.BallSlot]);
+        }
+
+        [Fact]
+        public async Task CatchScreen_BagInTheSecondBlock()
+        {
+            FakeMemoryClient memory = BattleMemory(menuState: 8, command: 5);
+            PlaceBag(memory, entry: 100);
+
+            Assert.Equal(2, (await HgssSession.ReadCatchScreenAsync(memory, CancellationToken.None)).Bag!.State);
+        }
+
+        [Fact]
+        public async Task CatchScreen_PartyListOpen()
+        {
+            FakeMemoryClient memory = BattleMemory(menuState: 10, command: 5);
+            PlaceTask(memory, 12, PartyListTask);
+            memory.Place(ScreenData + 0x2078, [2, 0, 1]);
+            memory.Place(ScreenArguments + 0x11, [3]);
+            memory.Place(ScreenArguments + 0x2C, [3, 1, 2, 0, 4, 5]);
+
+            HgssSession.CatchScreenRead read = await HgssSession.ReadCatchScreenAsync(memory, CancellationToken.None);
+
+            Assert.Equal((2, 3), (read.PartyList!.State, read.PartyList.Slot));
+            Assert.Equal(new byte[] { 3, 1, 2, 0, 4, 5 }, read.PartyList.Order);
+            Assert.Null(read.Bag);
+        }
+
+        [Fact]
+        public async Task CatchScreen_NeitherOpen()
+        {
+            FakeMemoryClient memory = BattleMemory(menuState: 1, command: 5);
+
+            Assert.Equal(new HgssSession.CatchScreenRead(1, 5, null, null, null, null), await HgssSession.ReadCatchScreenAsync(memory, CancellationToken.None));
+            Assert.Single(memory.ChainReads);
+        }
+
+        [Fact]
+        public async Task CatchScreen_OutsideABattleIsAllNull()
+        {
+            FakeMemoryClient memory = BattleMemory(menuState: 1, command: 5);
+            PlacePointer(memory, AppSlots + 0x04, 0);
+
+            Assert.Equal(default, await HgssSession.ReadCatchScreenAsync(memory, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task CatchScreen_BagClosedBetweenRequests()
+        {
+            FakeMemoryClient memory = BattleMemory(menuState: 8, command: 5);
+            PlaceBag(memory, entry: 12);
+            FakeBot bot = new(Task.CompletedTask)
+            {
+                ChainBlocks = blocks =>
+                {
+                    ChainBlockResult[] read = memory.ReadChainBlocksAsync(blocks).Result;
+                    PlacePointer(memory, TaskArray + 12 * 0x1C + 0x14, 0);
+                    return read;
+                },
+            };
+
+            Assert.Null((await HgssSession.ReadCatchScreenAsync(bot, CancellationToken.None)).Bag);
+            Assert.Equal(2, memory.ChainReads.Count);
+        }
+
+        [Theory]
+        [InlineData(2, "first half of the task array")]
+        [InlineData(3, "second half of the task array")]
+        public async Task CatchScreen_ATaskArrayBlockThatDoesNotReadThrows(int block, string named)
+        {
+            FakeMemoryClient memory = BattleMemory(menuState: 8, command: 5);
+            FakeBot bot = new(Task.CompletedTask)
+            {
+                ChainBlocks = blocks =>
+                {
+                    ChainBlockResult[] read = memory.ReadChainBlocksAsync(blocks).Result;
+                    read[block] = new(ChainBlockStatus.ShortRead, 2, []);
+                    return read;
+                },
+            };
+
+            InvalidOperationException thrown = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => HgssSession.ReadCatchScreenAsync(bot, CancellationToken.None));
+            Assert.Contains(named, thrown.Message);
+        }
+
+        [Theory]
+        [InlineData(11, 13)]
+        [InlineData(276, null)]
+        public async Task CatchState_OnlyUnderTheBallThrow(int script, int? expected)
+        {
+            FakeMemoryClient memory = BattleMemory(menuState: 14, command: 22, (uint)script);
+            PlacePointer(memory, BattleContext + 0x178, Getter);
+            memory.Place(Getter + 0x28, [13]);
+
+            HgssSession.CatchScreenRead read = await HgssSession.ReadCatchScreenAsync(memory, CancellationToken.None);
+
+            Assert.Equal((script, expected), (read.Script, read.CatchState));
+        }
+
+        private const uint Pokedex = 0x023F0000;
+
+        private static FakeMemoryClient ConditionsMemory()
+        {
+            FakeMemoryClient memory = BattleMemory(menuState: 1, command: 5);
+            memory.Place(BattleSystem + 0x2400, [7]);
+            memory.Place(BattleSystem + 0x2410, [3]);
+            memory.Place(BattleSystem + 0x2478, [0x08]);
+            memory.Place(BattleContext + 0x180, [0x02]);
+            PlacePointer(memory, BattleSystem + 0x60, Pokedex);
+            memory.Place(Pokedex + 0x04 + 3, [0x10]);
+            return memory;
+        }
+
+        [Theory]
+        [InlineData(28, false)]
+        [InlineData(29, true)]
+        [InlineData(30, false)]
+        public async Task CatchConditions_Read(ushort species, bool caught)
+        {
+            Assert.Equal(new HgssSession.CatchConditions(7, 3, true, caught, 0x2),
+                await HgssSession.ReadCatchConditionsAsync(ConditionsMemory(), species, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task CatchConditions_ThatDoNotReadAreNull()
+        {
+            FakeMemoryClient noPokedex = ConditionsMemory();
+            PlacePointer(noPokedex, BattleSystem + 0x60, 0);
+
+            Assert.Equal(default, await HgssSession.ReadCatchConditionsAsync(FieldMemory(), 29, CancellationToken.None));
+            Assert.Equal(new HgssSession.CatchConditions(7, 3, true, null, 0x2),
+                await HgssSession.ReadCatchConditionsAsync(noPokedex, 29, CancellationToken.None));
         }
 
         [Fact]
