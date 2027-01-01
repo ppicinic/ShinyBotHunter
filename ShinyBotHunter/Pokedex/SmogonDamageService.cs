@@ -201,8 +201,8 @@ namespace ShinyBotHunter.Pokedex
         {
             if (weather is null
                 || MoveEffects.HasNoRoll(moveId)
-                || (Ability)attacker.Ability == Ability.AngerPoint
-                || ItemNames[attacker.HeldItem] is "Metronome" or "Liechi Berry" or "Petaya Berry" or "Starf Berry")
+                || (Ability)attacker.Ability is Ability.AngerPoint or Ability.RoughSkin or Ability.ColorChange
+                || ItemNames[attacker.HeldItem] is "Metronome" or "Liechi Berry" or "Petaya Berry" or "Starf Berry" or "Jaboca Berry" or "Rowap Berry")
             {
                 return null;
             }

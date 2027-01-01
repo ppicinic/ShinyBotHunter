@@ -122,7 +122,7 @@ namespace ShinyBotHunter.Tests
         {
             Move[] expected =
             [
-                Move.Transform, Move.Conversion, Move.Substitute, Move.Conversion2, Move.BellyDrum, Move.Swagger, Move.PainSplit,
+                Move.Transform, Move.Conversion, Move.Substitute, Move.Conversion2, Move.BellyDrum, Move.Swagger, Move.PainSplit, Move.Encore,
                 Move.RainDance, Move.SunnyDay, Move.PsychUp, Move.SpitUp, Move.Swallow, Move.Flatter, Move.RolePlay, Move.Superpower,
                 Move.SkillSwap, Move.Camouflage, Move.Roost, Move.CloseCombat, Move.PowerTrick, Move.GuardSwap, Move.HeartSwap,
             ];

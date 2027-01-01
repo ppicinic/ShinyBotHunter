@@ -42,6 +42,7 @@ namespace ShinyBotHunter.Pokedex
             Metronome = 83,
             Psywave = 88,
             Counter = 89,
+            Encore = 90,
             PainSplit = 91,
             Conversion2 = 93,
             SleepTalk = 97,
@@ -126,7 +127,7 @@ namespace ShinyBotHunter.Pokedex
 
         private static readonly HashSet<Effect> SpoilingTheRoll =
         [
-            Effect.Conversion, Effect.Transform, Effect.Substitute, Effect.PainSplit, Effect.Conversion2, Effect.Swagger,
+            Effect.Conversion, Effect.Transform, Effect.Substitute, Effect.Encore, Effect.PainSplit, Effect.Conversion2, Effect.Swagger,
             Effect.RainDance, Effect.SunnyDay, Effect.BellyDrum, Effect.PsychUp, Effect.SpitUp, Effect.Swallow, Effect.Flatter,
             Effect.RolePlay, Effect.Superpower, Effect.SkillSwap, Effect.Camouflage, Effect.Roost, Effect.CloseCombat,
             Effect.PowerTrick, Effect.GuardSwap, Effect.HeartSwap,
