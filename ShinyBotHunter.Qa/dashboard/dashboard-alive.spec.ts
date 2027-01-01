@@ -4,6 +4,7 @@ import * as path from 'path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { dropStaged, recordStaged, rest, settle, sleep } from './driver'
 import { localStoreHosts } from './local-stores'
+import { putMilestone, teardown, type MilestoneRow } from './milestones'
 
 type QaWindow = typeof window & {
   __qaAlive?: number
@@ -18,6 +19,14 @@ const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').sl
 const runDir = path.join(__dirname, 'qa-runs', `${stamp}-dashboard-alive`)
 const userData = path.join(runDir, 'userdata')
 const DOTTED = 'QA.alive'
+const PHASE_A = 'QA alive 1 row'
+const PHASE_B = 'QA alive 8 rows'
+const milestoneRow = (name: string, speciesId: number): MilestoneRow => ({ name, speciesId, formCode: name.toLowerCase(), requireSpecificForm: false, amount: 1 })
+const ROWS_A = [milestoneRow('Slugma', 218)]
+const ROWS_B = [
+  milestoneRow('Pidgey', 16), milestoneRow('Rattata', 19), milestoneRow('Zubat', 41), milestoneRow('Geodude', 74),
+  milestoneRow('Sentret', 161), milestoneRow('Hoothoot', 163), milestoneRow('Ledyba', 165), milestoneRow('Mareep', 179)
+]
 // This PC's dashboard subscriptions and recent count, written by the bot; put back as it was after the run.
 const SUBSCRIPTIONS = path.join(process.env.LOCALAPPDATA!, 'ShinyBotHunter', 'subscriptions.json')
 // Midnight last, so the loop ends on it.
@@ -108,6 +117,25 @@ const enc = encodeURIComponent
 const phaseName = (game: string, phase: string, gameName: string | null): string =>
   'phase:' + enc(game) + ':' + enc(phase) + ':' + enc(gameName ?? '')
 
+type CardHeights = { x: number; y: number; width: number; height: number; rows: number; floor: number; lastRowBottom: number; clipBottom: number }
+async function cardHeights(app: ElectronApplication, page: Page): Promise<CardHeights> {
+  const bounds = await (await app.browserWindow(page)).evaluate((w) => w.getBounds())
+  return { ...bounds, ...(await page.evaluate(() => {
+    const rowMin = 42
+    const table = document.querySelector('table')!
+    const box = table.parentElement!
+    const { paddingTop, paddingBottom } = getComputedStyle(box)
+    const shared = box.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom) - table.tHead!.offsetHeight
+    const rows = table.querySelectorAll('tbody tr')
+    return {
+      rows: rows.length, floor: window.innerHeight - shared + rows.length * rowMin,
+      lastRowBottom: rows[rows.length - 1].getBoundingClientRect().bottom, clipBottom: box.getBoundingClientRect().bottom
+    }
+  })) }
+}
+const savedHeight = (name: string): number | undefined =>
+  (JSON.parse(fs.readFileSync(path.join(userData, 'window-layout.json'), 'utf8')) as { windows: Record<string, { height: number }> }).windows[name]?.height
+
 async function post(route: string, body: unknown): Promise<void> {
   const res = await rest('POST', route, body)
   expect(res.status, `POST ${route} returned ${res.status}`).toBe(200)
@@ -181,7 +209,7 @@ const FILES = [
   '/Animated/Default/wailord.gif'
 ]
 
-test('dashboard alive: sprite files, themes per window, animation levels, night switch, back after restarts', async () => {
+test('dashboard alive: row floors, sprite files, themes per window, animation levels, night switch, back after restarts', async () => {
   fs.mkdirSync(runDir, { recursive: true })
   let backend: ChildProcess | null = null
   let app: ElectronApplication | null = null
@@ -205,12 +233,15 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     step('dashboard built')
 
     backend = await startBackend()
-    const metadata = (await rest('GET', 'metadata')).json
-    const names: string[] = (metadata.games.HGSS?.phases ?? []).map((p: { name: string }) => p.name).sort()
-    expect(names.length, 'needs two HGSS milestones in Mongo').toBeGreaterThanOrEqual(2)
-    // Two milestones, not one twice: AppContext keys a subscription by game and phase only.
-    const [PHASE_A, PHASE_B] = [names[0], names[1]]
+    // No location, so no time or Repel hides a row: the drawn counts are always 1 and 8.
+    for (const [name, pokemon] of [[PHASE_A, ROWS_A], [PHASE_B, ROWS_B]] as const) {
+      expect((await putMilestone({ game: 'HGSS', name, location: null, gameFiles: [], archived: false, pokemon })).status, `${name} saved`).toBe(200)
+    }
     step(`milestone A "${PHASE_A}", milestone B "${PHASE_B}" with game file ${DOTTED}`)
+    const A = phaseName('HGSS', PHASE_A, null)
+    const B = phaseName('HGSS', PHASE_B, DOTTED)
+    fs.mkdirSync(userData, { recursive: true })
+    fs.writeFileSync(path.join(userData, 'window-layout.json'), JSON.stringify({ version: 1, windows: { [B]: { x: 120, y: 120, width: 640, height: 150 } } }))
 
     app = await launch()
     // Reassigned after each restart.
@@ -245,6 +276,44 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     let milestoneB = await windowByTitle(app, `HGSS — ${PHASE_B} (${DOTTED})`, 30_000)
     await settle(5000, 'both milestone windows\' phase-info loads refill Recent; deferred to a follow-up: poll both cards drawn')
     step('milestone windows A and B open')
+
+    await expect(async () => {
+      const h = await cardHeights(app!, milestoneB)
+      const read = `B opened from a saved 150: ${JSON.stringify(h)}`
+      expect(h.rows, read).toBe(8)
+      expect(Math.abs(h.height - h.floor), read).toBeLessThanOrEqual(2)
+      expect([h.y, h.width], read).toEqual([120, 640])
+    }).toPass({ timeout: 15_000 })
+    const grown = (await cardHeights(app, milestoneB)).floor
+    await expect.poll(() => Math.abs((savedHeight(B) ?? 0) - grown), { timeout: 15_000, message: `B's own growth, before the Window Layout tab saves anything, is saved: 150 to its floor ${grown}` }).toBeLessThanOrEqual(2)
+    step(`B grew by itself from 150 to ${grown}, saved`)
+
+    await admin.getByRole('button', { name: 'Window Layout', exact: true }).click()
+    const setTo100 = async (name: string, page: Page, rows: number): Promise<number> => {
+      const entry = admin.getByText(name, { exact: true }).locator('xpath=ancestor::div[.//input][1]')
+      const input = entry.locator('input[type="number"]').nth(3)
+      await input.fill('100')
+      await entry.getByRole('button', { name: 'Apply', exact: true }).click()
+      let height = 0
+      await expect(async () => {
+        const h = await cardHeights(app!, page)
+        const shown = await input.inputValue()
+        const read = `${name} set to 100: ${JSON.stringify(h)}, the tab shows ${shown}`
+        expect(h.rows, read).toBe(rows)
+        expect(h.height, read).toBeGreaterThanOrEqual(h.floor - 2)
+        expect(h.height, read).toBeLessThanOrEqual(h.floor + 2)
+        expect(h.lastRowBottom, read).toBeLessThanOrEqual(h.clipBottom + 1)
+        expect(shown, read).toBe(String(h.height))
+        height = h.height
+      }).toPass({ timeout: 15_000 })
+      step(`${name} set to 100 ends at ${height}`)
+      return height
+    }
+    const heightA = await setTo100(A, milestoneA, 1)
+    const heightB = await setTo100(B, milestoneB, 8)
+    await expect.poll(() => [savedHeight(A), savedHeight(B)], { timeout: 15_000, message: 'the saved heights of A and B' }).toEqual([heightA, heightB])
+    await shots('00-floors', { admin, milestoneA, milestoneB })
+    await admin.getByRole('button', { name: 'Dashboard Config', exact: true }).click()
 
     const pickupFile = ((await rest('GET', 'getAllGames')).json as { handle: string }[])[0]?.handle
     expect(pickupFile, 'needs one ROM in ROMBaseDirectory').toBeDefined()
@@ -326,8 +395,6 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
     step('screenshots 01-sprites')
 
     // --- themes: every change through the Appearance section --------------------------------------
-    const A = phaseName('HGSS', PHASE_A, null)
-    const B = phaseName('HGSS', PHASE_B, DOTTED)
     const PICKUP = `pickup:${enc(pickupFile)}`
     const row = (name: string) => admin.locator(`[data-window="${name}"]`)
     const select = (name: string, aria: 'Theme' | 'Night theme') => row(name).locator(`select[aria-label="${aria}"]`)
@@ -460,6 +527,11 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       milestoneA = await windowByTitle(app!, `HGSS — ${PHASE_A}`, 60_000)
       milestoneB = await windowByTitle(app!, `HGSS — ${PHASE_B} (${DOTTED})`, 60_000)
       pickup = await windowByTitle(app!, pickupTitle, 60_000)
+      for (const [label, page, rows, height] of [['A', milestoneA, 1, heightA], ['B', milestoneB, 8, heightB]] as const) {
+        await expect(page.locator('tbody tr'), `${label}: rows`).toHaveCount(rows, { timeout: 30_000 })
+        const h = await cardHeights(app!, page)
+        expect(Math.abs(h.height - height), `${label} opens at ${height}: ${JSON.stringify(h)}`).toBeLessThanOrEqual(2)
+      }
       await expect.poll(async () => {
         const state = await admin.evaluate(() => (window as QaWindow).api.getSignalRState())
         return state.dashboardConfig.gamePhases
@@ -563,5 +635,7 @@ test('dashboard alive: sprite files, themes per window, animation levels, night 
       dropStaged(...staged)
       step('restore: subscriptions.json removed (there was none)')
     }
+    await teardown({ app: null, backend: null })
+    step(`restore: "${PHASE_A}" and "${PHASE_B}" not in Mongo`)
   }
 })

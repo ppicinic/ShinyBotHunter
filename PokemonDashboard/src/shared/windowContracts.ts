@@ -87,6 +87,7 @@ export const IPC = {
   loadConfig: 'load-config',
   getWindowList: 'get-window-list',
   setWindowBounds: 'set-window-bounds',
+  setMinHeight: 'set-min-height',
   getSignalRState: 'get-signalr-state',
   windowBoundsChanged: 'window-bounds-changed',
   signalRConnectionState: 'signalr-connection-state',
