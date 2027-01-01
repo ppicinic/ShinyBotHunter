@@ -404,6 +404,47 @@ namespace ShinyBotHunter.Tests
             Assert.False(state.Pickup);
         }
 
+        private static readonly GameProfile HgssWithNoMaps = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
+
+        private static (FakeBot Bot, IServiceProvider Provider) ForAWildStart()
+        {
+            var settings = Options.Create(new ApplicationSettings());
+            var metadata = new PokemonMetadataService(null!);
+            var provider = new ServiceCollection().AddLogging().AddSingleton<PokemonStateReader>().AddSingleton(metadata).AddSingleton<LiveRates>()
+                .AddSingleton(new PokemonPersistenceService(null!, null!, NullLogger<PokemonPersistenceService>.Instance))
+                .AddSingleton(new PhaseInfoService(null!, null!)).AddSingleton(new RomInfoService(settings, NullLogger<RomInfoService>.Instance)).BuildServiceProvider();
+            return (new FakeBot(Task.CompletedTask, HgssWithNoMaps), provider);
+        }
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        [InlineData(null, false)]
+        public async Task WildEncounterRequest_CarriesCatchShiniesToTheGameState(bool? asked, bool expected)
+        {
+            var (bot, provider) = ForAWildStart();
+            NewEventArguments args = new() { EventName = "Wild Encounter", PhaseName = "x", TargetType = "ShinyTarget", EncounterType = EncounterType.Spin, CatchShinies = asked };
+
+            var (_, state, _) = await WildStart.StartWildEncounter(new(args, bot, 0, [], _ => { }, provider, () => Task.CompletedTask, NullLogger.Instance));
+
+            Assert.Equal(expected, state.CatchShinies);
+        }
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(null, false)]
+        public async Task PlanStep_CarriesCatchShiniesToTheGameState(bool? asked, bool expected)
+        {
+            var (bot, provider) = ForAWildStart();
+            NewEventArguments step = new() { EventName = "Wild Encounter", PhaseName = "x", TargetType = "ShinyTarget", EncounterType = EncounterType.Spin, CatchShinies = asked };
+            var state = new GameState { Profile = bot.Profile };
+
+            var (leg, _, _) = await new WildStart(provider, NullLogger.Instance).BuildWildLegAsync(bot, step, planStep: true);
+            ChainedOrchestratorEvent.ApplyLeg(state, leg);
+
+            Assert.Equal(expected, state.CatchShinies);
+        }
+
         [Fact]
         public void ChainedLegCarriesCatchShinies()
         {
