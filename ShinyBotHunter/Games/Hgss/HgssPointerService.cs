@@ -397,19 +397,19 @@ namespace ShinyBotHunter.Games.Hgss
         // SaveData.lastGoodSector (u16), flips 0/1 per write; observed HeartGold only; QA: hgss-static-anchor-walk
         public int LastGoodSectorOffset => 0x2330A;
 
-        // Word listing the save app's task at + 0x08; root; observed once, HeartGold only; QA: hgss-static-anchor-walk
+        // gSystem.mainTaskQueue, SysTaskQueue *; ARM9 root; observed; QA: hgss-static-anchor-walk
         public uint SaveAppTaskRoot => 0x021D1124;
 
-        // The save app's task, [[SaveAppTaskRoot] + 0x08]; observed once, HeartGold only; QA: hgss-static-anchor-walk
+        // The queue's last task, the save app's (queue + 0x08); observed once, HeartGold only; QA: hgss-static-anchor-walk
         public int SaveAppTaskOffset => 0x08;
 
-        // The save app task's function (task + 0x14); observed once, HeartGold only; QA: hgss-static-anchor-walk
+        // SysTask.func, of any task on the queue (task + 0x14); observed; QA: hgss-static-anchor-walk
         public int SaveAppTaskFunctionOffset => 0x14;
 
         // Save app task function; no symbol; ARM9 root; observed once, HeartGold only; QA: hgss-static-anchor-walk
         public uint SaveAppTaskFunction => 0x0225D701;
 
-        // TouchSaveAppData *, save app block (task + 0x10); observed once, HeartGold only; QA: hgss-static-anchor-walk
+        // SysTask.data, the save app's TouchSaveAppData * (task + 0x10); observed; QA: hgss-static-anchor-walk
         public int SaveAppDataOffset => 0x10;
 
         // TouchSaveAppData.state (block + 0x0C); observed in one session, HeartGold only; QA: hgss-static-anchor-walk
@@ -541,6 +541,44 @@ namespace ShinyBotHunter.Games.Hgss
 
         // Refusal's printer slot (u16, work + 0x14), then its state (u16, + 0x16); observed; QA: hgss-fishing
         public int RefusedItemPrinterOffset => 0x14;
+
+        // SysTask[160], 0x1C bytes each, func 0 when free (queue + 0x24); observed; QA: none yet: auto-catch
+        public int SysTaskArrayOffset => 0x24;
+        public int SysTaskSize => 0x1C;
+        public int SysTaskCount => 160;
+
+        // Battle bag: task (overlay 8 root); in its data the state, page, pocket (u8) and item tables (u16 item, count);
+        // at [data + 0x00] last used pocket and item, slot and scroll (+ pocket); observed; QA: none yet: auto-catch
+        public uint BattleBagTask => 0x02222671;
+        public int BattleScreenArgumentsOffset => 0x00;
+        public int BattleBagStateOffset => 0x114A;
+        public int BattleBagPageOffset => 0x114C;
+        public int BattleBagPocketOffset => 0x114D;
+        public int BattleBagItemsOffset => 0x3C;
+        public int BattleBagPocketSize => 0x90;
+        public int BattleBagBallsPocket => 2;
+        public int BattleBagLastPocketOffset => 0x1F;
+        public int BattleBagLastItemOffset => 0x20;
+        public int BattleBagSlotOffset => 0x27;
+        public int BattleBagScrollOffset => 0x2C;
+
+        // Battle party list: task (overlay 8 root), state, slot (u8); observed; QA: none yet: auto-catch
+        public uint BattlePartyListTask => 0x0221BE99;
+        public int BattlePartyListStateOffset => 0x2078;
+        public int BattlePartyListSlotOffset => 0x11;
+
+        // Battle conditions: terrain, time (s32), fishing (u32, bit 3), Pokedex * in BS; caught flags in the Pokedex;
+        // weather (u32) in ctx; observed, the values in a cave decomp only; QA: none yet: auto-catch
+        public int BattleTerrainOffset => 0x2400;
+        public int BattleTimeOffset => 0x2410;
+        public int BattleFishingOffset => 0x2478;
+        public uint BattleFishingBit => 0x08;
+        public int BattlePokedexOffset => 0x60;
+        public int PokedexCaughtOffset => 0x04;
+        public int BattleWeatherOffset => 0x180;
+
+        // ctx.script file of a thrown ball; constant; observed; QA: none yet: auto-catch
+        public int BallThrowScript => 11;
 
         // Layout flag, not an address.
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;
