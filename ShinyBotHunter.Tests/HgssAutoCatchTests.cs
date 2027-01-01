@@ -36,7 +36,7 @@ namespace ShinyBotHunter.Tests
 
         public async Task DisposeAsync() => await damage.DisposeAsync();
 
-        private sealed record Step(CatchScreenRead Screen, GameSnapshot Game, string? HeldUntil = null);
+        private sealed record Step(CatchScreenRead Screen, GameSnapshot Game, string? HeldUntil = null, string? Unread = null);
 
         // A step with a touch holds until that touch arrives; any other is read once. The first dropped touches are ignored.
         private sealed class ScriptedGame(Step[] steps, int dropped = 0) : IGameStateReader
@@ -48,7 +48,13 @@ namespace ShinyBotHunter.Tests
 
             public bool Finished => index == steps.Length - 1;
 
-            public CatchScreenRead Screen => steps[index].Screen;
+            public Task<CatchScreenRead> ReadScreenAsync()
+            {
+                Step current = steps[index];
+                if (current.Unread is null) return Task.FromResult(current.Screen);
+                if (!Finished) index++;
+                return Task.FromException<CatchScreenRead>(new InvalidOperationException(current.Unread));
+            }
 
             public Task<GameSnapshot> ReadAsync(CancellationToken ct)
             {
@@ -76,6 +82,7 @@ namespace ShinyBotHunter.Tests
 
         private static Step Outside(GameScreen screen, BattleOutcome? outcome = null) => new(default, Game(screen, outcome));
 
+        private static readonly Step BagUnread = new(default, default, Unread: "The battle bag's state did not read");
         private static readonly Step BattleOver = Outside(GameScreen.BattleOver, BattleOutcome.Caught);
         private static readonly Step Field = Outside(GameScreen.FieldFree);
 
@@ -97,7 +104,7 @@ namespace ShinyBotHunter.Tests
             FakeBot bot = new(Task.CompletedTask) { Pressed = game.Touch, State = game };
             HgssAutoCatch autoCatch = new(damage, logger ?? new RecordingLogger<HgssAutoCatch>())
             {
-                ReadScreen = (_, _) => Task.FromResult(game.Screen),
+                ReadScreen = (_, _) => game.ReadScreenAsync(),
                 ReadConditions = (_, _, _) => Task.FromResult(new CatchConditions(terrain, 1, false, false, 0)),
                 Confirm = confirm ?? TimeSpan.FromSeconds(2),
                 Stale = stale ?? TimeSpan.FromSeconds(20),
@@ -277,6 +284,26 @@ namespace ShinyBotHunter.Tests
             await ThrowAsync(game, CatchThrow.Bag, confirm: TimeSpan.Zero);
 
             Assert.Equal([BagTouch, Back], game.Touches);
+        }
+
+        [Fact]
+        public async Task ATouchWhoseFirstReadsFailIsSentOnce()
+        {
+            ScriptedGame game = new([Menu(BagTouch), BagUnread, BagUnread, Bag([Master], 1, Back), BagUnread, BagUnread, Menu()]);
+
+            Assert.Equal(CatchEndKind.Parked, (await ThrowAsync(game, CatchThrow.Bag, confirm: TimeSpan.Zero))!.End);
+            Assert.Equal([BagTouch, Back], game.Touches);
+        }
+
+        [Fact]
+        public async Task ABagThatNeverReads_ThrowsWithWhatItSaw()
+        {
+            ScriptedGame game = new([Menu(BagTouch), BagUnread]);
+
+            GameStateTimeoutException e = await Assert.ThrowsAsync<GameStateTimeoutException>(() => ThrowAsync(game, CatchThrow.Bag, confirm: TimeSpan.Zero));
+
+            Assert.Equal("the bag to open (last seen: The battle bag's state did not read)", e.WaitingFor);
+            Assert.Equal([BagTouch], game.Touches);
         }
 
         [Theory]

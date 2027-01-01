@@ -44,7 +44,7 @@ namespace ShinyBotHunter.Games.Hgss
         internal TimeSpan Confirm { get; init; } = TimeSpan.FromSeconds(2);
         internal TimeSpan Stale { get; init; } = TimeSpan.FromSeconds(20);
 
-        private readonly record struct CatchRead(CatchScreenRead Screen, GameSnapshot Game);
+        private readonly record struct CatchRead(CatchScreenRead Screen, GameSnapshot Game, string? Unread = null);
 
         internal async Task<HgssCatchEnd?> ThrowAsync(
             IBot bot, PokemonBattleState battle, CatchThrow throwWith, int turns, int throwNumber, CancellationToken ct)
@@ -180,8 +180,20 @@ namespace ShinyBotHunter.Games.Hgss
             return matched ? last : throw TimedOut(waitingFor, last);
         }
 
-        private async Task<CatchRead> ReadAsync(IBot bot, CancellationToken ct) => new(await ReadScreen(bot, ct), await bot.State.ReadAsync(ct));
+        private async Task<CatchRead> ReadAsync(IBot bot, CancellationToken ct)
+        {
+            CatchScreenRead screen;
+            try
+            {
+                screen = await ReadScreen(bot, ct);
+            }
+            catch (InvalidOperationException ex) when (ex.GetType() == typeof(InvalidOperationException))
+            {
+                return new(default, default, ex.Message);
+            }
+            return new(screen, await bot.State.ReadAsync(ct));
+        }
 
-        private static GameStateTimeoutException TimedOut(string waitingFor, CatchRead last) => new($"{waitingFor} ({last.Screen})", last.Game);
+        private static GameStateTimeoutException TimedOut(string waitingFor, CatchRead last) => new($"{waitingFor} (last seen: {last.Unread ?? last.Screen.ToString()})", last.Game);
     }
 }
