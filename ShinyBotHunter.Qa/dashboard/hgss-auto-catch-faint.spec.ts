@@ -84,14 +84,14 @@ test('hgss-auto-catch-faint: the lead faints and the tankiest catches, a shiny l
     const places = [/\[Orchestrator\] State: BattleComplete\s*$/, /\[Orchestrator\] State: Encountering\s*$/, FOE].map((p) => afterLoss.findIndex((l) => p.test(l)))
     expect(places[0], 'the hunt reaches the field after the loss').toBeGreaterThan(0)
     expect(places, 'the battle complete, then a new encounter').toEqual([...places].sort((a, b) => a - b))
-    await oneMessage(since, `${HANDLE}: the shiny Poliwrath was not caught: the wild Pokémon fainted. It stays on record as not caught. The hunt goes on.`)
+    const lostOnce = await oneMessage(since, `${HANDLE}: the shiny Poliwrath was not caught: the wild Pokémon fainted. It stays on record as not caught. The hunt goes on.`)
 
     // While Spore is used: from there fleeWhileParked's touch hits only Run or the move list's back, and the turn outlasts the clicks.
     await seen(MOVE, moves + 1, 3 * MINUTE)
     await cancelOnce(card)
     await expect.poll(state, { message: 'the cancelled hunt parks', timeout: MINUTE, intervals: [500] }).toBe('Waiting')
     await expect(resume, 'Resume offered after the cancel').toBeVisible({ timeout: 30_000 })
-    await oneMessage(since, 'stopped with Poliwrath in the game and not recorded. Press Resume once the game stands in the field to record it.')
+    const cancelledOnce = await oneMessage(since, 'stopped with Poliwrath in the game and not recorded. Press Resume once the game stands in the field to record it.')
     await shotAll('02-cancelled', pages)
     await fleeWhileParked()
     await expect.poll(fieldFree, { message: 'the free field after the flee', timeout: MINUTE, intervals: [250] }).toBe(true)
@@ -106,11 +106,12 @@ test('hgss-auto-catch-faint: the lead faints and the tankiest catches, a shiny l
     expect(last.turns.filter((t) => t.action !== 'Throw -1'), 'the lead alone only throws').toEqual([])
     await expect.poll(state, { message: 'parked with no Pokémon left', timeout: MINUTE, intervals: [500] }).toBe('Waiting')
     await expect(resume, 'Resume offered').toBeVisible({ timeout: 30_000 })
-    await oneMessage(since, `${HANDLE}: the shiny Poliwrath was not caught: no Pokémon was left to fight. It stays on record as not caught. The hunt is waiting: `)
+    const noneLeftOnce = await oneMessage(since, `${HANDLE}: the shiny Poliwrath was not caught: no Pokémon was left to fight. It stays on record as not caught. The hunt is waiting: `)
     await shotAll('03-none-left', pages)
 
     expect(battlesOf().flatMap((b) => b.turns).filter((t) => t.action.startsWith('Move') && t.action !== 'Move 1'), 'an attack on a Pokémon with a recoil move').toEqual([])
     await cancelEventAndBot(card)
+    for (const stillOne of [lostOnce, cancelledOnce, noneLeftOnce]) await stillOne()
     await checkRecords(HANDLE, POLIWRATH)
     await shutdown(frame, admin)
   } finally {

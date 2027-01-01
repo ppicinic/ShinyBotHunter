@@ -45,7 +45,7 @@ test('hgss-auto-catch-parks: a wild Abra with Teleport parks the hunt; the ticke
     await seen(END, 1, MINUTE)
     await expect.poll(async () => (await dashboardState())?.eventState, { message: 'parked', timeout: MINUTE, intervals: [500] }).toBe('Waiting')
     await expect(card.getByText('Resume', { exact: true }), 'Resume offered').toBeVisible({ timeout: 30_000 })
-    await oneMessage(since, `${HANDLE}: the shiny Abra is waiting for you, auto-catch stopped: the wild Pokémon knows Teleport. Finish the battle by hand, then press Resume`)
+    const stillOne = await oneMessage(since, `${HANDLE}: the shiny Abra is waiting for you, auto-catch stopped: the wild Pokémon knows Teleport. Finish the battle by hand, then press Resume`)
     const battles = battlesOf()
     step(`battles: ${JSON.stringify(battles)}`)
     expect(battles.length, 'one encounter').toBe(1)
@@ -64,6 +64,7 @@ test('hgss-auto-catch-parks: a wild Abra with Teleport parks the hunt; the ticke
     await waitForLine(ENCOUNTER, 1, 4 * MINUTE, 'Ruby hunts after the Run')
     expect(backendLines(/\[AutoCatch\]/).length, 'an [AutoCatch] line from Ruby').toBe(battles[0].turns.length)
     await rsCancelEventAndBot(ruby)
+    await stillOne()
     expect(flashUnchanged(RUBY), `the ${RUBY} SaveRAM changed`).toBe(true)
     await shutdown(frame, admin)
   } finally {
