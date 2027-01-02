@@ -15,6 +15,7 @@ namespace ShinyBotHunter.Tests
     {
         private const int Caterpie = 10, Metapod = 11, Weedle = 13, Kakuna = 14, Pidgey = 16, Rattata = 19, Poliwag = 60;
         private const int Hoothoot = 163, Ledyba = 165, Spinarak = 167, Linoone = 264, Ralts = 280, Whismur = 293, Bidoof = 399, Buizel = 418;
+        private const int Butterfree = 12, Beedrill = 15, Paras = 46, Venonat = 48, Scyther = 123, Pinsir = 127;
         private const int Zubat = 41, Bellsprout = 69, Mareep = 179, Hoppip = 187, Wooper = 194;
         private static readonly SlotCondition[] Times = [SlotCondition.Morning, SlotCondition.Day, SlotCondition.Night];
 
@@ -371,7 +372,8 @@ namespace ShinyBotHunter.Tests
                 Assert.Equal(new Dictionary<Modality, int>
                 {
                     [Modality.Land] = 90, [Modality.Surf] = 63, [Modality.OldRod] = 58, [Modality.GoodRod] = 59,
-                    [Modality.SuperRod] = 59, [Modality.RockSmash] = 9, [Modality.Headbutt] = 60, [Modality.Static] = 4
+                    [Modality.SuperRod] = 59, [Modality.RockSmash] = 9, [Modality.Headbutt] = 60, [Modality.BugContest] = 3,
+                    [Modality.Static] = 4
                 }, counts);
                 var sounds = versions[version].Where(m => m.Sound is not null).ToList();
                 Assert.Equal(90, sounds.Count(m => m.Sound == SlotCondition.HoennSound));
@@ -379,6 +381,31 @@ namespace ShinyBotHunter.Tests
                 Assert.All(sounds, m => Assert.Equal(Modality.Land, m.Modality));
             }
             Assert.Equal(versions[RomVersion.HeartGold].Select(m => m.Id), versions[RomVersion.SoulSilver].Select(m => m.Id));
+        }
+
+        [Theory]
+        [InlineData(RomVersion.HeartGold)]
+        [InlineData(RomVersion.SoulSilver)]
+        public void BugContest_OnePerContestDay(RomVersion version)
+        {
+            var milestones = Load()[version];
+            var contests = milestones.Where(m => m.Modality == Modality.BugContest).ToList();
+
+            Assert.Equal(
+            [
+                ("487-bugcontest-tuesday", DayOfWeek.Tuesday, "National Park - Bug-Catching Contest (Tuesday)"),
+                ("487-bugcontest-thursday", DayOfWeek.Thursday, "National Park - Bug-Catching Contest (Thursday)"),
+                ("487-bugcontest-saturday", DayOfWeek.Saturday, "National Park - Bug-Catching Contest (Saturday)")
+            ], contests.Select(m => (m.Id, m.Day!.Value, m.Name)));
+            Assert.All(contests, m => Assert.Equal(
+            [
+                new Slot(0, Caterpie, 7, 18, 20, SlotCondition.None), new Slot(1, Weedle, 7, 18, 20, SlotCondition.None),
+                new Slot(2, Metapod, 9, 18, 10, SlotCondition.None), new Slot(3, Kakuna, 9, 18, 10, SlotCondition.None),
+                new Slot(4, Butterfree, 12, 15, 10, SlotCondition.None), new Slot(5, Beedrill, 12, 15, 10, SlotCondition.None),
+                new Slot(6, Venonat, 10, 16, 5, SlotCondition.None), new Slot(7, Paras, 10, 17, 5, SlotCondition.None),
+                new Slot(8, Scyther, 13, 14, 5, SlotCondition.None), new Slot(9, Pinsir, 13, 14, 5, SlotCondition.None)
+            ], m.Slots));
+            Assert.DoesNotContain(milestones, m => m.Id == "487-land");
         }
 
         [Fact]
