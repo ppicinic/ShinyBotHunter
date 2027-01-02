@@ -53,6 +53,40 @@ The game name fails on seven themes and the label on six. The milestone name pas
 - Midnight's game name gets brighter, so Midnight is no longer pixel-identical to today. `dashboard-themes` compares Midnight with `main`: for this feature its comparison covers the windows below the header only (FR-6).
 - On the themes where the icons changed colour on hover, they now change strength instead.
 
+## Card text (added 2027-01-01)
+
+The owner, after the header proposal: "wait i would check the text inside the cards as well", then "Yes, add it" to the mock of lifted greys.
+
+Contrast of card text against the card at its worst colour (the lightest point of the card's gradient or glow, with the row tint on top), calculated from `themes.css` on `main` on 2027-01-01:
+
+| Theme | Names and counts | Column headings and labels | Small grey text |
+|---|---|---|---|
+| Midnight | 17.06 | 6.65 | 3.58 |
+| HGSS Gold and Silver | 10.08 | 4.54 | 2.92 |
+| HGSS Dusk | 6.38 | 2.86 | 2.32 |
+| Ruby and Sapphire | 12.36 | 5.54 | 3.57 |
+| Ruby | 10.67 | 4.62 | 2.88 |
+| Sapphire | 10.00 | 4.36 | 2.76 |
+| Diamond and Pearl | 10.90 | 4.94 | 3.19 |
+| Diamond | 8.78 | 3.99 | 2.58 |
+| Pearl | 9.35 | 4.16 | 2.67 |
+| Platinum | 9.71 | 4.35 | 2.78 |
+| Distortion World | 10.11 | 4.48 | 3.64 |
+| Christmas Pine | 10.76 | 4.90 | 3.18 |
+| Christmas Night | 8.36 | 3.73 | 3.08 |
+
+The labels fall short on seven themes and the small grey text on all thirteen. The coloured texts (green progress, red warnings, the gold of a shiny row) were not measured.
+
+| ID | Requirement | Check |
+|---|---|---|
+| FR-7 | On every theme the two greys card text is drawn in are lifted: the small grey text ("tracked", "SV:", natures, hints) reaches 4.5:1 and the labels (column headings, "Phase:", "Rate:", the share) stay clearly above it, at about 5.5:1 or the value they have today if that is higher, against the card at its worst colour, the glow's centre included. White text, layout and fonts do not change. | `dashboard-themes`: FR-8's rows. |
+| FR-8 | `dashboard-themes` reads the drawn colours of a label and of a small grey text in a milestone window and a Recent Encounters window and writes their ratio against each card colour, with the row tint, to `contrast.md`, and fails under 4.5. It also writes the ratios of the coloured texts, without failing on them. | The scenario itself. |
+| FR-9 | The Admin window's grey text is lifted with the same two values; its forms and buttons do not change otherwise. | The screenshots. |
+
+What changes for the owner: grey text is brighter in every window of every theme, most on HGSS Dusk, whose worst spot is the centre of its gold glow. Midnight's small grey text changes, so Midnight differs from today below the header too; its labels stay. The Midnight comparison of `dashboard-themes` therefore cannot hold for this feature's run at all: the run records the difference and the screenshots are the evidence, and from the next run on `main` it holds again.
+
+A second task, after the header task: it changes the same theme file.
+
 ## Files
 
 `PokemonDashboard/src/renderer/src/assets/themes.css`, `assets/index.css` (the header rule and the title), `ShinyBotHunter.Qa/dashboard/dashboard-themes.spec.ts`, `docs/guide/03-dashboard.md` if it describes the header, `docs/specs/dashboard-alive.md` and `docs/specs/dppt-themes.md` (dated notes), `docs/specs/qa-automation.md` (the scenario's row), this spec. No component file, unless the planner finds a header text that the rule cannot reach. One task.
