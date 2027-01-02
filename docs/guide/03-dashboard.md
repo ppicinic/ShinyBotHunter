@@ -477,11 +477,12 @@ You see a green message such as `Cancelled position 1`. What happens depends on 
 
 ## Choose a theme
 
-A theme sets the colours and background of the windows. There are eight:
+A theme sets the colours and background of the windows. There are thirteen:
 
 - **Midnight**: the dark blue the dashboard has always had. It is the default.
 - **HGSS Gold and Silver** and **HGSS Dusk**.
 - **Ruby and Sapphire**, **Ruby** and **Sapphire**.
+- **Diamond and Pearl**, **Diamond**, **Pearl**, **Platinum** and **Distortion World**.
 - **Christmas Pine** and **Christmas Night**.
 
 The game themes have a slowly moving background. The two Christmas themes have snow falling in every window. Christmas is never picked by date; you pick it.
@@ -495,7 +496,7 @@ To choose a theme:
 To switch at night:
 
 1. In a row, tick **Switch at night**.
-2. Pick a **Night theme**. HGSS Dusk and Christmas Night are listed first, but any theme can be picked. Nothing changes until you pick one.
+2. Pick a **Night theme**. HGSS Dusk, Distortion World and Christmas Night are listed first, but any theme can be picked. Nothing changes until you pick one.
 3. **Day starts** and **Night starts** appear while any row switches at night. Set the two times.
 
 Each window switches by itself at those times, by this PC's clock, without reloading. **Switch at night** is greyed out on a row set to **Default**: pick a theme for that row first.
