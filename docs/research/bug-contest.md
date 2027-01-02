@@ -371,6 +371,22 @@ Launches 14 and 15: HeartGold, `hg-bug-gate35-fs.SaveRAM`, flag `0xAA7` (done to
 | The flag over midnight, standing on the field from Tuesday 23:58 | 1 | 1 until the clock read Wednesday 00:00:00, then 0 in the same read |
 | The save with the flag set, made on Tuesday, loaded on Thursday 10:00 | 1 | 0 at the first read on the field; the guard took the entry, weekday 4 |
 
+Launch 16: HeartGold, `hg-bug-gate35-fs.SaveRAM`, the clock at Tuesday 2027-01-12 10:00. Rig cheats, in RAM: the contest's own generator call patched to the shiny one (`0x02247F1E` `2301` to `682B`, `0x02247F22` `FD7A` to `FCF6`, read as those originals on the field inside the contest), and the balls, the minutes and the first row of the contest's table written right after the entry.
+
+| Run | Times | Result |
+|---|---|---|
+| The patch and the row decide the Pokémon | 2 | a shiny Beldum Lv 15, a shiny Kakuna Lv 10, as written |
+| The last ball failing on a shiny (1 ball, Beldum at full HP) | 1 | script 10407 (judging) 17.4 s after the ball; a soft reset there: the field after 16.7 s, the daily flag 0 |
+| A shiny caught (Kakuna at 1 HP and asleep, a rig cheat) | 1 | the Pokédex page, "Caught!", the field, caught bit 1 |
+| `H.X.4` on that field, then RETIRE as soon as the start menu is idle (state 3) | 1 | idle 0.1 s after the X; script 10404 0.3 s after the touch |
+| Retire and judging with a shiny, B at the nickname | 1 | 18 presses, 46.9 s; flag `0xAA7` 1, the field free at (46, 50) of map 96 |
+| The in-game save where judging ends, (46, 50) | 1 | taken; the field free again |
+| The walk to the gatehouse: to (40, 85), then Down through the south door | 1 | 20 s, no battle; the gatehouse at (25, 3) |
+| The in-game save in the gatehouse | 1 | taken |
+| The gatehouse's south door (from (25, 10), Down) to the Route 35 anchor (373, 269) | 1 | no trainer; one wild battle |
+
+- **The patch does not outlive a soft reset**: both sites read the originals again, since the overlay is loaded anew. A BizHawk cheat writes them every frame.
+
 - **SoulSilver uses the same addresses** for the contest, its flags, the script reads, the battle and the "Caught!" screen (init `0x021E5901`, work value 2, unchanged for 3 s; 3 at 0.2 s after the A; the field at 1.5 s).
 - **The contest's caught bit is set only once the "Caught!" screen is left**: 0 on the screen, 1 on the field after it.
 - **The save's National Dex byte** is at save data `+0x15FF` (`Pokedex.nationalDex`, the game's code): 0 on both games' saves here, neither of which has it. A save with it was not read in RAM.
