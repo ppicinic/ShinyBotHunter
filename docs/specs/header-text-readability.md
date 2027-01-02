@@ -132,7 +132,7 @@ On a shiny row the IV labels take the label grey (`.shiny-row` in `themes.css`):
 
 Lowest contrast per ground, calculated from `themes.css` over every colour of the card's gradient and the centre of each glow on its own:
 
-| Theme | Small grey: card | IV label: row | IV label: shiny row | Small grey: Admin panel | Small grey: Admin input | Label: card | Label: IV cell tint | Label: shiny row | Label: Admin panel | Label: footer |
+| Theme | Small grey: card | IV label: row | IV label: shiny row | Small grey: Admin panel and inputs | Small grey: Location panel box | Label: card | Label: IV cell tint | Label: shiny row | Label: Admin panel | Label: footer |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Midnight | 5.89 | 4.54 | 5.13 | 4.54 | 5.05 | 6.65 | 5.13 | 5.62 | 5.13 | 6.41 |
 | HGSS Gold and Silver | 5.84 | 4.58 | 4.86 | 8.85 | 4.97 | 7.56 | 5.93 | 6.16 | 11.45 | 4.57 |
