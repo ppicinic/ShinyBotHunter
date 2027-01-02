@@ -1,8 +1,8 @@
 import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
-import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { dropStaged, recordStaged, rest, settle, sleep } from './driver'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { dropStaged, launchQuietly, recordStaged, rest, settle, sleep } from './driver'
 import { localStoreHosts } from './local-stores'
 import { putMilestone, teardown, type MilestoneRow } from './milestones'
 
@@ -12,7 +12,7 @@ type QaWindow = typeof window & {
 }
 
 // No emulator: the real backend and the built dashboard with its own user-data folder; sample encounters are sent
-// over the SignalR IPC channel by hand. The dashboard launch is copied here: driver.ts's takes no --user-data-dir.
+// over the SignalR IPC channel by hand.
 const repoDir = path.resolve(__dirname, '..', '..')
 const dashboardDir = path.join(repoDir, 'PokemonDashboard')
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
@@ -85,17 +85,9 @@ async function stopBackend(proc: ChildProcess): Promise<boolean> {
 }
 
 function launch(): Promise<ElectronApplication> {
-  const env: Record<string, string> = { ...(process.env as Record<string, string>), NODE_ENV: 'development' }
-  delete env.ELECTRON_RENDERER_URL
   // Every launch uses the same user-data folder, so the window layout and the remembered themes carry over
   // between launches and the owner's own layout is never touched.
-  return _electron.launch({
-    executablePath: path.join(dashboardDir, 'node_modules', 'electron', 'dist', 'electron.exe'),
-    args: [dashboardDir, `--user-data-dir=${userData}`],
-    cwd: dashboardDir,
-    env,
-    recordVideo: { dir: path.join(runDir, 'video'), size: { width: 820, height: 900 } }
-  })
+  return launchQuietly(dashboardDir, userData, path.join(runDir, 'steps.log'), { dir: path.join(runDir, 'video'), size: { width: 820, height: 900 } })
 }
 
 async function windowByTitle(app: ElectronApplication, title: string, timeoutMs: number): Promise<Page> {
@@ -504,10 +496,8 @@ test('dashboard alive: row floors, sprite files, themes per window, animation le
     const before = await others()
     const appearance = (): Promise<unknown> => admin.evaluate(() => (window as QaWindow).api.getSignalRState().then((s) => s.dashboardConfig.appearance))
     const set = await appearance()
-    // Keys typed on this PC during the wait would land in Admin's last focused select and change the appearance:
-    // blur it and give the focus to Recent, which has no inputs.
+    // Blurred, because keys typed in Admin during the wait would land in its last focused select and change the appearance.
     await admin.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-    await app.evaluate(({ BrowserWindow }, title) => BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)?.focus(), RECENT_TITLE)
     step(`waiting for the night boundary at ${new Date(boundary).toISOString()}; appearance ${JSON.stringify(set)}`)
     await expect.poll(() => theme(recent), { timeout: boundary - Date.now() + 20_000, intervals: [250] }).toBe('christmas-night')
     const switchedAt = Date.now()

@@ -194,18 +194,31 @@ export async function discordGet(route: string): Promise<Json> {
   return res.json()
 }
 
-export function launchDashboard(videoDir: string): Promise<ElectronApplication> {
+export function launchQuietly(
+  dashboard: string, userData: string, log: string, recordVideo?: { dir: string; size: { width: number; height: number } }
+): Promise<ElectronApplication> {
   const env: Record<string, string> = { ...(process.env as Record<string, string>), NODE_ENV: 'development' }
   delete env.ELECTRON_RENDERER_URL
+  const emulatorX = localStores().value('ApplicationSettings', 'WidthOffset:DS')
   // Launched by folder so app.getAppPath() is PokemonDashboard/, where the dev config is read from;
   // Electron then runs out/main/index.js through package.json "main".
   return _electron.launch({
-    executablePath: path.join(dashboardDir, 'node_modules', 'electron', 'dist', 'electron.exe'),
-    args: [dashboardDir],
-    cwd: dashboardDir,
+    executablePath: path.join(dashboard, 'node_modules', 'electron', 'dist', 'electron.exe'),
+    args: ['-r', path.join(__dirname, 'quiet-windows.js'), dashboard, `--user-data-dir=${userData}`, `--qa-emulator-x=${emulatorX}`, `--qa-steps-log=${log}`],
+    cwd: dashboard,
     env,
-    recordVideo: { dir: videoDir, size: { width: 820, height: 900 } }
+    recordVideo
   })
+}
+
+const OWNER_LAYOUT = path.join(process.env.APPDATA!, 'pokemon-dashboard', 'window-layout.json')
+export function launchDashboard(videoDir: string): Promise<ElectronApplication> {
+  const userData = path.join(runDir, 'userdata')
+  if (!fs.existsSync(userData)) {
+    fs.mkdirSync(userData)
+    if (fs.existsSync(OWNER_LAYOUT)) fs.copyFileSync(OWNER_LAYOUT, path.join(userData, 'window-layout.json'))
+  }
+  return launchQuietly(dashboardDir, userData, path.join(runDir, 'steps.log'), { dir: videoDir, size: { width: 820, height: 900 } })
 }
 
 export async function windowByTitle(app: ElectronApplication, title: string, timeoutMs: number): Promise<Page> {

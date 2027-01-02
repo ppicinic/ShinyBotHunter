@@ -45,8 +45,6 @@ type Subscriptions = {
   recentWindows?: unknown[]
 }
 const RECENT_LINE = ['named', 'subscriptions.json', 'recentWindows back to []']
-const layoutLine = ({ file, before }: { file: string; before: Buffer | null }): string[] =>
-  ['named', 'window-layout.json', before ? `${file} back from ${path.join(runDir, 'window-layout.before.json')}` : `${file}, absent before the run`]
 const readSubscriptions = (): Subscriptions | null => (fs.existsSync(SUBSCRIPTIONS) ? JSON.parse(fs.readFileSync(SUBSCRIPTIONS, 'utf8')) : null)
 
 type Row = { name: string; level: number; nature: number; shinyValue: number; ivHp: number; ivAtk: number; ivDef: number; ivSpAtk: number; ivSpDef: number; ivSpe: number }
@@ -160,8 +158,6 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
   const frame: Frame = { backend: null, app: null }
   // Set and cleared on the one test thread only.
   let hgssRecorder: ChildProcess | null = null
-  // The dashboard's window-layout.json (the real user data folder) and its bytes before the run, put back by the cleanup.
-  let layout: { file: string; before: Buffer | null } | null = null
 
   assertLocalStores()
   const before = readSubscriptions()
@@ -221,10 +217,6 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
     const app = frame.app!
     const pid = await app.evaluate(() => process.pid)
     const layoutFile = path.join(await app.evaluate(({ app: electron }) => electron.getPath('userData')), 'window-layout.json')
-    layout = { file: layoutFile, before: fs.existsSync(layoutFile) ? fs.readFileSync(layoutFile) : null }
-    if (layout.before) fs.writeFileSync(path.join(runDir, 'window-layout.before.json'), layout.before)
-    step(`${layoutFile} ${layout.before ? 'kept as window-layout.before.json' : 'absent'} before anything moves`)
-    recordStaged(...layoutLine(layout))
     recordStaged(...RECENT_LINE)
     // The bot pushes a game set's encounters to a counts window's group only, so each set gets one while it hunts.
     for (const set of [HGSS, RS]) {
@@ -324,8 +316,8 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
     await app.evaluate(({ BrowserWindow, screen }, t) => {
       const win = BrowserWindow.getAllWindows().find((w: { getTitle(): string }) => w.getTitle() === t)
       if (!win) throw new Error(`no window titled "${t}"`)
-      const area = screen.getPrimaryDisplay().workArea
       const b = win.getBounds()
+      const area = screen.getDisplayMatching(b).workArea
       const d = b.x === area.x + 120 && b.y === area.y + 90 ? 200 : 0
       win.setPosition(area.x + 120 + d, area.y + 90 + d)
     }, titleOf(RS))
@@ -422,18 +414,7 @@ test('Recent Encounters windows: two game sets, named windows, OS titles across 
         }
         dropStaged(...RECENT_LINE)
       } finally {
-        try {
-          keepAndRestore(RS.handle)
-        } finally {
-          // After the last dashboard has closed: its before-quit writes the layout once more.
-          if (!layout) step('window-layout.json not read at start, so not restored')
-          else if (layout.before) fs.writeFileSync(layout.file, layout.before)
-          else fs.rmSync(layout.file, { force: true })
-          if (layout) {
-            dropStaged(...layoutLine(layout))
-            step(`${layout.file} ${layout.before ? 'restored byte for byte' : 'deleted, as it was absent at start'}`)
-          }
-        }
+        keepAndRestore(RS.handle)
       }
     }
     try {

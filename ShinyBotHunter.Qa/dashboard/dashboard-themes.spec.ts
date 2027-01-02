@@ -2,11 +2,10 @@ import { spawnSync } from 'child_process'
 import * as fs from 'fs'
 import * as http from 'http'
 import * as path from 'path'
-import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { settle } from './driver'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { launchQuietly, settle } from './driver'
 
 // No emulator and no backend: a stub answers the two REST calls and the SignalR pushes are sent by hand.
-// driver.ts is not imported, because importing it creates an hgss-route33 run folder.
 const repoDir = path.resolve(__dirname, '..', '..')
 const baseRef = process.env.THEMES_BASE_REF ?? 'origin/main'
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
@@ -77,20 +76,14 @@ const encounter = ([formCode, shiny]: [string, boolean], i: number): object => (
 
 /** Launches one build, opens a milestone and a Recent window by hand, pushes the config and six encounters, opens the Window Layout tab. */
 async function launch(dashboard: string, name: string, video: boolean): Promise<[ElectronApplication, Record<string, Page>]> {
-  const env: Record<string, string> = { ...(process.env as Record<string, string>), NODE_ENV: 'development' }
-  delete env.ELECTRON_RENDERER_URL
-  const app = await _electron.launch({
-    executablePath: path.join(dashboard, 'node_modules', 'electron', 'dist', 'electron.exe'),
-    args: [dashboard, `--user-data-dir=${path.join(runDir, name + '-userdata')}`],
-    cwd: dashboard,
-    env,
-    ...(video ? { recordVideo: { dir: path.join(runDir, 'video'), size: { width: 820, height: 860 } } } : {})
-  })
+  const app = await launchQuietly(dashboard, path.join(runDir, name + '-userdata'), path.join(runDir, 'steps.log'),
+    video ? { dir: path.join(runDir, 'video'), size: { width: 820, height: 860 } } : undefined)
   await settle(6000, 'deferred to a follow-up: poll app.firstWindow() and its load state')
   await app.evaluate(({ BrowserWindow }, queries) => {
     const file = decodeURIComponent(new URL(BrowserWindow.getAllWindows()[0].webContents.getURL()).pathname).replace(/^\//, '')
     for (const query of queries) {
-      const win = new BrowserWindow({ width: 640, height: 700, frame: false, webPreferences: { preload: file.replace('renderer/index.html', 'preload/index.js') } })
+      const win = new BrowserWindow({ width: 640, height: 700, show: false, frame: false, webPreferences: { preload: file.replace('renderer/index.html', 'preload/index.js') } })
+      win.once('ready-to-show', () => win.show())
       win.loadFile(file, { query })
     }
   }, [{ card: 'phase', game: GAME, phase: PHASE }, { card: 'recent' }])
