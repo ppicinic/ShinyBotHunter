@@ -240,3 +240,4 @@ Since [Add Pickup items windows per game file](pickup-windows-add.md), the Appea
 - 2026-11-11: dated note under "The moving backgrounds": the Animations settings of the [dashboard animation cost spec](dashboard-animation-cost.md) change these animation rules.
 - 2026-11-18: FR-13's "whole config as one document" is superseded for `appearance` by [appearance-per-pc](appearance-per-pc.md): the appearance is saved in a file on the bot's PC; subscriptions and the recent count stay in the document.
 - 2026-12-02: the rest of FR-13's one document is superseded by [subscriptions-per-pc](subscriptions-per-pc.md): subscriptions and the recent count are saved in `subscriptions.json` on the bot's PC, and nothing writes the `DashboardConfig` document any more.
+- 2027-01-01: FR-11 has thirteen themes and FR-18's night themes gain Distortion World, by [dppt-themes](dppt-themes.md).
