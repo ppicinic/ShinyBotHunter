@@ -180,7 +180,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             {
                 wild.RefuseNoHuntYet(bot, leg.PhaseName);
                 Milestone? located = wild.Located(bot, leg.PhaseName);
-                if ((EncounterTypeRefusal(located, leg.EncounterType) ?? RodMilestoneRefusal(located?.Name, located?.Modality, leg.EncounterType)) is { } wrongType)
+                string? contest = located?.Modality == Modality.BugContest ? EncounterTypeRefusal(located, leg.EncounterType) : null;
+                if ((contest ?? RodMilestoneRefusal(located?.Name, located?.Modality, leg.EncounterType)) is { } wrongType)
                 {
                     throw new ArgumentException(wrongType);
                 }
