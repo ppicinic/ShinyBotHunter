@@ -48,7 +48,7 @@ export function localStores(): {
   const value = (section: string, key: string): string => {
     const name = `${section}:${key}`.toLowerCase()
     const secret = list.stdout.split(/\r?\n/).find((l) => l.includes('=') && l.slice(0, l.indexOf('=')).trim().toLowerCase() === name)
-    const found = secret !== undefined ? secret.slice(secret.indexOf('=') + 1).trim() : appsettings[section]?.[key]
+    const found = secret !== undefined ? secret.slice(secret.indexOf('=') + 1).trim() : key.split(':').reduce((at, part) => at?.[part], appsettings[section])
     if (found === undefined || found === null || String(found).trim() === '') throw new Error(`no ${section}:${key} in the backend user secrets or appsettings.json`)
     return String(found).trim()
   }
