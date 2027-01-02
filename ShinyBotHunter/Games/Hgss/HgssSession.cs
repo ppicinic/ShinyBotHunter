@@ -116,6 +116,33 @@ namespace ShinyBotHunter.Games.Hgss
         internal static async Task<bool?> ReadNationalDexAsync(IMemoryClient memory, CancellationToken ct)
             => await TryReadBlockAsync(memory, 1, ct, Table.SaveDataOffset, Table.NationalDexOffset) is { } read ? read[0] != 0 : null;
 
+        internal static async Task<(uint? State, bool Printing)?> ReadBugContestCaughtAsync(IMemoryClient memory, CancellationToken ct)
+        {
+            ChainBlockResult[] read = await memory.ReadChainBlocksAsync(
+            [
+                new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, 0], 4),
+                new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, Table.AppDataOffset, Table.BugContestCaughtStateOffset], 4),
+                new(Table.TextPrinterTasks, [], 4),
+            ], ct: ct);
+            (ChainBlockResult app, ChainBlockResult state, ChainBlockResult printer) = (read[0], read[1], read[2]);
+            if (printer.Status != ChainBlockStatus.Ok)
+            {
+                return null;
+            }
+            bool printing = BitConverter.ToUInt32(printer.Bytes, 0) != 0;
+            if (app is { Status: ChainBlockStatus.NullPointer, Hop: 2 }
+                || (app.Status == ChainBlockStatus.Ok && BitConverter.ToUInt32(app.Bytes, 0) != Table.BugContestCaughtInit))
+            {
+                return (null, printing);
+            }
+            return (app.Status, state) switch
+            {
+                (ChainBlockStatus.Ok, { Status: ChainBlockStatus.Ok }) => (BitConverter.ToUInt32(state.Bytes, 0), printing),
+                (ChainBlockStatus.Ok, { Status: ChainBlockStatus.NullPointer, Hop: 3 }) => (null, printing),
+                _ => null,
+            };
+        }
+
         internal readonly record struct PokegearRead(bool? Open, int? PhoneState, int? CallState, byte? Caller, ushort? Script);
 
         internal static async Task<PokegearRead> ReadPokegearAsync(IMemoryClient memory, CancellationToken ct)

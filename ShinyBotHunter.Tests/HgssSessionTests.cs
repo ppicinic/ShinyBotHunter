@@ -224,6 +224,45 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new HgssSession.PokegearRead(null, null, null, null, null), await HgssSession.ReadPokegearAsync(new FakeMemoryClient(), CancellationToken.None));
         }
 
+        private static FakeMemoryClient CaughtMemory(uint state)
+        {
+            FakeMemoryClient memory = FieldMemory();
+            PlacePointer(memory, FieldSystem, AppSlots);
+            PlacePointer(memory, AppSlots + 0x04, App);
+            memory.Place(App, BitConverter.GetBytes(0x021E5901u));
+            PlacePointer(memory, App + 0x1C, AppData);
+            memory.Place(AppData + 0x30, BitConverter.GetBytes(state));
+            return memory;
+        }
+
+        [Theory]
+        [InlineData(2, 0x02300100, true)]
+        [InlineData(2, 0, false)]
+        [InlineData(3, 0, false)]
+        public async Task ReadBugContestCaughtAsync_ReadsTheStateAndThePrinter(uint state, uint printer, bool printing)
+        {
+            FakeMemoryClient memory = CaughtMemory(state);
+            PlacePointer(memory, 0x021D1F74, printer);
+
+            Assert.Equal((state, printing), await HgssSession.ReadBugContestCaughtAsync(memory, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task ReadBugContestCaughtAsync_ScreenNotUp()
+        {
+            FakeMemoryClient noApp = CaughtMemory(state: 2);
+            PlacePointer(noApp, AppSlots + 0x04, 0);
+            FakeMemoryClient otherApp = CaughtMemory(state: 2);
+            otherApp.Place(App, BitConverter.GetBytes(0x02078E31u));
+            FakeMemoryClient noData = CaughtMemory(state: 2);
+            PlacePointer(noData, App + 0x1C, 0);
+
+            foreach (FakeMemoryClient memory in new[] { noApp, otherApp, noData })
+            {
+                Assert.Equal((null, false), await HgssSession.ReadBugContestCaughtAsync(memory, CancellationToken.None));
+            }
+        }
+
         private const uint TaskQueue = 0x02390000;
         private const uint TaskArray = TaskQueue + 0x2B4;
         private const uint ScreenData = 0x023A0000;
@@ -431,6 +470,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(await HgssSession.ReadRadioTowerClearedAsync(noField, CancellationToken.None));
             Assert.Null(await HgssSession.ReadEventFlagAsync(noField, 0x996, CancellationToken.None));
             Assert.Null(await HgssSession.ReadNationalDexAsync(noField, CancellationToken.None));
+            Assert.Null(await HgssSession.ReadBugContestCaughtAsync(noField, CancellationToken.None));
 
             FakeMemoryClient badManager = FieldMemory();
             PlacePointer(badManager, FieldSystem + 0x114, 0x01000000);
