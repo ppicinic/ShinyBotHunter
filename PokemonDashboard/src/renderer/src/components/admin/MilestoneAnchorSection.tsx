@@ -88,8 +88,8 @@ export function MilestoneAnchorSection({ anchor, form, location, staticAt, isNew
         </div>
       )}
 
-      {/* A new milestone has no Anchor section until its first Save. */}
-      {!isNewPhase && !staticAt && (
+      {/* A new milestone has no Anchor section until its first Save; a Bug-Catching Contest never has one. */}
+      {!isNewPhase && !staticAt && location?.modality !== 'BugContest' && (
         <div data-testid="editor-anchor" className="mt-3 space-y-1.5 border border-slate-700/60 rounded px-2 py-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Anchor</h3>
           {headbutt ? (

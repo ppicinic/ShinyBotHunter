@@ -28,12 +28,12 @@ export function milestoneFill(m: PickerMilestone | undefined): Record<string, st
   return { EncounterType: xRange === 0 && yRange === 0 ? 'Spin' : 'Run', xRange: String(xRange), yRange: String(yRange) }
 }
 
-// Which milestones a form lists. An encounter form (Wild Encounter, a chain's leg) lists all but those at a static location,
-// which are hunted with Static Encounter; a static encounter form lists those and the ones with no location; any other
+// Which milestones a form lists. An encounter form (Wild Encounter, a chain's leg) lists all but those at a static location
+// or a Bug-Catching Contest, which have their own actions; a static encounter form lists those and the ones with no location; any other
 // (Togepi) only those with no location.
 export function offeredMilestones(schema: EventArgumentOptions, milestones: PickerMilestone[]): PickerMilestone[] {
   const params = schema.requiredParameters ?? []
-  if (params.includes('EncounterType')) return milestones.filter((m) => m.modality !== 'Static')
+  if (params.includes('EncounterType')) return milestones.filter((m) => m.modality !== 'Static' && m.modality !== 'BugContest')
   if (params.includes('StaticEncounter')) return milestones.filter((m) => m.modality === 'Static' || m.modality === null)
   return milestones.filter((m) => m.modality === null)
 }
