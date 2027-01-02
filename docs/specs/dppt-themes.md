@@ -1,6 +1,6 @@
 # Spec: dashboard themes for Diamond, Pearl and Platinum
 
-Status: Built on `feature/dppt-themes` (epic #1613); approved for build by the owner on 2027-01-01 ("go ahead and build them"), after picking the looks from mocks. Not on `main` until the owner has looked at the screenshots.
+Status: Implemented (epic #1613). Approved for build by the owner on 2027-01-01 ("go ahead and build them") after picking the looks from mocks; the owner saw the screenshots, with and without sprites, and confirmed the look and the FR-2 exception the same day ("looks good", "Yes, merge it").
 Last updated: 2027-01-01
 Owner: Phil
 Related: [Livelier dashboard](dashboard-alive.md) (FR-11, the themes; FR-18, the night list), [Dashboard animation cost](dashboard-animation-cost.md) (the Admin animation levels), [the dashboard guide page](../guide/03-dashboard.md) (the theme list).
