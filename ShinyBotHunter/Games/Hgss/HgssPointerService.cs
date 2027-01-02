@@ -453,24 +453,24 @@ namespace ShinyBotHunter.Games.Hgss
         public int ItemsPocketSlots => 165;
 
         // SaveVarsFlags.flags, flag n is bit n & 7 of byte n >> 3 (saveData + 0x10D4), observed; FLAG_BEAT_RADIO_TOWER_ROCKETS, constant, observed 0 only, never seen set; QA: hgss-phone-stones-refused
-        // Contest running (Save_VarsFlags_CheckBugContestFlag), then FLAG_DAILY_DID_BUG_CONTEST; constants; observed 0 and 1, HeartGold only; QA: none yet: hgss-bug-contest-enter
+        // Contest running (Save_VarsFlags_CheckBugContestFlag), then FLAG_DAILY_DID_BUG_CONTEST; constants; observed 0 and 1; QA: none yet: hgss-bug-contest-enter
         public int EventFlagsOffset => 0x10D4;
         public int RadioTowerFlag => 0xC6;
         public int BugContestRunningFlag => 0x996;
         public int BugContestDoneTodayFlag => 0xAA7;
 
-        // FieldSystem's BugContest * (FS + 0x118), 0 outside a contest; in it the weekday it was entered on (u8), bits (u8: bit 0 caught, bit 1 National Dex),
-        // Sport Balls (u16, written when a battle ends) and minutes (u32); observed HeartGold only, the National Dex bit 0 only; QA: none yet: hgss-bug-contest-enter
+        // FieldSystem's BugContest * (FS + 0x118), 0 outside a contest; in it the weekday it was entered on (u8), bits (u8: bit 0 caught, set as the "Caught!" screen is left, bit 1 National Dex),
+        // Sport Balls (u16, written when a battle ends) and minutes (u32); observed, the National Dex bit 0 only; QA: none yet: hgss-bug-contest-enter
         public int BugContestOffset => 0x118;
         public int BugContestWeekdayOffset => 0x16;
         public int BugContestBitsOffset => 0x17;
         public int BugContestBallsOffset => 0x18;
         public int BugContestMinutesOffset => 0x1C;
 
-        // Pokedex.nationalDex (u8), 1 with the National Dex (saveData + 0x15FF); decomp only; QA: none yet: hgss-bug-contest-enter
+        // Pokedex.nationalDex (u8), 1 with the National Dex (saveData + 0x15FF); decomp, observed 0 only; QA: none yet: hgss-bug-contest-enter
         public int NationalDexOffset => 0x15FF;
 
-        // Contest "Caught!" app's init (app + 0x00), no symbol, overlay 111 root, rev 0; its state (u32, data + 0x30), 2 at the message, 3 after A; observed HeartGold only, one run; QA: none yet: a shiny caught in the contest
+        // Contest "Caught!" app's init (app + 0x00), no symbol, overlay 111 root, rev 0; its state (u32, data + 0x30), 2 at the message, 3 after A; observed, one run per version; QA: none yet: a shiny caught in the contest
         public uint BugContestCaughtInit => 0x021E5901;
         public int BugContestCaughtStateOffset => 0x30;
 
