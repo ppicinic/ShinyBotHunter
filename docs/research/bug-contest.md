@@ -354,6 +354,19 @@ Made for epic [#1621](https://github.com/ppicinic/ShinyBotHunter/issues/1621), o
 | Time up (the minutes set to 19 in RAM, a rig cheat) | 1 | script 10400 with one context at `0x021EF349` 25 s later; its first message stood unchanged for 8 s with nothing pressed |
 | A soft reset at that message | 1 | as the first reset; the guard took the next entry |
 
+Launch 13: SoulSilver (`IPGE`, as launch 8), a copy of `hgss/qa-ss-phone-stones.SaveRAM` standing in Goldenrod at (358, 382), the clock at Tuesday 2027-01-05 10:00.
+
+| Run | Times | Result |
+|---|---|---|
+| Goldenrod to the guard's tile, by way of Route 35 | 1 | 52 s, no wild battle |
+| The in-game save at the guard | 1 | the save counter (`HgssPointerService.SaveCounterOffset`) 50 to 51; the reset came back to (25, 3) |
+| Enter | 2 | 18 presses each, 30.1 s both; weekday 2, table 0, 20 balls |
+| One battle fled, then a soft reset on the field | 1 | menu 13.7 s, field 5.7 s after the first touch; the reset 17.1 s |
+| A catch (the wild Pokémon's HP set to 1 and asleep in RAM, a rig cheat) | 1 | the first ball; the Pokédex page; "Caught!" |
+
+- **SoulSilver uses the same addresses** for the contest, its flags, the script reads, the battle and the "Caught!" screen (init `0x021E5901`, work value 2, unchanged for 3 s; 3 at 0.2 s after the A; the field at 1.5 s).
+- **The contest's caught bit is set only once the "Caught!" screen is left**: 0 on the screen, 1 on the field after it.
+- **The save's National Dex byte** is at save data `+0x15FF` (`Pokedex.nationalDex`, the game's code): 0 on both games' saves here, neither of which has it. A save with it was not read in RAM.
 - **The map id changes before the warp ends.** The reads give map 487 with the gatehouse's tile (25, 2), then (0, -1), for about 3 s, with the contest and flag `0x996` already set. Being inside is the free field on map 487, not the contest existing.
 
 ## The parked battle
