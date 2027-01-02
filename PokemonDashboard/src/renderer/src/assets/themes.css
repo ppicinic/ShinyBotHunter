@@ -126,6 +126,128 @@
   --card-fill-anim: theme-drift 34s ease-in-out infinite alternate;
 }
 
+/* Diamond and Pearl */
+:root[data-theme='dp-drift'] {
+  --bg: 22 23 29;
+  --card-bg: 22 23 29;
+  --card-header: 48 58 98;
+  --card-border: 66 68 88;
+  --panel: 0 0 0;
+  --cell: rgb(255 255 255 / 0.08);
+  --ink: 245 248 252;
+  --n-100: 234 237 241; --n-200: 218 221 225; --n-300: 197 200 204; --n-400: 167 169 174; --n-500: 132 134 139; --n-600: 98 100 105; --n-700: 76 77 83; --n-800: 57 58 64; --n-900: 41 42 48;
+  --accent-500: 20 115 185; --accent-600: 24 102 166; --accent-700: 20 82 136;
+  --accent-2: 255 158 196;
+  --scroll-thumb: 66 68 88; --scroll-thumb-hover: 120 122 137;
+  --header-fill: linear-gradient(100deg, #3f8fd0, #9fdcff 20%, #ffffff 38%, #d9cdf5 54%, #ff9ec4 78%, #d9679a);
+  --header-title: 16 22 42;
+  --header-size: 250% 100%;
+  --header-anim: theme-drift 24s ease-in-out infinite alternate;
+  --card-fill: linear-gradient(120deg, #0f2a40, #16171d 30%, #3a1628 55%, #16171d 78%, #0f2a40);
+  --card-fill-size: 400% 400%;
+  --card-fill-anim: theme-drift 36s ease-in-out infinite alternate;
+}
+
+/* Diamond */
+:root[data-theme='diamond'] {
+  --bg: 6 26 43;
+  --card-bg: 6 26 43;
+  --card-header: 14 64 104;
+  --card-border: 34 78 112;
+  --panel: 0 0 0;
+  --cell: rgb(255 255 255 / 0.08);
+  --ink: 240 249 255;
+  --n-100: 228 238 244; --n-200: 212 222 230; --n-300: 190 201 209; --n-400: 158 171 181; --n-500: 122 136 148; --n-600: 86 102 115; --n-700: 62 80 94; --n-800: 42 61 76; --n-900: 26 45 61;
+  --accent-500: 10 117 178; --accent-600: 16 103 158; --accent-700: 12 83 130;
+  --accent-2: 127 208 255;
+  --scroll-thumb: 34 78 112; --scroll-thumb-hover: 96 129 155;
+  --header-fill: linear-gradient(100deg, #3f8ecb, #7cc8f5 30%, #eaf8ff 48%, #7cc8f5 66%, #3f8ecb);
+  --header-title: 4 26 44;
+  --header-size: 260% 100%;
+  --header-anim: theme-drift 20s ease-in-out infinite alternate;
+  --card-fill: linear-gradient(120deg, #061a2b, #0e3a5c 35%, #0a2a45 65%, #061a2b);
+  --card-fill-size: 300% 300%;
+  --card-fill-anim: theme-drift 34s ease-in-out infinite alternate;
+}
+
+/* Pearl */
+:root[data-theme='pearl'] {
+  --bg: 42 11 28;
+  --card-bg: 42 11 28;
+  --card-header: 104 30 68;
+  --card-border: 112 52 82;
+  --panel: 0 0 0;
+  --cell: rgb(255 255 255 / 0.08);
+  --ink: 255 244 249;
+  --n-100: 244 232 238; --n-200: 229 216 222; --n-300: 209 194 201; --n-400: 180 162 172; --n-500: 147 126 137; --n-600: 114 90 103; --n-700: 93 67 81; --n-800: 75 47 62; --n-900: 60 31 47;
+  --accent-500: 204 50 112; --accent-600: 180 40 98; --accent-700: 146 30 80;
+  --accent-2: 255 169 203;
+  --scroll-thumb: 112 52 82; --scroll-thumb-hover: 155 110 132;
+  --header-fill: linear-gradient(100deg, #d06a98, #ff9fc6 28%, #fff1f6 48%, #e8c7f2 68%, #d06a98);
+  --header-title: 46 8 28;
+  --header-size: 260% 100%;
+  --header-anim: theme-drift 20s ease-in-out infinite alternate;
+  --card-fill: linear-gradient(120deg, #2a0b1c, #5a1d3d 35%, #3d1230 65%, #2a0b1c);
+  --card-fill-size: 300% 300%;
+  --card-fill-anim: theme-drift 34s ease-in-out infinite alternate;
+}
+
+/* Platinum */
+:root[data-theme='platinum'] {
+  --bg: 8 23 28;
+  --card-bg: 8 23 28;
+  --card-header: 20 66 76;
+  --card-border: 40 82 92;
+  --panel: 0 0 0;
+  --cell: rgb(255 255 255 / 0.08);
+  --ink: 242 252 252;
+  --n-100: 230 241 241; --n-200: 214 225 225; --n-300: 192 203 204; --n-400: 160 172 174; --n-500: 124 136 139; --n-600: 88 101 104; --n-700: 64 78 82; --n-800: 44 58 63; --n-900: 28 42 47;
+  --accent-500: 12 124 128; --accent-600: 14 110 114; --accent-700: 12 90 94;
+  --accent-2: 127 227 224;
+  --scroll-thumb: 40 82 92; --scroll-thumb-hover: 101 133 140;
+  --header-fill: linear-gradient(100deg, #4f9fac, #bfeef0 28%, #f5fdff 48%, #c9c6f2 68%, #4f9fac);
+  --header-title: 8 32 38;
+  --header-size: 260% 100%;
+  --header-anim: theme-drift 20s ease-in-out infinite alternate;
+  --card-fill: linear-gradient(120deg, #08171c, #123640 35%, #1c2748 65%, #08171c);
+  --card-fill-size: 300% 300%;
+  --card-fill-anim: theme-drift 34s ease-in-out infinite alternate;
+}
+
+/* Distortion World */
+:root[data-theme='distortion'] {
+  --bg: 18 15 22;
+  --card-bg: 18 15 22;
+  --card-header: 24 20 29;
+  --card-border: 62 48 68;
+  --cell: rgb(255 255 255 / 0.07);
+  --ink: 245 240 244;
+  --n-100: 234 229 233; --n-200: 218 213 217; --n-300: 196 192 196; --n-400: 166 161 166; --n-500: 149 144 150; --n-600: 95 92 97; --n-700: 72 69 75; --n-800: 53 50 56; --n-900: 37 34 41;
+  --accent-500: 192 57 43; --accent-600: 168 48 36; --accent-700: 138 38 30;
+  --accent-2: 227 179 65;
+  --scroll-thumb: 62 48 68; --scroll-thumb-hover: 117 106 121;
+  --header-fill: linear-gradient(90deg, #e3b341, #c0392b 50%, #7b4bd1) bottom no-repeat, #18141d;
+  --header-title: 240 214 138;
+  --header-size: 100% 2px, auto;
+  --header-pos: bottom;
+  --card-glow: radial-gradient(closest-side, rgb(192 57 43 / 0.34), transparent), radial-gradient(closest-side, rgb(123 75 209 / 0.28), transparent);
+  --card-glow-size: 70% 70%, 80% 80%;
+  --card-glow-anim: theme-orbit 30s ease-in-out infinite;
+}
+
+/* The light headers of these four: the text in them takes the dark title colour, and the Admin connection pill a pale ground. */
+:root[data-theme='dp-drift'] .card-header,
+:root[data-theme='diamond'] .card-header,
+:root[data-theme='pearl'] .card-header,
+:root[data-theme='platinum'] .card-header {
+  --ink: var(--header-title); --n-400: var(--header-title); --n-500: var(--header-title);
+  --card-header: 244 247 251;
+}
+:root[data-theme='dp-drift'] .card-header .shiny-glow,
+:root[data-theme='diamond'] .card-header .shiny-glow,
+:root[data-theme='pearl'] .card-header .shiny-glow,
+:root[data-theme='platinum'] .card-header .shiny-glow { color: rgb(var(--header-title)); }
+
 /* Christmas Pine */
 :root[data-theme='christmas'] {
   --bg: 10 28 18;

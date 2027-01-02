@@ -8,7 +8,7 @@ namespace ShinyBotHunter.Dashboard
 {
     public class AdminService
     {
-        private static readonly string[] ThemeIds = ["midnight", "hgss-drift", "hgss-dusk", "rs-drift", "ruby", "sapphire", "christmas", "christmas-night"];
+        private static readonly string[] ThemeIds = ["midnight", "hgss-drift", "hgss-dusk", "rs-drift", "ruby", "sapphire", "dp-drift", "diamond", "pearl", "platinum", "distortion", "christmas", "christmas-night"];
 
         // Guards gamePhases, RecentEncounterCount, recentWindows, pickupGameFiles and appearance. Held only around a
         // mutation or the snapshot copy, never across an await.

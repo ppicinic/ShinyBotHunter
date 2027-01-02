@@ -157,15 +157,31 @@ describe('theme lists', () => {
   it('lists the night themes first in the Night selector', () => {
     expect(NIGHT_THEME_ORDER).toEqual([
       'hgss-dusk',
+      'distortion',
       'christmas-night',
       'midnight',
       'hgss-drift',
       'rs-drift',
       'ruby',
       'sapphire',
+      'dp-drift',
+      'diamond',
+      'pearl',
+      'platinum',
       'christmas'
     ])
     expect([...NIGHT_THEME_ORDER].sort()).toEqual(THEMES.map((t) => t.id).sort())
+  })
+
+  it('lists the Diamond, Pearl and Platinum themes after Sapphire', () => {
+    const ids = THEMES.map((t) => t.id)
+    expect(THEMES.slice(ids.indexOf('sapphire') + 1, ids.indexOf('christmas'))).toEqual([
+      { id: 'dp-drift', label: 'Diamond and Pearl' },
+      { id: 'diamond', label: 'Diamond' },
+      { id: 'pearl', label: 'Pearl' },
+      { id: 'platinum', label: 'Platinum' },
+      { id: 'distortion', label: 'Distortion World' }
+    ])
   })
 
   it('never picks Christmas by the date', () => {
@@ -313,6 +329,18 @@ describe('applyTheme and initTheme', () => {
     const first = props.get('--card-fill-pos')
     vi.advanceTimersByTime(100)
     expect(props.get('--card-fill-pos')).not.toBe(first)
+  })
+
+  it.each([
+    ['dp-drift', ['--header-pos', '--card-fill-pos']],
+    ['diamond', ['--header-pos', '--card-fill-pos']],
+    ['pearl', ['--header-pos', '--card-fill-pos']],
+    ['platinum', ['--header-pos', '--card-fill-pos']],
+    ['distortion', ['--card-glow-pos']]
+  ])('moves the gradients of %s under low', (theme, moved) => {
+    startMotion(theme, 'low')
+    vi.advanceTimersByTime(500)
+    expect([...props.keys()]).toEqual(moved)
   })
 
   it('gives a kind that is off no moves while another runs', () => {

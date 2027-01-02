@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
@@ -821,6 +822,24 @@ namespace ShinyBotHunter.Tests
             Assert.Equal("hgss-dusk", appearance.Default.Night);
             Assert.Equal("ruby", appearance.Windows["recent"].Theme);
             Assert.Equal("midnight", appearance.Windows["recent"].Night);
+        }
+
+        [Fact]
+        public async Task EveryDashboardThemeIsLoadedUnchanged()
+        {
+            string themeTs = File.ReadAllText(Path.Combine(RepoPaths.Root, "PokemonDashboard", "src", "renderer", "src", "utils", "theme.ts"));
+            string[] ids = Regex.Matches(themeTs, @"\{ id: '([^']+)', label:").Select(match => match.Groups[1].Value).ToArray();
+            Assert.Contains("distortion", ids);
+            var file = new Appearance { Windows = ids.ToDictionary(id => id, id => new ThemeChoice { Theme = id, Night = id }) };
+            List<DashboardConfig> pushes = [];
+            AdminService service = Service(pushes, [], [], file: file);
+
+            await service.InitAsync();
+            await service.UpdateDashboardsAsync();
+
+            Dictionary<string, ThemeChoice> windows = Assert.Single(pushes).Appearance.Windows;
+            Assert.Equal(ids, windows.Values.Select(choice => choice.Theme));
+            Assert.Equal(ids, windows.Values.Select(choice => choice.Night));
         }
 
         [Fact]

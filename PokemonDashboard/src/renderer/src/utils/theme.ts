@@ -15,12 +15,17 @@ export const THEMES = [
   { id: 'rs-drift', label: 'Ruby and Sapphire' },
   { id: 'ruby', label: 'Ruby' },
   { id: 'sapphire', label: 'Sapphire' },
+  { id: 'dp-drift', label: 'Diamond and Pearl' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'pearl', label: 'Pearl' },
+  { id: 'platinum', label: 'Platinum' },
+  { id: 'distortion', label: 'Distortion World' },
   { id: 'christmas', label: 'Christmas Pine' },
   { id: 'christmas-night', label: 'Christmas Night' }
 ] as const
 
 // The Night selector lists the night themes first, then the rest (FR-18).
-const NIGHT_FIRST = ['hgss-dusk', 'christmas-night']
+const NIGHT_FIRST = ['hgss-dusk', 'distortion', 'christmas-night']
 export const NIGHT_THEME_ORDER = [
   ...NIGHT_FIRST,
   ...THEMES.map((t) => t.id).filter((id) => !NIGHT_FIRST.includes(id))
@@ -160,6 +165,11 @@ const MOTION: Record<string, { header?: number; card?: number; orbit?: number; g
   'rs-drift': { header: 24, card: 36 },
   ruby: { header: 20, card: 34 },
   sapphire: { header: 20, card: 34 },
+  'dp-drift': { header: 24, card: 36 },
+  diamond: { header: 20, card: 34 },
+  pearl: { header: 20, card: 34 },
+  platinum: { header: 20, card: 34 },
+  distortion: { orbit: 30 },
   christmas: { card: 30, snow: true },
   'christmas-night': { glow: 8, lights: 2.4, snow: true }
 }
