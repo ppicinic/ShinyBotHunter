@@ -86,9 +86,12 @@ namespace ShinyBotHunter.Games.Hgss
                 : new[] { Modality.OldRod, Modality.GoodRod, Modality.SuperRod }.Where(rod => items.Contains(HgssFishingEncounterEvent.ItemOf(rod))).ToArray();
         }
 
-        internal static async Task<bool?> ReadRadioTowerClearedAsync(IMemoryClient memory, CancellationToken ct)
-            => await TryReadBlockAsync(memory, 1, ct, Table.SaveDataOffset, Table.EventFlagsOffset + (Table.RadioTowerFlag >> 3)) is { } flags
-                ? (flags[0] & (1 << (Table.RadioTowerFlag & 7))) != 0
+        internal static Task<bool?> ReadRadioTowerClearedAsync(IMemoryClient memory, CancellationToken ct)
+            => ReadEventFlagAsync(memory, Table.RadioTowerFlag, ct);
+
+        internal static async Task<bool?> ReadEventFlagAsync(IMemoryClient memory, int flag, CancellationToken ct)
+            => await TryReadBlockAsync(memory, 1, ct, Table.SaveDataOffset, Table.EventFlagsOffset + (flag >> 3)) is { } flags
+                ? (flags[0] & (1 << (flag & 7))) != 0
                 : null;
 
         internal readonly record struct PokegearRead(bool? Open, int? PhoneState, int? CallState, byte? Caller, ushort? Script);
