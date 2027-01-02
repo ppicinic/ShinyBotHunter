@@ -44,7 +44,8 @@ namespace ShinyBotHunter.Tests
                 HasWildRunChecks: false,
                 HasHuntPlans: true,
                 HasPhoneStones: true,
-                HasFishing: true), profile.Capabilities);
+                HasFishing: true,
+                HasAutoCatch: true), profile.Capabilities);
             Assert.NotNull(profile.BattleParser);
             Assert.NotNull(profile.CreateOverworldReader);
             Assert.NotNull(profile.CreateStateReader);

@@ -1,6 +1,6 @@
 # Spec: Auto-catch (HGSS)
 
-Status: Draft, 2027-01-01. Written from the owner's decisions of 2026-12-31 and 2027-01-01; not approved. Code waits for his go-ahead and goes through the [feature workflow](feature-workflow.md).
+Status: Implemented, 2027-01-01, branch `feature/auto-catch`; not yet merged to `main`. Written from the owner's decisions of 2026-12-31 and 2027-01-01; he gave the go-ahead to build it on 2027-01-01.
 Owner: Phil
 Related: [research: the Bug-Catching Contest spike](../research/bug-contest.md) (the source for every address, press and timing here: "The battle reads for auto-catch", "The last ball" and "The battle bag, the catch and the faint"), [Bug-Catching Contest spec](bug-contest.md) (the first hunt that uses this), [game session](game-session.md) (how a press is gated).
 
@@ -53,7 +53,7 @@ It is switched on by a tick box on HGSS Wild Encounter, off unless ticked (owner
 | FR-15 | **The active Pokémon faints** (bag throw). The game asks "Use next Pokémon?" (lead HP 0, script file 231). The bot answers Use next Pokémon, picks the tankiest Pokémon left (below) in the party list and touches SHIFT, each touch at its gate: the party list's task and its state 1, then state 2 with the chosen slot at the arguments' `+0x11`, then the task gone and the battle struct holding the new Pokémon (research doc). Auto-catch then goes on with that Pokémon. With no Pokémon left the game has ended the battle: FR-14. This replaces the park of decision 16 (owner, 2027-01-01) | Unit tests on the choice; QA: a faint, the switch, then the catch |
 | FR-15b | **Parking.** The bot parks in Waiting with one Discord message naming what it saw, and sends nothing more, when: the wild Pokémon knows a move of FR-1b; no ball is left to throw; the bag shows another item than the chosen ball; a read or a press goes stale. The owner catches by hand and Resume works as today | Unit tests: one message per stop |
 | FR-16 | **The active Pokémon in danger** (owner, 2027-01-01: "throw is fine"): when the wild Pokémon's strongest move could faint the active Pokémon this turn (the damage service, with a critical hit), auto-catch stops weakening and only throws. In the contest a fainted lead ends the contest and loses the shiny (seen), so there this is the only protection once the battle has begun | Unit test on the switch to throwing |
-| FR-17 | New reads go on `HgssPointerService` in its address-table format, from the research doc: the main task queue (`0x021D1124`) and its list, the bag task's function (`0x02222671`) and data (state, page, pocket, the pocket tables, the arguments with the slot and scroll), the party list's task (`0x0221BE99`), its state and the chosen slot, and the status, moves and PP offsets of the battle struct. `[BattleSystem + 0x19C]` is not used: it only looked like the bag (research doc) | Reviewer check against the research doc |
+| FR-17 | New reads go on `HgssPointerService` in its address-table format, from the research doc: the main task queue (`0x021D1124`) and its task array (read whole in one frame; the linked list can look empty between two reads), the bag task's function (`0x02222671`) and data (state, page, pocket, the pocket tables, the arguments with the slot and scroll), the party list's task (`0x0221BE99`), its state and the chosen slot, and the status, moves and PP offsets of the battle struct. `[BattleSystem + 0x19C]` is not used: it only looked like the bag (research doc) | Reviewer check against the research doc |
 | FR-18 | Every wait goes through `GameStateWait` and ends in its state, cancellation or a stale-timeout naming what it saw. A single press is sent again only when its own value proves it was dropped | `ci-local` passes with no new banned-symbol count |
 | FR-19 | Logging: one `[AutoCatch]` line per turn (the read, the action, why) and per throw (the ball, its catch value, caught or not). The guide's Wild Encounter page gains what auto-catch does and when it parks | QA logs; reviewer check |
 
@@ -85,10 +85,11 @@ Sleep does not last: the counter the game sets read 2 to 5, it falls on each of 
 
 | Where | What |
 |---|---|
-| `Games/Hgss/HgssAutoCatch.cs` | new: the turn decision, the two throws, the presses after a catch |
+| `Games/Hgss/HgssCatchTurn.cs` | new: the turn decision, no presses |
+| `Games/Hgss/HgssAutoCatch.cs` | new: the loop, the two throws, the switch, the presses after a catch |
 | `Games/Hgss/HgssBattleOrchestratorEvent.cs` | hands a found target to auto-catch when it is on |
-| `Games/Hgss/HgssPointerService.cs`, `HgssFieldSystemStateReader.cs` | the task list walk and the bag reads |
-| `Games/Gen4BattlePokemonParser.cs`, `Pokemon/BattlePokemon.cs` | status and PP |
+| `Games/Hgss/HgssPointerService.cs`, `HgssSession.cs` | the task array scan, the bag, party list and catch reads, the ball conditions |
+| `Games/Gen4BattlePokemonParser.cs`, `Pokemon/BattlePokemon.cs` | status, moves, types, ability, item, live stats, stages and the locks on a move |
 | a catch-value calculator beside the damage service | the game's formula and the ball table |
 | `BotEvents/NewEventArguments.cs`, `BotControl/EventRegistry.cs`, the dashboard's Wild Encounter form and `types/api.ts` | the tick box |
 | `docs/guide/04-hunts/01-wild-encounter.md` | what it does and when it parks |
@@ -108,6 +109,60 @@ Once, on the feature tip, HeartGold and SoulSilver (the spike ran HeartGold only
 - A ball from the pocket's second page.
 - A ball that fails, then one that catches; a species already in the Pokédex.
 - The contest throw is covered by the contest's QA.
+
+## Tasks
+
+| Task | What | Depends on |
+|---|---|---|
+| A | The battle reads: status, moves and PP, the bag, the party list and the getter's state (FR-2, FR-17) | |
+| B | The data and the damage question: highest roll with a critical hit, move effects, species catch data (FR-1b, FR-3, FR-4, FR-6) | |
+| C | The catch value of each ball and the choice (FR-10) | B |
+| D | The turn decision, no presses (FR-1b to FR-7, the tankiest of FR-15, FR-16) | A, B |
+| E | The presses: both throws, the switch, the faint, the catch, parking, the log (FR-5, FR-8, FR-9, FR-11, FR-12, FR-15, FR-15b, FR-18, FR-19) | A, C, D |
+| F | The tick box in the backend and the hand-over, going on after a catch or a loss (FR-1, FR-13, FR-14) | E |
+| G | The dashboard's tick box and the guide (FR-1, FR-19) | F |
+| H | The QA scenarios, HeartGold and SoulSilver | F, G |
+
+## Rulings during the build
+
+Made by the orchestrator where the requirements did not say, 2027-01-01. Those marked **owner confirmed** he accepted as built, 2027-01-01.
+
+- **Which attacks are safe (FR-4), owner confirmed.** Besides the critical roll, the move's own effect must be on a short list: plain hits, high critical, priority, flinch and stat changes. Burn, poison, trapping, confusion, several hits, several turns, U-turn and our own Explosion are never used.
+- **Wild moves that stop all damage (FR-3), owner confirmed.** Besides recoil, Explosion and Self-Destruct: Jump Kick, High Jump Kick, a Ghost's Curse, and Thrash, Petal Dance and Outrage.
+- **Wild moves that stop ordinary attacks only.** When the wild Pokémon could act first and make the roll too low (Transform, Belly Drum, Swagger, Roost, Encore and the like), only False Swipe is used.
+- **Known limit: our own Pokémon's ability.** A wild Pokémon at low HP that hits a Pokémon with Rough Skin, Poison Point, Flame Body or Effect Spore, or one holding a Jaboca or Rowap Berry, can faint from it. Nothing in the bot prevents that; do not lead with one. The same for a wild Metronome that calls Explosion.
+- **Known limit: a Pokémon that does not obey.** A traded one above the badges' level can use another of its moves instead of the chosen one. The bot does not read this; do not bring one.
+- **Sand Stream and Snow Warning** on the bench are never switched in for a role, since their weather would faint the wild Pokémon; after a faint they come last.
+- **The roll** uses both battlers' live stats, types, ability, held item, stages and the weather. What cannot be calculated is not safe to use, and counts as danger when it is the wild Pokémon's.
+- **No Pokémon left (FR-15), owner confirmed.** The hunt parks with the lost-shiny message; it does not go on from a blackout.
+- **A ball's condition that does not read** counts as not met, and the log says so.
+- **A move the game refuses** (Disable) is left out, and the turn is decided again. Encore, Taunt, Torment and a Choice item are read, since there FIGHT can attack at once, or with Struggle.
+- **Damage is done (FR-4)** at HP of 1 plus a sixteenth of the max or less, so that Leftovers do not keep False Swipe going. None is done while the wild Pokémon is poisoned or burned, or loses HP to sandstorm or hail, **owner confirmed**.
+- **The moves of FR-1b** are looked for at every menu, not only the first.
+- **Switching (FR-5)** is one new switch for the menu and the faint question, each touch gated on the party list; the training hunts keep their macros.
+- **The contest throw (FR-8)** does not count against the 20 Sport Balls: the last one failing ends the battle, which is the loss.
+- **What it covers:** whatever parks as a target today. A shiny the milestone does not need is passed, as today.
+- **Caught, but the check does not find it:** the hunt parks with one message and keeps looking for it at Resume.
+
+## Results
+
+QA on the feature branch, 2027-01-01, through `Scripts\qa.ps1`; the runs are on [#1592](https://github.com/ppicinic/ShinyBotHunter/issues/1592).
+
+| Scenario | Result |
+|---|---|
+| `hgss-auto-catch` (HeartGold) | pass |
+| `hgss-auto-catch:ss` (SoulSilver) | pass |
+| `hgss-auto-catch-parks` (Teleport; the box on Ruby) | pass |
+| `hgss-auto-catch-faint` (the faint and the switch, a lost shiny, Stop) | pass on the tip; its parts passed in all seven runs of the day |
+| `hgss-auto-catch-faint:last` (no Pokémon left) | pass |
+| The box off: `hgss-wild-catch-resume`, `:ss`, `hgss-wild-trainer`, `hgss-route33-train-free`, `rs-wild-catch-resume` | pass |
+| `dp-wild-shiny:pt` | pass |
+
+The first scenarios ran at `43f29b7d`, Platinum at `120ce3c2`, the last two at `a82c2945`; only the QA folder, `qa.ps1` and docs changed between them. `dp-wild-shiny` was not run: a milestone of another session was in the local stores.
+
+Not shown by any run: the contest throw (the contest's own QA), a cave's terrain and time values, a wild Pokémon that flees in the middle of a battle, a move the game refuses, Encore and the other locks on a move, a status move that misses, battle style Set, the switch and the faint on SoulSilver. Most ball conditions are held by unit tests; the reads behind them were seen except in a cave.
+
+For the contest feature: `HgssAutoCatch.RunAsync` with `CatchThrow.Contest` answers a catch at the "Caught!" screen, whose own press belongs to the contest hunt, and a lost shiny or a fainted lead as `Lost` or `NoneLeft`. It does not count against the 20 Sport Balls.
 
 ## Open questions
 

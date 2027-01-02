@@ -98,6 +98,11 @@ export function ActionParamFields({
   useEffect(() => {
     if (params['Pickup'] === 'true' && !pickup.checked) onChange('Pickup', 'false')
   }, [pickup.checked, params['Pickup']])
+  const catchHidden = schema.disabledChoices?.CatchShinies?.['true'] !== undefined
+  useEffect(() => {
+    if (catchHidden && params['CatchShinies'] === 'true') onChange('CatchShinies', 'false')
+  }, [catchHidden, params['CatchShinies']])
+  const optionalParameters = (schema.optionalParameters ?? []).filter((param) => param !== 'CatchShinies' || !catchHidden)
   const visibleConditionals = (schema.conditionalParameters ?? []).filter((cp: ConditionalParameter) => {
     return isConditionMet(cp.condition, params) || !cp.hideIfConditionNotMet
   })
@@ -218,13 +223,13 @@ export function ActionParamFields({
           )}
         </div>
       ))}
-      {!asksForStones && schema.optionalParameters && schema.optionalParameters.length > 0 && (
+      {!asksForStones && optionalParameters.length > 0 && (
         <div className="pt-0.5 border-t border-slate-700/30">
           <span className="text-xs text-slate-600">Optional</span>
-          {schema.optionalParameters.map((param) => (
+          {optionalParameters.map((param) => (
             <div key={param} data-testid={`param-${param}`} className="flex items-center gap-2 mt-0.5">
               <label className="text-xs text-slate-500 w-20 flex-shrink-0">{getParamLabel(param)}</label>
-              {param.toLowerCase() === 'soundon' || param === 'RequireFemale' ? (
+              {param.toLowerCase() === 'soundon' || param === 'RequireFemale' || param === 'CatchShinies' ? (
                 <input
                   type="checkbox"
                   checked={params[param] === 'true'}

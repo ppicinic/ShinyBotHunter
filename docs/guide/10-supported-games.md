@@ -48,6 +48,7 @@ With any other revision the emulator does not open; see [Where do the game files
 | Walk back and forth (Run) | ✅ | ✅ | ✅ | ✅ | |
 | Walk to the milestone's anchor first | ✅ | ✅ | ✅ | ✅ | An anchor comes with 24 of the 46 grass and cave places of Ruby and Sapphire, 45 of the 86 of Diamond and Pearl, and 45 of the 90 of Platinum. You can set your own on any. |
 | Stop at a shiny for you to catch, then save and record the catch | ✅ | ✅ | ✅ | ✅ | |
+| [Catch the shiny by itself](04-hunts/01-wild-encounter.md#catch-shinies-automatically) | ✅ | ❌ | ❌ | ❌ | Only with **Catch shinies automatically** ticked. |
 | Train a Pokémon (Train Type Standard or Switch) | ✅ | ✅ | ✅ | ✅ | On Ruby and Sapphire, a US ROM only. |
 | Walk to a Pokémon Center to heal | ✅ | ✅ | ✅ | ✅ | Only when training. |
 | Take Pickup items | ✅ | ✅ | ❌ | ❌ | Only when training. |
@@ -59,7 +60,7 @@ The bot walks to a milestone's anchor, and when training to a Pokémon Center an
 | Feature | HeartGold, SoulSilver | Ruby, Sapphire | Diamond, Pearl | Platinum | Notes |
 |---|:-:|:-:|:-:|:-:|---|
 | Walk between maps, through doors and stairs | ✅ | ✅ | ✅ | ✅ | |
-| Run from wild battles on the way, and log them | ✅ | ✅ | ✅ | ✅ | A Pokémon you are hunting for still stops the bot. |
+| Run from wild battles on the way, and log them | ✅ | ✅ | ✅ | ✅ | A Pokémon you are hunting for still stops the bot, or is caught by it with **Catch shinies automatically** ticked. |
 | Know which people your story has moved out of the way | ❌ | ✅ | ❌ | ❌ | On Ruby and Sapphire the bot reads your save's story progress and plans round a person who still blocks a path. |
 | Cross deep snow | N/A | N/A | ❌ | ❌ | |
 | Beat a trainer on the way | ❌ | ❌ | ❌ | ❌ | The bot stops and waits for you to win and press **Resume**. |
@@ -100,6 +101,6 @@ A message in the field stops your character. Where the bot does not close it, th
 | [Each Pokémon's share of the encounters, on the counts window](03-dashboard.md#watch-the-counts) | ✅ | ✅ | ✅ | ✅ | |
 | [Dashboard themes in the game's colours](03-dashboard.md#choose-a-theme) | ✅ | ✅ | ✅ | ✅ | Any theme can be used with any game. |
 | [Discord shiny alert](05-discord.md#how-do-i-read-a-shiny-alert) | ✅ | ✅ | ✅ | ✅ | |
-| [Discord new-move question](05-discord.md#how-do-i-answer-a-new-move-question) | ✅ | ✅ | ✅ | ✅ | Asked only while training. |
+| [Discord new-move question](05-discord.md#how-do-i-answer-a-new-move-question) | ✅ | ✅ | ✅ | ✅ | Asked while training, and on HeartGold and SoulSilver also when a shiny the bot was catching itself faints and your Pokémon gains a level from it. |
 
 Next: [Back to the guide](README.md)

@@ -17,6 +17,7 @@ const PARAM_DISPLAY_NAMES: Record<string, string> = {
   StaticEncounter: 'Static Encounter',
   LeafStones: 'Leaf Stones',
   FireStones: 'Fire Stones',
+  CatchShinies: 'Catch shinies automatically',
 }
 export const getParamLabel = (param: string): string => PARAM_DISPLAY_NAMES[param] ?? param
 
@@ -179,7 +180,7 @@ export function pickupChoice(
  * previously such a parameter rendered an input and was then silently dropped on submit.
  */
 export const LEG_PARAM_KEYS = new Set([
-  'PhaseName', 'TargetType', 'EncounterType', 'xRange', 'yRange', 'TrainType', 'TargetLevel', 'SwitchSlot', 'Pickup'
+  'PhaseName', 'TargetType', 'EncounterType', 'xRange', 'yRange', 'TrainType', 'TargetLevel', 'SwitchSlot', 'Pickup', 'CatchShinies'
 ])
 
 export function buildLegBody(params: Record<string, string>): NewEventLegArguments {
@@ -211,6 +212,9 @@ export function buildLegBody(params: Record<string, string>): NewEventLegArgumen
   // Pickup shows only with a train mode, so a box ticked and then hidden by TrainType None is not sent.
   if (params['TrainType'] !== 'None' && params['Pickup'] !== undefined && params['Pickup'] !== '') {
     leg.pickup = params['Pickup'] === 'true'
+  }
+  if (params['CatchShinies'] !== undefined && params['CatchShinies'] !== '') {
+    leg.catchShinies = params['CatchShinies'] === 'true'
   }
   // Same rule as the flat forms: anything the allowlist does not model goes through under its own
   // name, so a schema with new leg parameters works without another silent-drop bug here.

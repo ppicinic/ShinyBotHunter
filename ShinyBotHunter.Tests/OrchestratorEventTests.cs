@@ -707,6 +707,85 @@ namespace ShinyBotHunter.Tests
             return (bot, state, Resume);
         }
 
+        private static (GameState State, Func<Task> Resume) BotCatch(FakeBot bot, List<string> calls, List<string> sent, Func<Task<bool>>? check = null)
+        {
+            bot.State = new ScriptedReader(FieldFree);
+            GameState state = StateFor(bot, new ShinyTarget(), EventState.Resume);
+            state.TargetPokemon = Caught();
+            state.TargetPokemon.PokemonData.Name = "Pikachu";
+            return (state, () => OrchestratorEvent.ResumeAfterBotCatchAsync(state,
+                tell => check?.Invoke() ?? OrchestratorEvent.CheckForCatchAsync(state, new PokemonStateReader(), new ServiceCollection().BuildServiceProvider(),
+                    _ => { calls.Add("caught"); return Task.CompletedTask; },
+                    _ => { calls.Add("milestone"); return Task.CompletedTask; }, tell, NullLogger.Instance, CancellationToken.None, caughtByBot: true),
+                s => { sent.Add(s); return Task.CompletedTask; }, TimeSpan.FromMilliseconds(50), NullLogger.Instance, CancellationToken.None));
+        }
+
+        private const string NotFoundMessage = "fake.nds: auto-catch caught the shiny Pikachu, but it was not found in the party or the boxes, or they could not be read. It is not saved and not recorded. The hunt is waiting: look for it in the game, then press Resume to check once more. If it is still not found then, the hunt goes on without recording it.";
+
+        [Fact]
+        public async Task BotCatch_Found_SavesRecordsAndCarriesOn()
+        {
+            List<string> calls = [];
+            List<string> sent = [];
+            var (state, resume) = BotCatch(new(Task.CompletedTask, HgssShaped(calls)) { PartyBlocks = [Block(TargetPid, TargetSpecies)] }, calls, sent);
+
+            await resume();
+
+            Assert.Equal(["save", "caught", "milestone"], calls);
+            Assert.Null(state.TargetPokemon);
+            Assert.Equal([EventState.DecideOverworldAction], state.State);
+            Assert.Empty(sent);
+        }
+
+        [Fact]
+        public async Task BotCatch_SaveStops_ParksWithOneMessage_ResumeRecords()
+        {
+            List<string> calls = [];
+            List<string> sent = [];
+            FakeBot bot = new(Task.CompletedTask, HgssShaped(calls, Stop)) { PartyBlocks = [Block(TargetPid, TargetSpecies)] };
+            var (state, resume) = BotCatch(bot, calls, sent);
+
+            await resume();
+
+            Assert.Equal([EventState.Waiting], state.State);
+            Assert.NotNull(state.TargetPokemon);
+            Assert.Contains(Stop, Assert.Single(sent));
+
+            state.SwapState(EventState.Resume);
+            await ResumeAsync(state, calls, NullLogger.Instance);
+
+            Assert.Equal(["save", "save", "caught", "milestone"], calls);
+            Assert.Equal([EventState.DecideOverworldAction], state.State);
+        }
+
+        [Fact]
+        public async Task BotCatch_NotFound_ParksWithOneMessage()
+        {
+            List<string> calls = [];
+            List<string> sent = [];
+            var (state, resume) = BotCatch(new(Task.CompletedTask, HgssShaped(calls)) { PartyBlocks = [Block(1, 1)] }, calls, sent);
+
+            await resume();
+
+            Assert.Empty(calls);
+            Assert.NotNull(state.TargetPokemon);
+            Assert.Equal([EventState.Waiting], state.State);
+            Assert.Equal([NotFoundMessage], sent);
+        }
+
+        [Fact]
+        public async Task BotCatch_PartyUnreadable_ParksWithOneMessage()
+        {
+            List<string> sent = [];
+            var (state, resume) = BotCatch(new(Task.CompletedTask), [], sent, check: () => Task.FromResult(false));
+
+            await resume();
+
+            Assert.NotNull(state.TargetPokemon);
+            Assert.Equal([EventState.Waiting], state.State);
+            Assert.Equal([NotFoundMessage], sent);
+        }
+
         [Fact]
         public async Task Resume_NotAfterATrainerStop_ReadsNoGameState()
         {

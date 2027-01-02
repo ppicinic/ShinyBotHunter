@@ -11,7 +11,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         TrainType TrainType,
         int? TargetLevel,
         int? SwitchSlot,
-        bool Pickup = false);
+        bool Pickup = false,
+        bool CatchShinies = false);
 
     // Every leg ends by walking back to the start tile, so the next leg starts from the same position:
     // RunEncounterEvent anchors its run corridor wherever the trainer stands when the leg begins.
@@ -98,6 +99,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             state.Milestone = leg.PhaseName;
             state.TrainType = leg.TrainType;
             state.Pickup = leg.Pickup;
+            state.CatchShinies = leg.CatchShinies;
             state.TargetLevel = leg.TrainType != TrainType.None ? leg.TargetLevel : null;
             state.SwitchSlot = leg.SwitchSlot;
             state.TrainingComplete = false;

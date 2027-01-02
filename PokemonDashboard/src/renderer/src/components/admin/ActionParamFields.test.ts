@@ -127,6 +127,33 @@ describe('launchFill', () => {
   })
 })
 
+describe('the auto-catch box', () => {
+  const form: EventArgumentOptions = { name: 'Wild Encounter', optionalParameters: ['TrainType', 'CatchShinies'] }
+  const draw = (schema: EventArgumentOptions, CatchShinies: string): string => renderToStaticMarkup(createElement(ActionParamFields, {
+    schema, params: { TrainType: 'None', CatchShinies }, onChange: () => undefined, availablePhases: [], party: undefined, partyLoading: false
+  }))
+
+  it('is drawn unticked with its label', () => {
+    const html = draw(form, '')
+
+    expect(html).toContain('data-testid="param-CatchShinies"')
+    expect(html).toContain('Catch shinies automatically')
+    expect(html).toContain('type="checkbox"')
+    expect(html).not.toContain('checked=""')
+  })
+
+  it('a ticked value draws it ticked', () => {
+    expect(draw(form, 'true')).toContain('checked=""')
+  })
+
+  it('a schema whose disabledChoices names it draws no box', () => {
+    const html = draw({ ...form, disabledChoices: { CatchShinies: { true: 'Ruby and Sapphire have no auto-catch.' } } }, '')
+
+    expect(html).not.toContain('param-CatchShinies')
+    expect(html).toContain('data-testid="param-TrainType"')
+  })
+})
+
 describe('listedChoices', () => {
   it('labels a disabled choice "<choice> - <reason>" and disables it; a choice with no reason is plain', () => {
     const schema: EventArgumentOptions = {
