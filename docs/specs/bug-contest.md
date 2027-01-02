@@ -107,6 +107,10 @@ Made by the orchestrator where the requirements did not say, 2027-01-02.
 - **The script context (FR-9) is already read.** `HgssFieldSystemStateReader.FieldScript` has taken the native from the innermost live context since October 2026 (#153, for the nurse); the spike read `HgssFieldScript` only. What does stop the loop at the guard is its rule of one Yes: after the first it answers every later menu with B, which is No to "go with the lead alone". The loop gains a way to answer Yes at each menu, used by this hunt alone; the other script hunts keep their behaviour and stay in the regression QA, as the owner asked.
 - **The action has no field to fill in.** The milestone follows from the weekday: the saved milestone made from that contest day's location. When it has not been made yet, Start is refused with one sentence naming it and where to make it (Milestone Editor, New from game data). Started on its own only today's is needed; as a plan step, each of the rule's weekdays.
 - **Any shiny is caught**, wanted by the milestone or not, since nothing can be kept for later inside a contest (G2). A milestone that is complete ends the hunt, or the step, as for other hunts, and that is looked at only between contests (FR-15).
+- **Two saved milestones at one contest day's location** refuse Start with one sentence naming both: the hunt does not choose between them.
+- **The generator keeps dropping map 487's own table.** Its ordinary land table is not the contest; the three contest milestones are added beside it (FR-4's "stops dropping").
+- **The version-exclusives preset leaves the contest out**, so no other milestone's seeded amount changes. The contest holds the Caterpie and Weedle lines in both versions; counting it would take them out of that preset. For the owner to correct.
+- **Inside means the free field on map 487** with the contest and its flag set: the map id and the contest both read true about 3 s before the warp ends (research, 2027-01-02).
 - **A plan's default cannot be the contest**, since a default names no weekday (FR-2).
 
 ## Out of scope

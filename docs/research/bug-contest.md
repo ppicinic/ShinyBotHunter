@@ -118,6 +118,8 @@ The script reads are the bot's own (`HgssPointerService`): the task function at 
 
 **One read the bot does not make today.** The guard's script calls the contest's script with `CallStd`, which runs it in a second script context: the count of contexts at environment `+0x09` reads 2, context 0 waits in `ScrNative_WaitStd` (`0x02040BCD`), and the natives the bot presses at are in context `count - 1`. `HgssFieldScript.PressThroughScriptAsync` reads context 0 and by its own rule does not press in `WaitStd`, so as built it would stand at the guard's first message. The spike's probe stood there for 120 s before it read the second context. In the time-up, Retire and judging scripts the count is 1 (2 for one message in judging, the prize's `std_give_item_verbose`).
 
+**Corrected 2027-01-02:** the bot does make this read. `HgssFieldSystemStateReader.FieldScript` has taken the native from the innermost live context since October 2026 (#153); this spike read `HgssFieldScript` only. What stops the loop at the guard is that it says Yes once and answers every later menu with B.
+
 ## The presses, each with the value that proves it
 
 Every press was sent as `H.<button>.4` or `S.<x>.<y>.5` and confirmed by the value in its row before the next one. Times are from the press to the read that confirmed it and include the probe's wait for the macro to end (about 0.5 s of each); they are not a sweep.
@@ -339,6 +341,20 @@ Made for task [#1585](https://github.com/ppicinic/ShinyBotHunter/issues/1585) on
 - **An A at the Pokédex page can be lost.** On launch 11 `H.A.4` sent 0.6 s after the getter read 13 was not taken: it still read 13 twenty seconds later, when the run ended. Launch 5's, 0.5 s after, were taken. So the press is sent again while the state is 13; the first moment the page takes input was not swept.
 - "Use next Pokémon" at the faint question opened the list (its state 1) 1.2 s after the touch. That touch was sent 1.5 s and more after script file 231 appeared; when the question first takes input was not swept. Script 231 runs on for about 4 s after the new Pokémon is in the battle struct.
 - Not seen: the terrain and the time value in a cave, the time value after midnight.
+
+## Checks before the contest build (2027-01-02)
+
+Made for epic [#1621](https://github.com/ppicinic/ShinyBotHunter/issues/1621), on a grant from the Emulator gate. Rig: this spike's scripts in `qa-runs/20270102-bug-contest-probe/` of the worktree `D:\Code\ShinyBotHunter-bug-contest`. Launch 12: HeartGold, `hg-bug-gate35-fs.SaveRAM`, the clock at Saturday 2027-01-02 10:00. The save stands at (25, 4); one step Up and a turn Left reach the guard's tile.
+
+| Run | Times | Result |
+|---|---|---|
+| Enter on a Saturday, every press gated | 3 | 18 presses each, 30.1, 31.7 and 30.1 s; the contest's weekday 6, table 0, 20 balls |
+| The walk from (40, 86) to (50, 60) | 1 | 7.1 s, by way of (48, 76) |
+| A soft reset inside the contest, on the field | 1 | the field after 16.7 s at (25, 4), no contest, flags `0x996` and `0xAA7` 0; the guard took the next entry |
+| Time up (the minutes set to 19 in RAM, a rig cheat) | 1 | script 10400 with one context at `0x021EF349` 25 s later; its first message stood unchanged for 8 s with nothing pressed |
+| A soft reset at that message | 1 | as the first reset; the guard took the next entry |
+
+- **The map id changes before the warp ends.** The reads give map 487 with the gatehouse's tile (25, 2), then (0, -1), for about 3 s, with the contest and flag `0x996` already set. Being inside is the free field on map 487, not the contest existing.
 
 ## The parked battle
 
