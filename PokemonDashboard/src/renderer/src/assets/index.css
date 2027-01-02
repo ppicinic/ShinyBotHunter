@@ -100,7 +100,7 @@ body {
 .card-header .bg-card-header { background-color: rgb(var(--header-pill, var(--card-header))); }
 .card-header .status-dot.disconnected { box-shadow: var(--header-dot-ring, none); }
 /* --ink too, so the buttons' hover:text-white keeps the title colour. */
-.card-header button { --ink: var(--header-title); opacity: 0.8; }
+.card-header button { --ink: var(--header-title); opacity: 0.8; text-shadow: inherit; }
 .card-header button:hover { opacity: 1; }
 
 .card-body {
