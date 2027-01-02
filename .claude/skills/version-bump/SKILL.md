@@ -18,6 +18,7 @@ The bump, the merge, the tag, the build and the GitHub release are one run. The 
 
 - the new version;
 - migration needed, yes or no, and the evidence;
+- the supported games page: up to date, or what changes in it;
 - the row for the versions table;
 - the release title and notes.
 
@@ -49,7 +50,7 @@ If one is missing, tell the user and ask whether to fix it or to bump without a 
 
 ## 2. Is a database migration needed?
 
-Do all three checks. None of them connects to or changes a database; never run `dotnet ef database update` or `migrate.exe` as part of a bump.
+Do all four checks. None of them connects to or changes a database; never run `dotnet ef database update` or `migrate.exe` as part of a bump.
 
 **Check A: a new migration ships.**
 
@@ -85,11 +86,17 @@ A change to a raw SQL query in a DAO (text inside `SqlQuery` or `ExecuteSql`) is
 
 `git diff --name-status <last tag> origin/main` over those paths finds them; read what changed, do not judge from the file names alone.
 
-Tell the user the result before editing anything: **migration needed, yes or no**, the evidence for it (the file, or the empty diff), and the list from check C.
+**Check D: is the supported games page still true?** `docs/guide/10-supported-games.md` shows on one screen which games, revisions, hunts and features the bot has. Its first line, the `Derived from` comment, names the files its tables come from.
+
+- Read `git log --oneline <last tag>..origin/main` and the merged PR titles for anything that changes a cell or a note: a hunt or feature that now works on a game, a new game or revision, a new HM or message the bot handles, a new dashboard or Discord feature, and a "not tested" or "not run" note that a QA run has since made false.
+- `git diff --name-status <last tag> origin/main` over the files in that `Derived from` comment finds the code side; read what changed, do not judge from the file names alone.
+- Check each such change against the page. If the page is behind, fix it in the bump (step 3) and keep its `Derived from` comment true. Write only what the code or a recorded QA run shows.
+
+Tell the user the result before editing anything: **migration needed, yes or no**, the evidence for it (the file, or the empty diff), the list from check C, and from check D either "the supported games page is up to date" or the cells and notes that will change.
 
 ## 3. Make the change
 
-Branch `chore/v<version>` from `origin/main`. Three files change, as in every earlier bump (see `git show --stat v0.1.5`):
+Branch `chore/v<version>` from `origin/main`. Three files change, as in every earlier bump (see `git show --stat v0.1.5`), and `docs/guide/10-supported-games.md` as a fourth when check D found it behind:
 
 1. `PokemonDashboard/package.json`: `"version"`.
 2. `PokemonDashboard/package-lock.json`: the same version in the two places near the top (the root and `packages[""]`). Edit those two lines only, or run `npm version <version> --no-git-tag-version` in `PokemonDashboard`, which changes both files and makes no commit or tag. Do not run `npm install`; it rewrites the lock file.
