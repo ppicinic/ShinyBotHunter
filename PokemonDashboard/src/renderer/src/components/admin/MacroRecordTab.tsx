@@ -198,7 +198,7 @@ export function MacroRecordTab(): JSX.Element {
           <button
             onClick={() => void stop()}
             disabled={busy}
-            className="px-3 py-2 bg-slate-600 hover:bg-slate-500 disabled:opacity-50 text-white text-sm rounded transition-colors font-medium"
+            className="px-3 py-2 bg-slate-600 hover:bg-slate-700 disabled:opacity-50 text-white text-sm rounded transition-colors font-medium"
           >
             ■ Stop
           </button>
