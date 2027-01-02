@@ -113,6 +113,10 @@ Made by the orchestrator where the requirements did not say, 2027-01-02.
 - **Half the PP (FR-6) is half the move's maximum**, PP Ups included, as the summary screen shows it.
 - **The contest's table in RAM is not read.** The milestone rows come from the game's file, and a save with the National Dex is refused, so it always holds the one table.
 - **A reset is never sent over a shiny that is not saved.** While the hunt holds a target, or stopped in a battle, a script or any screen but the free field of the park, neither the hunt nor Resume resets. The contest's own caught bit is no protection: it turns 1 only after the "Caught!" screen is left.
+- **The one reset sent at a script** is at the contest's own ends: scripts 10400 (time up), 10401 (out of balls) and 10407 (judging), with no target held and the contest read with its caught bit clear.
+- **The hunt does not count the Sport Balls** (FR-12): the game ends the battle itself when the last one fails, and that is what the hunt reads.
+- **A lost shiny is proven before the reset** (FR-14): the field or one of those scripts first, then the contest's caught bit clear. Where it cannot be proven, such as a battle still waiting at a level-up box, the hunt parks with its one message.
+- **Time up is noticed 10 to 15 s late**, when the seek gives up finding a battle. Seeing it at once would change the seek every wild hunt uses.
 - **The heal trip goes to Goldenrod by a path the hunt gives.** Left to itself the navigator takes Ecruteak's Pokémon Center when the party can use Cut.
 - **A contest already done today** (flag `0xAA7` set on the save) refuses a Start on its own with one sentence, since a reset would not give the day back; in a plan the step counts as done for that day.
 - **A contest day that ends** after a reset completes the hunt with a log line and no Discord message.
