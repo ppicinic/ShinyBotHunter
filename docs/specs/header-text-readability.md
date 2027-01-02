@@ -1,6 +1,6 @@
 # Spec: readable header text on every dashboard theme
 
-Status: Approved for build by the owner on 2027-01-01 ("Go ahead"). The owner asked for it the same day ("some of the dashboard themes the game name or milestone name isn't very visible. we should consider improving the font readability of all themes").
+Status: Built (#1620); `dashboard-themes` has not run on it yet. Approved for build by the owner on 2027-01-01 ("Go ahead"). The owner asked for it the same day ("some of the dashboard themes the game name or milestone name isn't very visible. we should consider improving the font readability of all themes").
 Last updated: 2027-01-01
 Owner: Phil
 Related: [Livelier dashboard](dashboard-alive.md) (FR-11, the themes; FR-14, the 4.5:1 contrast rule), [DPPt themes](dppt-themes.md) (the four light headers, which already draw header text in the title colour), [the dashboard guide page](../guide/03-dashboard.md).
@@ -46,12 +46,40 @@ The game name fails on seven themes and the label on six. The milestone name pas
 
 - One rule for all themes replaces the four-theme rule the DPPt themes added: inside `.card-header`, the two greys the header text uses resolve to the title colour. Midnight gets a title colour of its own (its current label grey), so the rule has a value on every theme.
 - The shadow, the bolder title, the light-header number colour and the dot's ring are theme values read by that one rule, set only on the themes FR-3 and FR-4 name. They are new custom properties; nothing else reads them.
-- The connection pill in the Admin header keeps a readable label on every theme, as it does on the four light themes today.
+- The connection pill in the Admin header keeps a readable label on every theme, as it does on the four light themes today. Its ground is a fifth property, `--header-pill`, set on the five light headers: their dark title is unreadable on the theme's own `--card-header`, and redefining `--card-header` inside the one rule in terms of itself would be a cycle.
+
+### As built (2027-01-01)
+
+The properties are `--header-shadow`, `--header-weight`, `--header-number`, `--header-pill` and `--header-dot-ring`. The orchestrator's readings of the requirements, each to be seen by the owner in the screenshots:
+
+- **Shiny count and number on the Ruby and Sapphire, Ruby, and Sapphire themes.** Gold there is about 3.3:1 and the main text colour about 4.3:1, so FR-2 wins over FR-1 and FR-4: both are white. The ✨ stays.
+- **Icons.** They rest at opacity 0.8 and are held to 3:1 at rest, the WCAG limit for icons, not 4.5:1.
+- **The connection pill's URL** takes the title colour too. It used a third, darker grey.
+
+Lowest contrast over every colour of the header, read from the built CSS on a static page in a headless browser with the scenario's own `headerRows`, without the shadow:
+
+| Theme | Milestone name, game name, labels | Number | Shiny count | Icon at rest | Pill label and URL |
+|---|---|---|---|---|---|
+| Midnight | 6.20 | 15.89 | 11.33 | 4.49 | 6.20 |
+| HGSS Gold and Silver | 5.52 | 5.52 | 5.52 | 4.15 | 16.71 |
+| HGSS Dusk | 12.27 | 15.54 | 12.51 | 8.21 | 12.27 |
+| Ruby and Sapphire | 4.61 | 4.61 | 4.61 | 3.25 | 9.85 |
+| Ruby | 4.63 | 4.63 | 4.63 | 3.24 | 10.82 |
+| Sapphire | 4.61 | 4.61 | 4.61 | 3.47 | 12.66 |
+| Diamond and Pearl | 5.17 | 5.17 | 5.17 | 3.95 | 16.70 |
+| Diamond | 5.00 | 5.00 | 5.00 | 3.80 | 16.43 |
+| Pearl | 5.31 | 5.31 | 5.31 | 4.02 | 16.74 |
+| Platinum | 5.53 | 5.53 | 5.53 | 4.06 | 15.70 |
+| Distortion World | 12.70 | 16.13 | 12.94 | 8.44 | 12.70 |
+| Christmas Pine | 8.23 | 8.89 | 6.59 | 5.75 | 8.23 |
+| Christmas Night | 7.34 | 8.33 | 6.26 | 5.30 | 10.19 |
 
 ## What changes for the owner
 
 - Midnight's game name gets brighter, so Midnight is no longer pixel-identical to today. `dashboard-themes` compares Midnight with `main`: for this feature its comparison covers the windows below the header only (FR-6).
 - On the themes where the icons changed colour on hover, they now change strength instead.
+- On the Ruby and Sapphire, Ruby, and Sapphire themes the encounter number and the shiny count are white; the count was gold.
+- The address in the Admin connection pill is brighter on Midnight and readable on every theme.
 
 ## Card text (added 2027-01-01)
 

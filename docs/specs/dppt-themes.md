@@ -52,6 +52,8 @@ FR-2 has one exception: a rule for the four light headers (Diamond and Pearl, Di
 
 Calculated from `themes.css`. `dashboard-themes` passed on the feature branch on 2027-01-01 (run `20270102-003839-dashboard-themes`): Midnight byte-equal to the base, a screenshot of the Recent, Admin and milestone windows per theme, and the animation levels. Its `contrast.md` reads `--card-header` from the root, so its "title on card-header" row will show about 1.6 on the four light themes. No text is drawn with that pair: the gradient covers the header, and the pill has its own pale ground.
 
+Dated note, 2027-01-01: [header-text-readability](header-text-readability.md) replaced the rule for the four light headers with one rule for all themes. In these four headers the milestone name is bolder and the close and refresh icons change strength on hover; the other header colours are as above. `contrast.md` no longer has the "title on card-header" row: it is read from the colours drawn inside the header.
+
 ## Files
 
 `PokemonDashboard/src/renderer/src/assets/themes.css`, `utils/theme.ts`, `utils/theme.test.ts`; `ShinyBotHunter/Dashboard/AdminService.cs` (its own theme list: an id not in it is loaded as Midnight after a restart) and `ShinyBotHunter.Tests/AdminServiceTests.cs`; `ShinyBotHunter.Qa/dashboard/dashboard-themes.spec.ts`; `docs/guide/03-dashboard.md`; `docs/specs/dashboard-alive.md` (FR-11's count and list, by a dated note, not a rewrite); `docs/specs/qa-automation.md` if the `dashboard-themes` row names the themes. One task.
