@@ -110,6 +110,8 @@ Made by the orchestrator where the requirements did not say, 2027-01-02.
 - **Two saved milestones at one contest day's location** refuse Start with one sentence naming both: the hunt does not choose between them.
 - **The generator keeps dropping map 487's own table.** Its ordinary land table is not the contest; the three contest milestones are added beside it (FR-4's "stops dropping").
 - **The version-exclusives preset leaves the contest out**, so no other milestone's seeded amount changes. The contest holds the Caterpie and Weedle lines in both versions; counting it would take them out of that preset. For the owner to correct.
+- **Half the PP (FR-6) is half the move's maximum**, PP Ups included, as the summary screen shows it.
+- **The contest's table in RAM is not read.** The milestone rows come from the game's file, and a save with the National Dex is refused, so it always holds the one table.
 - **Inside means the free field on map 487** with the contest and its flag set: the map id and the contest both read true about 3 s before the warp ends (research, 2027-01-02).
 - **A plan's default cannot be the contest**, since a default names no weekday (FR-2).
 
