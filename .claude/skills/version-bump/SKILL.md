@@ -139,7 +139,7 @@ Then show the user the summary named under "One go-ahead" and wait for their yes
 
 1. Run `powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\ci-local.ps1`. It is the project's definition of "CI passes"; there is no CI on GitHub. All steps must pass.
 2. Commit as `Version <version>` (with the attribution line the session provides), push, and open a PR with `--base main`. The repository's default branch is not `main`, so always pass `--base main`.
-3. The PR body says: the version, migration needed yes or no and the evidence, the check C list, the files changed, and the `ci-local` result. Write it to a file and pass `--body-file`.
+3. The PR body says: the version, migration needed yes or no and the evidence, the check C list, the supported games page (up to date, or what changed in it), the files changed, and the `ci-local` result. Write it to a file and pass `--body-file`.
 4. Merge it with a merge commit (`gh pr merge <n> --merge`), then confirm its state is `MERGED`.
 
 ## 5. Tag
@@ -184,4 +184,4 @@ Then `gh release view v<version>` and check both assets are listed and the relea
 
 ## Finish
 
-Report: the old and new version; migration needed, yes or no, and why; anything from check C; the PR and that it is merged; the tag; the release's URL and its two files. If the run stopped early, say plainly which of these were not done.
+Report: the old and new version; migration needed, yes or no, and why; anything from check C; the supported games page, up to date or what changed in it; the PR and that it is merged; the tag; the release's URL and its two files. If the run stopped early, say plainly which of these were not done.
