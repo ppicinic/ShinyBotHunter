@@ -11,7 +11,7 @@ const repoDir = path.resolve(__dirname, '..', '..')
 const baseRef = process.env.THEMES_BASE_REF ?? 'origin/main'
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
 const runDir = path.join(__dirname, 'qa-runs', `${stamp}-dashboard-themes`)
-const THEMES = ['hgss-drift', 'hgss-dusk', 'rs-drift', 'ruby', 'sapphire', 'christmas', 'christmas-night']
+const THEMES = ['hgss-drift', 'hgss-dusk', 'rs-drift', 'ruby', 'sapphire', 'dp-drift', 'diamond', 'pearl', 'platinum', 'distortion', 'christmas', 'christmas-night']
 const WINDOWS = ['recent', 'admin', 'milestone'] as const
 const SIZES: Record<string, [number, number]> = { admin: [820, 860], recent: [480, 700], phase: [640, 700] }
 const GAME = 'HGSS'
@@ -218,7 +218,7 @@ async function looks(page: Page, kinds: Kind[]): Promise<Partial<Record<Kind, Lo
 
 // --- the check -----------------------------------------------------------------------------------
 
-test('dashboard themes: Midnight matches the base, seven themes, contrast, animation levels, reduced motion', async () => {
+test('dashboard themes: Midnight matches the base, every theme, contrast, animation levels, reduced motion', async () => {
   fs.mkdirSync(path.join(runDir, 'no-sprites'), { recursive: true })
   const server = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json')
