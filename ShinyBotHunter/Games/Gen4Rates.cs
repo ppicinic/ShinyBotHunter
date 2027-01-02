@@ -12,10 +12,10 @@ namespace ShinyBotHunter.Games
             Milestone milestone, SlotCondition condition, int? repelLevel, byte leadAbility, int leadLevel, bool leadIsEgg)
         {
             Slot[] slots = Applicable(milestone, condition);
-            // An egg lead reads as NUM_ABILITIES, which no ability rule matches (encounter_check.c:1380-1381).
-            Ability ability = leadIsEgg ? Ability.None : (Ability)leadAbility;
-            // Only the land and surf check sets the Repel flag (encounter_check.c:239-242); others clear it (:1384).
-            int? repel = milestone.Modality is Modality.Land or Modality.Surf ? repelLevel : null;
+            // An egg lead reads as NUM_ABILITIES, which no ability rule matches (encounter_check.c:1380-1381); the contest looks at none (:977).
+            Ability ability = leadIsEgg || milestone.Modality == Modality.BugContest ? Ability.None : (Ability)leadAbility;
+            // Only the land and surf check, the contest's too, sets the Repel flag (encounter_check.c:239-242); others clear it (:1384).
+            int? repel = milestone.Modality is Modality.Land or Modality.Surf or Modality.BugContest ? repelLevel : null;
 
             double[] picks = Picks(slots, ability);
             var masses = slots.Select(s => s.Species).Distinct().ToDictionary(s => s, _ => 0.0);
@@ -34,7 +34,7 @@ namespace ShinyBotHunter.Games
         private static Slot[] Applicable(Milestone milestone, SlotCondition condition) => (milestone.Modality switch
         {
             Modality.Land or Modality.Headbutt => milestone.Slots.Where(s => s.Condition == condition),
-            Modality.Surf or Modality.RockSmash => milestone.Slots.Where(s => s.Condition == SlotCondition.None),
+            Modality.Surf or Modality.RockSmash or Modality.BugContest => milestone.Slots.Where(s => s.Condition == SlotCondition.None),
             // At night the night-fishing species takes its index (encounter_check.c:140-150).
             Modality.OldRod or Modality.GoodRod or Modality.SuperRod => milestone.Slots
                 .Where(s => s.Condition == SlotCondition.None)

@@ -77,6 +77,7 @@ namespace ShinyBotHunter.Milestones
             Modality.SuperRod => "Super Rod",
             Modality.RockSmash => "Rock Smash",
             Modality.Headbutt => "Headbutt",
+            Modality.BugContest => $"Bug-Catching Contest ({milestone.Day})",
             _ => throw new ArgumentOutOfRangeException(nameof(milestone), milestone.Modality, null)
         };
 

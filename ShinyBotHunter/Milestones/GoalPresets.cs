@@ -149,6 +149,6 @@ namespace ShinyBotHunter.Milestones
                 .Select(e => (int)e.Species).Where(s => s != Shedinja)];
 
         private static IEnumerable<int> SlotSpecies(IReadOnlyList<Milestone> milestones)
-            => milestones.SelectMany(m => m.Slots).Select(s => s.Species).Distinct();
+            => milestones.Where(m => m.Modality != Modality.BugContest).SelectMany(m => m.Slots).Select(s => s.Species).Distinct();
     }
 }
