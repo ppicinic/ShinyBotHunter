@@ -116,6 +116,8 @@ Made by the orchestrator where the requirements did not say, 2027-01-02.
 - **The one reset sent at a script** is at the contest's own ends: scripts 10400 (time up), 10401 (out of balls) and 10407 (judging), with no target held and the contest read with its caught bit clear.
 - **The hunt does not count the Sport Balls** (FR-12): the game ends the battle itself when the last one fails, and that is what the hunt reads.
 - **A lost shiny is proven before the reset** (FR-14): the field or one of those scripts first, then the contest's caught bit clear. Where it cannot be proven, such as a battle still waiting at a level-up box, the hunt parks with its one message.
+- **In a plan, "done for the day" is the game's own flag** (`0xAA7`), set by judging. Without a catch the hunt always resets and never relies on the game clearing it; after a catch the next contest day does (this replaces that line under "Out of scope" for the plan).
+- **A rule with several contest days counts as one milestone for each of them** when a plan is set to end once every shiny step is complete.
 - **Time up is noticed 10 to 15 s late**, when the seek gives up finding a battle. Seeing it at once would change the seek every wild hunt uses.
 - **The heal trip goes to Goldenrod by a path the hunt gives.** Left to itself the navigator takes Ecruteak's Pokémon Center when the party can use Cut.
 - **A contest already done today** (flag `0xAA7` set on the save) refuses a Start on its own with one sentence, since a reset would not give the day back; in a plan the step counts as done for that day.
