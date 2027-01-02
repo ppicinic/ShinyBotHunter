@@ -364,6 +364,13 @@ Launch 13: SoulSilver (`IPGE`, as launch 8), a copy of `hgss/qa-ss-phone-stones.
 | One battle fled, then a soft reset on the field | 1 | menu 13.7 s, field 5.7 s after the first touch; the reset 17.1 s |
 | A catch (the wild Pokémon's HP set to 1 and asleep in RAM, a rig cheat) | 1 | the first ball; the Pokédex page; "Caught!" |
 
+Launches 14 and 15: HeartGold, `hg-bug-gate35-fs.SaveRAM`, flag `0xAA7` (done today) set in RAM at the guard (a rig cheat; judging sets it in play) and then saved in-game.
+
+| Run | Times | Result |
+|---|---|---|
+| The flag over midnight, standing on the field from Tuesday 23:58 | 1 | 1 until the clock read Wednesday 00:00:00, then 0 in the same read |
+| The save with the flag set, made on Tuesday, loaded on Thursday 10:00 | 1 | 0 at the first read on the field; the guard took the entry, weekday 4 |
+
 - **SoulSilver uses the same addresses** for the contest, its flags, the script reads, the battle and the "Caught!" screen (init `0x021E5901`, work value 2, unchanged for 3 s; 3 at 0.2 s after the A; the field at 1.5 s).
 - **The contest's caught bit is set only once the "Caught!" screen is left**: 0 on the screen, 1 on the field after it.
 - **The save's National Dex byte** is at save data `+0x15FF` (`Pokedex.nationalDex`, the game's code): 0 on both games' saves here, neither of which has it. A save with it was not read in RAM.
