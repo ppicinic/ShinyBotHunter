@@ -86,12 +86,22 @@ body {
   background-position: var(--header-pos, 0% 0%);
   border-bottom: 1px solid rgb(var(--card-border));
   min-height: 40px;
+  /* All header text follows the title colour; the theme greys are chosen for the card body. */
+  --n-400: var(--header-title); --n-500: var(--header-title); --n-600: var(--header-title);
+  text-shadow: var(--header-shadow, none);
 }
 
 .card-header-title {
-  @apply text-sm font-semibold uppercase tracking-wider;
-  color: rgb(var(--header-title, var(--n-400)));
+  @apply text-sm uppercase tracking-wider;
+  font-weight: var(--header-weight, 600);
+  color: rgb(var(--header-title));
 }
+.card-header .text-white { color: rgb(var(--header-number, var(--ink))); }
+.card-header .bg-card-header { background-color: rgb(var(--header-pill, var(--card-header))); }
+.card-header .status-dot.disconnected { box-shadow: var(--header-dot-ring, none); }
+/* --ink too, so the buttons' hover:text-white keeps the title colour. */
+.card-header button { --ink: var(--header-title); opacity: 0.8; text-shadow: inherit; }
+.card-header button:hover { opacity: 1; }
 
 .card-body {
   @apply flex-1 overflow-auto p-3;
@@ -103,6 +113,10 @@ body {
 .shiny-glow {
   color: #FFD700;
   text-shadow: 0 0 8px rgba(255, 215, 0, 0.6);
+}
+.card-header .shiny-glow {
+  color: rgb(var(--header-number, 255 215 0));
+  text-shadow: var(--header-shadow, 0 0 8px rgba(255, 215, 0, 0.6));
 }
 
 .shiny-row {

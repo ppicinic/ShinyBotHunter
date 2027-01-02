@@ -61,6 +61,7 @@ const rows: [string, number, string, boolean, boolean, number, number, number][]
 ]
 const counts = Object.fromEntries(rows.map(([, id, form, pinned, , , enc, caught]) =>
   [pinned ? form : `#${id}`, { encounters: enc, shinyEncounters: caught, shiniesCaught: caught }]))
+counts['meganium;f'].shinyEncounters = 1
 const rowCounts = Object.fromEntries(rows.map(([, id, form, pinned, , , , caught]) =>
   [pinned ? form : `#${id}`, { count: caught, caught, fromLater: 0, fromEarlier: 0 }]))
 const all = { encounters: rows.reduce((a, r) => a + r[6], 0), shinyEncounters: 4, shiniesCaught: 4 }
@@ -120,7 +121,7 @@ async function launch(dashboard: string, name: string, video: boolean): Promise<
 
 type Rgb = [number, number, number]
 const triplet = (s: string): Rgb => s.trim().split(/\s+/).map(Number) as Rgb
-const hex = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb
+const rgb = (s: string): Rgb => s.match(/[\d.]+/g)!.slice(0, 3).map(Number) as Rgb
 const luminance = (c: Rgb): number => {
   const [r, g, b] = c.map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 })
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
@@ -129,6 +130,7 @@ const ratio = (a: Rgb, b: Rgb): number => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
 }
+const over = (fg: Rgb, alpha: number, bg: Rgb): Rgb => fg.map((v, i) => Math.round(v * alpha + bg[i] * (1 - alpha))) as Rgb
 const show = (c: Rgb): string => c.join(' ')
 /** Splits at commas outside parentheses. */
 const layers = (s: string): string[] => {
@@ -143,28 +145,116 @@ const layers = (s: string): string[] => {
   return out.map((l) => l.trim())
 }
 
-async function contrastRows(page: Page, theme: string): Promise<string[]> {
+const tableRow = (theme: string, pair: string, fg: Rgb, bg: Rgb, limit = ''): string =>
+  `| ${theme} | ${pair} | ${show(fg)} | ${show(bg)} | ${ratio(fg, bg).toFixed(2)} | ${limit} |`
+
+const check = (low: string[], theme: string, pair: string, fg: Rgb, bg: Rgb, limit?: number): string => {
+  const line = tableRow(theme, pair, fg, bg, limit === undefined ? '' : `at least ${limit}`)
+  if (limit !== undefined && !(ratio(fg, bg) >= limit)) low.push(line)
+  return line
+}
+
+async function accentRows(page: Page, theme: string): Promise<string[]> {
   const vars = await page.evaluate(() => {
     const s = getComputedStyle(document.documentElement)
-    return Object.fromEntries(['--ink', '--accent-500', '--accent-600', '--accent-700', '--header-title', '--n-400', '--card-header', '--header-fill', '--header-size']
-      .map((v) => [v, s.getPropertyValue(v).trim()]))
+    return Object.fromEntries(['--ink', '--accent-500', '--accent-600', '--accent-700'].map((v) => [v, s.getPropertyValue(v).trim()]))
   })
-  const ink = triplet(vars['--ink'])
-  const title = triplet(vars['--header-title'] || vars['--n-400'])
-  const out: string[] = []
-  const row = (pair: string, fg: Rgb, bg: Rgb, note = ''): void => {
-    out.push(`| ${theme} | ${pair} | ${show(fg)} | ${show(bg)} | ${ratio(fg, bg).toFixed(2)} | ${note} |`)
-  }
-  for (const shade of ['500', '600', '700']) row(`ink on accent-${shade}`, ink, triplet(vars[`--accent-${shade}`]))
-  row('title on card-header', title, triplet(vars['--card-header']))
-  const sizes = layers(vars['--header-size'])
-  layers(vars['--header-fill']).forEach((layer, i) => {
-    const underline = /\s[1-4]px$/.test(sizes[i] ?? '') ? 'underline layer, under no text' : ''
-    for (const token of layer.match(/#[0-9a-f]{6}|rgb\([^)]*\)/gi) ?? []) {
-      const bg = token.startsWith('#') ? hex(token) : (token.slice(4, -1).split(/[\s,/]+/).slice(0, 3).map(Number) as Rgb)
-      row(`title on header stop ${token}`, title, bg, underline)
+  return ['500', '600', '700'].map((shade) => tableRow(theme, `ink on accent-${shade}`, triplet(vars['--ink']), triplet(vars[`--accent-${shade}`])))
+}
+
+async function headerRows(pages: Record<string, Page>, theme: string, low: string[]): Promise<string[]> {
+  const header = await pages.milestone.evaluate(() => {
+    const style = (e: Element | null): CSSStyleDeclaration => getComputedStyle(e!)
+    const title = document.querySelector('.card-header-title')!
+    const count = document.querySelector('[data-testid="phase-encounter-count"]')!
+    const close = style(document.querySelector('.card-header button'))
+    const ground = style(document.querySelector('.card-header'))
+    return {
+      text: {
+        title: style(title).color,
+        'game name': style(title.previousElementSibling).color,
+        label: style(count.parentElement).color,
+        'encounter number': style(count).color,
+        'shiny count': style(document.querySelector('.card-header .shiny-glow')).color
+      },
+      close: { color: close.color, opacity: Number(close.opacity) },
+      ground: { image: ground.backgroundImage, size: ground.backgroundSize, color: ground.backgroundColor }
     }
   })
+  const pill = await pages.admin.evaluate(() => {
+    const ground = document.querySelector('.card-header .bg-card-header')!
+    return { ground: getComputedStyle(ground).backgroundColor, text: Array.from(ground.querySelectorAll('span:not(.status-dot)'), (e) => getComputedStyle(e).color) }
+  })
+  expect(pill.text, `${theme}: the connection pill's label and URL`).toHaveLength(2)
+
+  const sizes = layers(header.ground.size)
+  const stops = layers(header.ground.image)
+    .filter((_, i) => !/\s[1-4]px$/.test(sizes[i] ?? ''))
+    .flatMap((layer) => layer.match(/rgba?\([^)]*\)/g) ?? [])
+  if (!/^rgba\(.*, 0\)$/.test(header.ground.color)) stops.push(header.ground.color)
+  const grounds = [...new Set(stops)].map(rgb)
+  expect(grounds.length, `${theme}: header colours read from "${header.ground.image}" and "${header.ground.color}"`).toBeGreaterThan(0)
+
+  const out: string[] = []
+  for (const bg of grounds) {
+    for (const [pair, color] of Object.entries(header.text)) out.push(check(low, theme, `${pair} on header`, rgb(color), bg, 4.5))
+    out.push(check(low, theme, 'close icon at rest on header', over(rgb(header.close.color), header.close.opacity, bg), bg, 3))
+  }
+  pill.text.forEach((color, i) => out.push(check(low, theme, `pill ${['label', 'URL'][i]} on pill`, rgb(color), rgb(pill.ground), 4.5)))
+  return out
+}
+
+const CARD_TEXT: Record<string, [pair: string, selector: string, limit?: number][]> = {
+  milestone: [
+    ['column heading', 'th:nth-child(2)', 4.5],
+    ['tracked', 'td .text-slate-500', 4.5],
+    ['footer label', '.bg-card-header\\/50 .text-slate-400', 4.5],
+    ['progress, complete', 'td.text-green-400'],
+    ['missed', 'td .text-red-400']
+  ],
+  recent: [
+    ['level and nature', '.bg-card-border\\/20 .text-slate-400', 4.5],
+    ['IV label', '.bg-card-border\\/20 .stat-label', 4.5],
+    ['level, shiny row', '.shiny-row .text-slate-400', 4.5],
+    ['IV label, shiny row', '.shiny-row .stat-label', 4.5],
+    ['shiny name', '.shiny-row .capitalize']
+  ]
+}
+
+async function cardRows(pages: Record<string, Page>, theme: string, low: string[]): Promise<string[]> {
+  const colours = (css: string): string[] => css.match(/rgba?\([^)]*\)/g) ?? []
+  const lay = (css: string, bg: Rgb): Rgb => over(rgb(css), Number(css.match(/[\d.]+/g)![3] ?? 1), bg)
+  const out: string[] = []
+  for (const [w, texts] of Object.entries(CARD_TEXT)) {
+    const { card, drawn } = await pages[w].evaluate((selectors) => {
+      const root = document.querySelector('.dashboard-card')!
+      const style = getComputedStyle(root)
+      return {
+        card: { image: style.backgroundImage, color: style.backgroundColor, bg: style.getPropertyValue('--card-bg'), glow: getComputedStyle(root, '::before').backgroundImage },
+        drawn: selectors.map((selector) => {
+          const text = document.querySelector(selector)!
+          const tints: string[] = []
+          for (let e = text; e !== root; e = e.parentElement!) {
+            const { backgroundColor, backgroundImage } = getComputedStyle(e)
+            const tint = /, 0\)$/.test(backgroundColor) ? backgroundImage.match(/rgba?\([^)]*\)/)?.[0] : backgroundColor
+            if (tint) tints.unshift(tint)
+          }
+          return { color: getComputedStyle(text).color, tints }
+        })
+      }
+    }, texts.map(([, selector]) => selector))
+
+    const fills = card.image === 'none' ? [card.color].filter((c) => !/, 0\)$/.test(c)) : colours(card.image)
+    expect(fills.length, `${theme}, ${w}: card colours read from "${card.image}" and "${card.color}"`).toBeGreaterThan(0)
+    const glows = layers(card.glow).flatMap((layer) => colours(layer).slice(0, 1))
+    const grounds = [...new Set(fills)].map(rgb).concat(glows.map((glow) => lay(glow, triplet(card.bg))))
+    texts.forEach(([pair, , limit], i) => {
+      const { color, tints } = drawn[i]
+      const tinted = (ground: Rgb): Rgb => tints.reduce((bg, tint) => lay(tint, bg), ground)
+      for (const ground of grounds) out.push(check(low, theme, `${pair} on card`, rgb(color), tinted(ground), limit))
+      if (glows.length > 1) out.push(check(low, theme, `${pair} on card, glows stacked`, rgb(color), tinted(glows.reduceRight((bg, glow) => lay(glow, bg), triplet(card.bg)))))
+    })
+  }
   return out
 }
 
@@ -235,6 +325,8 @@ test('dashboard themes: Midnight matches the base, every theme, contrast, animat
     let pages: Record<string, Page>
     ;[app, pages] = await launch(base, 'base', false)
     for (const w of WINDOWS) await pages[w].screenshot({ path: path.join(runDir, `midnight-${w}-base.png`), animations: 'disabled' })
+    const predates = await pages.recent.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--header-title').trim() === '')
+    if (predates) step('the base has no --header-title on its root, so it predates the header text feature: the Midnight comparison is logged, not asserted')
     await app.close()
     app = null
 
@@ -247,18 +339,21 @@ test('dashboard themes: Midnight matches the base, every theme, contrast, animat
       if (fs.readFileSync(shot).equals(fs.readFileSync(baseShot))) fs.rmSync(baseShot)
       else mismatched.push(w)
     }
-    step(mismatched.length ? `Midnight differs from the base on: ${mismatched.join(', ')}` : 'Midnight is byte-equal to the base on all windows')
+    step((mismatched.length ? `Midnight differs from the base (both PNGs kept): ${mismatched.join(', ')}` : 'Midnight is byte-equal to the base on all windows') + (predates ? '; not asserted' : ''))
 
-    const table = ['| Theme | Pair | Foreground | Background | Ratio | Note |', '|---|---|---|---|---|---|', ...(await contrastRows(pages.recent, 'midnight'))]
+    const low: string[] = []
+    const table = ['| Theme | Pair | Foreground | Background | Ratio | Limit |', '|---|---|---|---|---|---|',
+      ...(await accentRows(pages.recent, 'midnight')), ...(await headerRows(pages, 'midnight', low)), ...(await cardRows(pages, 'midnight', low))]
     for (const theme of THEMES) {
       for (const w of WINDOWS) await pages[w].evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
       await settle(5000, 'screenshot evidence: the theme\'s animation on screen')
       for (const w of WINDOWS) await pages[w].screenshot({ path: path.join(runDir, `${theme}-${w}.png`) })
-      table.push(...(await contrastRows(pages.recent, theme)))
+      table.push(...(await accentRows(pages.recent, theme)), ...(await headerRows(pages, theme, low)), ...(await cardRows(pages, theme, low)))
       step(`${theme}: screenshots`)
     }
     fs.writeFileSync(path.join(runDir, 'contrast.md'), table.join('\n') + '\n')
     console.log(table.join('\n'))
+    expect.soft(low, 'contrast under its limit').toEqual([])
 
     // The animation levels, set on the root by hand as the theme is: this scenario has no backend to post to.
     // The Admin selectors, the save and the push are checked in dashboard-alive. The sprite folder is empty, so a
@@ -312,7 +407,7 @@ test('dashboard themes: Midnight matches the base, every theme, contrast, animat
       step(`christmas, reduced motion at ${level}: no snow, no stars, nothing moves`)
     }
 
-    expect(mismatched, 'Midnight screenshots that differ from the base (both PNGs kept)').toEqual([])
+    if (!predates) expect(mismatched, 'Midnight windows that differ from the base (both PNGs kept)').toEqual([])
   } finally {
     if (app) await app.close()
     server.close()
