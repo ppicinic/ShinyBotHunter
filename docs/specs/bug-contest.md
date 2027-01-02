@@ -123,6 +123,7 @@ Made by the orchestrator where the requirements did not say, 2027-01-02.
 - **A contest already done today** (flag `0xAA7` set on the save) refuses a Start on its own with one sentence, since a reset would not give the day back; in a plan the step counts as done for that day.
 - **A contest day that ends** after a reset completes the hunt with a log line and no Discord message.
 - **The entry's log line gives the seconds, not the presses** (FR-20): each press already has its own line.
+- **After a catch the owner saves in the gatehouse** (owner, 2027-01-02). Asked whether to save where judging ends instead, which the game allows too (research, launch 16), he chose the gatehouse, as in decision 5.
 - **No path to the guard** refuses a Start on its own only (FR-5). As a plan step it parks at the walk, as every plan step does by the decision record.
 - **Inside means the free field on map 487** with the contest and its flag set: the map id and the contest both read true about 3 s before the warp ends (research, 2027-01-02).
 - **A plan's default cannot be the contest**, since a default names no weekday (FR-2).
