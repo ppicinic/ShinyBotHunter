@@ -94,6 +94,25 @@ namespace ShinyBotHunter.Games.Hgss
                 ? (flags[0] & (1 << (flag & 7))) != 0
                 : null;
 
+        internal sealed record BugContest(int Weekday, bool Caught, bool NationalDex, int SportBalls, int Minutes);
+
+        internal static async Task<(bool Read, BugContest? Contest)> ReadBugContestAsync(IMemoryClient memory, CancellationToken ct)
+        {
+            ChainBlockResult read = (await memory.ReadChainBlocksAsync(
+                [new(Table.Anchor, [Table.BugContestOffset, 0], Table.BugContestMinutesOffset + 4)], ct: ct))[0];
+            if (read.Status != ChainBlockStatus.Ok)
+            {
+                return (read is { Status: ChainBlockStatus.NullPointer, Hop: 1 }, null);
+            }
+            byte bits = read.Bytes[Table.BugContestBitsOffset];
+            return (true, new(
+                read.Bytes[Table.BugContestWeekdayOffset],
+                (bits & 1) != 0,
+                (bits & 2) != 0,
+                BitConverter.ToUInt16(read.Bytes, Table.BugContestBallsOffset),
+                BitConverter.ToInt32(read.Bytes, Table.BugContestMinutesOffset)));
+        }
+
         internal readonly record struct PokegearRead(bool? Open, int? PhoneState, int? CallState, byte? Caller, ushort? Script);
 
         internal static async Task<PokegearRead> ReadPokegearAsync(IMemoryClient memory, CancellationToken ct)

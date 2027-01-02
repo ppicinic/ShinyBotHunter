@@ -125,6 +125,48 @@ namespace ShinyBotHunter.Tests
             Assert.False(await HgssSession.ReadEventFlagAsync(memory, flag, CancellationToken.None));
         }
 
+        private const uint Contest = 0x02364000;
+
+        private static FakeMemoryClient ContestMemory(byte bits)
+        {
+            FakeMemoryClient memory = FieldMemory();
+            PlacePointer(memory, FieldSystem + 0x118, Contest);
+            memory.Place(Contest + 0x16, [4, bits]);
+            memory.Place(Contest + 0x18, BitConverter.GetBytes((ushort)0x0114));
+            memory.Place(Contest + 0x1C, BitConverter.GetBytes(19));
+            return memory;
+        }
+
+        [Fact]
+        public async Task ReadBugContestAsync_ReadsTheContest()
+        {
+            Assert.Equal((true, new HgssSession.BugContest(4, false, false, 0x0114, 19)),
+                await HgssSession.ReadBugContestAsync(ContestMemory(bits: 0), CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(0x00, false, false)]
+        [InlineData(0x01, true, false)]
+        [InlineData(0x02, false, true)]
+        [InlineData(0xFC, false, false)]
+        public async Task ReadBugContestAsync_ReadsItsBits(byte bits, bool caught, bool nationalDex)
+        {
+            HgssSession.BugContest contest = (await HgssSession.ReadBugContestAsync(ContestMemory(bits), CancellationToken.None)).Contest!;
+
+            Assert.Equal((caught, nationalDex), (contest.Caught, contest.NationalDex));
+        }
+
+        [Fact]
+        public async Task ReadBugContestAsync_TellsNoContestFromAnUnreadChain()
+        {
+            FakeMemoryClient badContest = FieldMemory();
+            PlacePointer(badContest, FieldSystem + 0x118, 0x01000000);
+
+            Assert.Equal((true, null), await HgssSession.ReadBugContestAsync(FieldMemory(), CancellationToken.None));
+            Assert.Equal((false, null), await HgssSession.ReadBugContestAsync(new FakeMemoryClient(), CancellationToken.None));
+            Assert.Equal((false, null), await HgssSession.ReadBugContestAsync(badContest, CancellationToken.None));
+        }
+
         private static FakeMemoryClient PokegearMemory(int phoneState)
         {
             FakeMemoryClient memory = FieldMemory();
