@@ -1,6 +1,6 @@
 # Spec: dashboard themes for Diamond, Pearl and Platinum
 
-Status: Approved for build by the owner on 2027-01-01 ("go ahead and build them"), after picking the looks from mocks.
+Status: Built on `feature/dppt-themes` (epic #1613); approved for build by the owner on 2027-01-01 ("go ahead and build them"), after picking the looks from mocks. Not on `main` until the owner has looked at the screenshots.
 Last updated: 2027-01-01
 Owner: Phil
 Related: [Livelier dashboard](dashboard-alive.md) (FR-11, the themes; FR-18, the night list), [Dashboard animation cost](dashboard-animation-cost.md) (the Admin animation levels), [the dashboard guide page](../guide/03-dashboard.md) (the theme list).
@@ -50,7 +50,7 @@ FR-2 has one exception: a rule for the four light headers (Diamond and Pearl, Di
 | Platinum | 4.78 / 5.76 / 7.62 | 5.53 | 15.70 |
 | Distortion World | 4.83 / 5.99 / 7.85 | 12.70 | 7.15 |
 
-Calculated from `themes.css`; `dashboard-themes` has not run on these themes yet. Its `contrast.md` reads `--card-header` from the root, so its "title on card-header" row will show about 1.6 on the four light themes. No text is drawn with that pair: the gradient covers the header, and the pill has its own pale ground.
+Calculated from `themes.css`. `dashboard-themes` passed on the feature branch on 2027-01-01 (run `20270102-003839-dashboard-themes`): Midnight byte-equal to the base, a screenshot of the Recent, Admin and milestone windows per theme, and the animation levels. Its `contrast.md` reads `--card-header` from the root, so its "title on card-header" row will show about 1.6 on the four light themes. No text is drawn with that pair: the gradient covers the header, and the pill has its own pale ground.
 
 ## Files
 
