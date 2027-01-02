@@ -242,3 +242,4 @@ Since [Add Pickup items windows per game file](pickup-windows-add.md), the Appea
 - 2026-12-02: the rest of FR-13's one document is superseded by [subscriptions-per-pc](subscriptions-per-pc.md): subscriptions and the recent count are saved in `subscriptions.json` on the bot's PC, and nothing writes the `DashboardConfig` document any more.
 - 2027-01-01: FR-11 has thirteen themes and FR-18's night themes gain Distortion World, by [dppt-themes](dppt-themes.md).
 - 2027-01-01: FR-14 covers all header text on every theme, by [header-text-readability](header-text-readability.md). The connection pill's label on HGSS Gold and Silver (about 2.1:1 under "A4, FR-14") is 16.71:1, and Midnight's header text and icons differ from the dashboard G5 kept.
+- 2027-01-01: the 4.5:1 rule also covers the grey text on the cards of every theme, by [header-text-readability](header-text-readability.md) ("Card text"). Midnight's small grey text is brighter than in the dashboard G5 kept.
