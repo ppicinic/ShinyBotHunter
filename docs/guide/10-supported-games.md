@@ -101,6 +101,6 @@ A message in the field stops your character. Where the bot does not close it, th
 | [Each Pokémon's share of the encounters, on the counts window](03-dashboard.md#watch-the-counts) | ✅ | ✅ | ✅ | ✅ | |
 | [Dashboard themes in the game's colours](03-dashboard.md#choose-a-theme) | ✅ | ✅ | ✅ | ✅ | Any theme can be used with any game. |
 | [Discord shiny alert](05-discord.md#how-do-i-read-a-shiny-alert) | ✅ | ✅ | ✅ | ✅ | |
-| [Discord new-move question](05-discord.md#how-do-i-answer-a-new-move-question) | ✅ | ✅ | ✅ | ✅ | Asked only while training. |
+| [Discord new-move question](05-discord.md#how-do-i-answer-a-new-move-question) | ✅ | ✅ | ✅ | ✅ | Asked while training, and on HeartGold and SoulSilver also when a shiny the bot was catching itself faints and your Pokémon gains a level from it. |
 
 Next: [Back to the guide](README.md)
