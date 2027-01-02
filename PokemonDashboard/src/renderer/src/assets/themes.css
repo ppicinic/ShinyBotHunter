@@ -14,6 +14,7 @@
   --accent-2: 124 58 237;
   /* Resolves to the active theme's border; a theme sets --panel only for black glass. */
   --panel: var(--card-border);
+  --header-title: 148 163 184;
   --scroll-thumb: 61 61 107; --scroll-thumb-hover: 90 90 158;
 }
 
@@ -32,6 +33,10 @@
   --scroll-thumb: 91 83 64; --scroll-thumb-hover: 139 132 115;
   --header-fill: linear-gradient(100deg, #b8860b, #f3d57a 22%, #c9952a 40%, #9aa3b0 62%, #eef1f5 80%, #8f98a6);
   --header-title: 29 22 6;
+  --header-weight: 700;
+  --header-number: var(--header-title);
+  --header-pill: 244 247 251;
+  --header-dot-ring: 0 0 0 1px rgb(255 255 255 / 0.85);
   --header-size: 250% 100%;
   --header-anim: theme-drift 24s ease-in-out infinite alternate;
   --card-fill: linear-gradient(120deg, #3a2a06, #17171c 30%, #232a36 55%, #17171c 78%, #3a2a06);
@@ -75,6 +80,9 @@
   --scroll-thumb: 74 63 82; --scroll-thumb-hover: 126 118 133;
   --header-fill: linear-gradient(100deg, #8f0f22, #ea0023 10%, #c2183a 20%, #5a2a8a 25%, #1f4fd0 30%, #0a6bff 40%, #1238a0 45%, #5a2a8a 50%, #8f0f22 55%, #ea0023 60%, #c2183a 70%, #5a2a8a 75%, #1f4fd0 80%, #0a6bff 90%, #1238a0);
   --header-title: 255 255 255;
+  --header-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+  --header-number: var(--header-title);
+  --header-dot-ring: 0 0 0 1px rgb(255 255 255 / 0.85);
   --header-size: 200% 100%;
   --header-anim: theme-drift 24s ease-in-out infinite alternate;
   --card-fill: linear-gradient(120deg, #3d0812, #17161c 30%, #101c3e 55%, #17161c 78%, #3d0812);
@@ -97,6 +105,9 @@
   --scroll-thumb: 106 36 52; --scroll-thumb-hover: 151 98 110;
   --header-fill: linear-gradient(100deg, #7d0c1c, #e2223e 30%, #ea002a 48%, #c2183a 60%, #7d0c1c);
   --header-title: 255 255 255;
+  --header-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+  --header-number: var(--header-title);
+  --header-dot-ring: 0 0 0 1px rgb(255 255 255 / 0.85);
   --header-size: 260% 100%;
   --header-anim: theme-drift 20s ease-in-out infinite alternate;
   --card-fill: linear-gradient(120deg, #24050b, #5a0d1c 35%, #3a0a26 65%, #24050b);
@@ -119,6 +130,8 @@
   --scroll-thumb: 36 64 126; --scroll-thumb-hover: 98 119 165;
   --header-fill: linear-gradient(100deg, #0c2a80, #2f6fe0 30%, #076bff 48%, #1f4fd0 60%, #0c2a80);
   --header-title: 255 255 255;
+  --header-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+  --header-number: var(--header-title);
   --header-size: 260% 100%;
   --header-anim: theme-drift 20s ease-in-out infinite alternate;
   --card-fill: linear-gradient(120deg, #050d26, #0e2a6a 35%, #0a1a52 65%, #050d26);
@@ -141,6 +154,9 @@
   --scroll-thumb: 66 68 88; --scroll-thumb-hover: 120 122 137;
   --header-fill: linear-gradient(100deg, #3f8fd0, #9fdcff 20%, #ffffff 38%, #d9cdf5 54%, #ff9ec4 78%, #d9679a);
   --header-title: 16 22 42;
+  --header-weight: 700;
+  --header-number: var(--header-title);
+  --header-pill: 244 247 251;
   --header-size: 250% 100%;
   --header-anim: theme-drift 24s ease-in-out infinite alternate;
   --card-fill: linear-gradient(120deg, #0f2a40, #16171d 30%, #3a1628 55%, #16171d 78%, #0f2a40);
@@ -163,6 +179,9 @@
   --scroll-thumb: 34 78 112; --scroll-thumb-hover: 96 129 155;
   --header-fill: linear-gradient(100deg, #3f8ecb, #7cc8f5 30%, #eaf8ff 48%, #7cc8f5 66%, #3f8ecb);
   --header-title: 4 26 44;
+  --header-weight: 700;
+  --header-number: var(--header-title);
+  --header-pill: 244 247 251;
   --header-size: 260% 100%;
   --header-anim: theme-drift 20s ease-in-out infinite alternate;
   --card-fill: linear-gradient(120deg, #061a2b, #0e3a5c 35%, #0a2a45 65%, #061a2b);
@@ -185,6 +204,9 @@
   --scroll-thumb: 112 52 82; --scroll-thumb-hover: 155 110 132;
   --header-fill: linear-gradient(100deg, #d06a98, #ff9fc6 28%, #fff1f6 48%, #e8c7f2 68%, #d06a98);
   --header-title: 46 8 28;
+  --header-weight: 700;
+  --header-number: var(--header-title);
+  --header-pill: 244 247 251;
   --header-size: 260% 100%;
   --header-anim: theme-drift 20s ease-in-out infinite alternate;
   --card-fill: linear-gradient(120deg, #2a0b1c, #5a1d3d 35%, #3d1230 65%, #2a0b1c);
@@ -207,6 +229,9 @@
   --scroll-thumb: 40 82 92; --scroll-thumb-hover: 101 133 140;
   --header-fill: linear-gradient(100deg, #4f9fac, #bfeef0 28%, #f5fdff 48%, #c9c6f2 68%, #4f9fac);
   --header-title: 8 32 38;
+  --header-weight: 700;
+  --header-number: var(--header-title);
+  --header-pill: 244 247 251;
   --header-size: 260% 100%;
   --header-anim: theme-drift 20s ease-in-out infinite alternate;
   --card-fill: linear-gradient(120deg, #08171c, #123640 35%, #1c2748 65%, #08171c);
@@ -235,19 +260,6 @@
   --card-glow-anim: theme-orbit 30s ease-in-out infinite;
 }
 
-/* The light headers of these four: the text in them takes the dark title colour, and the Admin connection pill a pale ground. */
-:root[data-theme='dp-drift'] .card-header,
-:root[data-theme='diamond'] .card-header,
-:root[data-theme='pearl'] .card-header,
-:root[data-theme='platinum'] .card-header {
-  --ink: var(--header-title); --n-400: var(--header-title); --n-500: var(--header-title);
-  --card-header: 244 247 251;
-}
-:root[data-theme='dp-drift'] .card-header .shiny-glow,
-:root[data-theme='diamond'] .card-header .shiny-glow,
-:root[data-theme='pearl'] .card-header .shiny-glow,
-:root[data-theme='platinum'] .card-header .shiny-glow { color: rgb(var(--header-title)); }
-
 /* Christmas Pine */
 :root[data-theme='christmas'] {
   --bg: 10 28 18;
@@ -263,6 +275,8 @@
   --scroll-thumb: 44 84 56; --scroll-thumb-hover: 107 134 111;
   --header-fill: repeating-linear-gradient(135deg, #8c1824 0 14px, #78121e 14px 28px);
   --header-title: 255 240 214;
+  --header-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+  --header-dot-ring: 0 0 0 1px rgb(255 255 255 / 0.85);
   --card-fill: linear-gradient(120deg, #0a1c12, #133021 50%, #0a1c12);
   --card-fill-size: 250% 250%;
   --card-fill-anim: theme-drift 30s ease-in-out infinite alternate;
