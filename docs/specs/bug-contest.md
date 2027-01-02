@@ -112,6 +112,11 @@ Made by the orchestrator where the requirements did not say, 2027-01-02.
 - **The version-exclusives preset leaves the contest out**, so no other milestone's seeded amount changes. The contest holds the Caterpie and Weedle lines in both versions; counting it would take them out of that preset. For the owner to correct.
 - **Half the PP (FR-6) is half the move's maximum**, PP Ups included, as the summary screen shows it.
 - **The contest's table in RAM is not read.** The milestone rows come from the game's file, and a save with the National Dex is refused, so it always holds the one table.
+- **A reset is never sent over a shiny that is not saved.** While the hunt holds a target, or stopped in a battle, a script or any screen but the free field of the park, neither the hunt nor Resume resets. The contest's own caught bit is no protection: it turns 1 only after the "Caught!" screen is left.
+- **The heal trip goes to Goldenrod by a path the hunt gives.** Left to itself the navigator takes Ecruteak's Pokémon Center when the party can use Cut.
+- **A contest already done today** (flag `0xAA7` set on the save) refuses a Start on its own with one sentence, since a reset would not give the day back; in a plan the step counts as done for that day.
+- **A contest day that ends** after a reset completes the hunt with a log line and no Discord message.
+- **The entry's log line gives the seconds, not the presses** (FR-20): each press already has its own line.
 - **Inside means the free field on map 487** with the contest and its flag set: the map id and the contest both read true about 3 s before the warp ends (research, 2027-01-02).
 - **A plan's default cannot be the contest**, since a default names no weekday (FR-2).
 
