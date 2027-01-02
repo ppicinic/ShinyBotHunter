@@ -86,10 +86,62 @@ namespace ShinyBotHunter.Games.Hgss
                 : new[] { Modality.OldRod, Modality.GoodRod, Modality.SuperRod }.Where(rod => items.Contains(HgssFishingEncounterEvent.ItemOf(rod))).ToArray();
         }
 
-        internal static async Task<bool?> ReadRadioTowerClearedAsync(IMemoryClient memory, CancellationToken ct)
-            => await TryReadBlockAsync(memory, 1, ct, Table.SaveDataOffset, Table.EventFlagsOffset + (Table.RadioTowerFlag >> 3)) is { } flags
-                ? (flags[0] & (1 << (Table.RadioTowerFlag & 7))) != 0
+        internal static Task<bool?> ReadRadioTowerClearedAsync(IMemoryClient memory, CancellationToken ct)
+            => ReadEventFlagAsync(memory, Table.RadioTowerFlag, ct);
+
+        internal static async Task<bool?> ReadEventFlagAsync(IMemoryClient memory, int flag, CancellationToken ct)
+            => await TryReadBlockAsync(memory, 1, ct, Table.SaveDataOffset, Table.EventFlagsOffset + (flag >> 3)) is { } flags
+                ? (flags[0] & (1 << (flag & 7))) != 0
                 : null;
+
+        internal sealed record BugContest(int Weekday, bool Caught, bool NationalDex, int SportBalls, int Minutes);
+
+        internal static async Task<(bool Read, BugContest? Contest)> ReadBugContestAsync(IMemoryClient memory, CancellationToken ct)
+        {
+            ChainBlockResult read = (await memory.ReadChainBlocksAsync(
+                [new(Table.Anchor, [Table.BugContestOffset, 0], Table.BugContestMinutesOffset + 4)], ct: ct))[0];
+            if (read.Status != ChainBlockStatus.Ok)
+            {
+                return (read is { Status: ChainBlockStatus.NullPointer, Hop: 1 }, null);
+            }
+            byte bits = read.Bytes[Table.BugContestBitsOffset];
+            return (true, new(
+                read.Bytes[Table.BugContestWeekdayOffset],
+                (bits & 1) != 0,
+                (bits & 2) != 0,
+                BitConverter.ToUInt16(read.Bytes, Table.BugContestBallsOffset),
+                BitConverter.ToInt32(read.Bytes, Table.BugContestMinutesOffset)));
+        }
+
+        internal static async Task<bool?> ReadNationalDexAsync(IMemoryClient memory, CancellationToken ct)
+            => await TryReadBlockAsync(memory, 1, ct, Table.SaveDataOffset, Table.NationalDexOffset) is { } read ? read[0] != 0 : null;
+
+        internal static async Task<(uint? State, bool Printing)?> ReadBugContestCaughtAsync(IMemoryClient memory, CancellationToken ct)
+        {
+            ChainBlockResult[] read = await memory.ReadChainBlocksAsync(
+            [
+                new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, 0], 4),
+                new(Table.Anchor, [Table.AppSlotsOffset, Table.SubAppOffset, Table.AppDataOffset, Table.BugContestCaughtStateOffset], 4),
+                new(Table.TextPrinterTasks, [], 4),
+            ], ct: ct);
+            (ChainBlockResult app, ChainBlockResult state, ChainBlockResult printer) = (read[0], read[1], read[2]);
+            if (printer.Status != ChainBlockStatus.Ok)
+            {
+                return null;
+            }
+            bool printing = BitConverter.ToUInt32(printer.Bytes, 0) != 0;
+            if (app is { Status: ChainBlockStatus.NullPointer, Hop: 2 }
+                || (app.Status == ChainBlockStatus.Ok && BitConverter.ToUInt32(app.Bytes, 0) != Table.BugContestCaughtInit))
+            {
+                return (null, printing);
+            }
+            return (app.Status, state) switch
+            {
+                (ChainBlockStatus.Ok, { Status: ChainBlockStatus.Ok }) => (BitConverter.ToUInt32(state.Bytes, 0), printing),
+                (ChainBlockStatus.Ok, { Status: ChainBlockStatus.NullPointer, Hop: 3 }) => (null, printing),
+                _ => null,
+            };
+        }
 
         internal readonly record struct PokegearRead(bool? Open, int? PhoneState, int? CallState, byte? Caller, ushort? Script);
 

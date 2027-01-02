@@ -111,6 +111,73 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(cleared, await HgssSession.ReadRadioTowerClearedAsync(memory, CancellationToken.None));
         }
 
+        [Theory]
+        [InlineData(0x996, 0x1206, 0x40)]
+        [InlineData(0xAA7, 0x1228, 0x80)]
+        public async Task ReadEventFlagAsync_ReadsItsBit(int flag, uint offset, byte bit)
+        {
+            Assert.Equal((0x996, 0xAA7), (HgssSession.Table.BugContestRunningFlag, HgssSession.Table.BugContestDoneTodayFlag));
+            FakeMemoryClient memory = FieldMemory();
+            memory.Place(SaveData + offset, [bit]);
+            Assert.True(await HgssSession.ReadEventFlagAsync(memory, flag, CancellationToken.None));
+
+            memory.Place(SaveData + offset, [(byte)~bit]);
+            Assert.False(await HgssSession.ReadEventFlagAsync(memory, flag, CancellationToken.None));
+        }
+
+        private const uint Contest = 0x02364000;
+
+        private static FakeMemoryClient ContestMemory(byte bits)
+        {
+            FakeMemoryClient memory = FieldMemory();
+            PlacePointer(memory, FieldSystem + 0x118, Contest);
+            memory.Place(Contest + 0x16, [4, bits]);
+            memory.Place(Contest + 0x18, BitConverter.GetBytes((ushort)0x0114));
+            memory.Place(Contest + 0x1C, BitConverter.GetBytes(19));
+            return memory;
+        }
+
+        [Fact]
+        public async Task ReadBugContestAsync_ReadsTheContest()
+        {
+            Assert.Equal((true, new HgssSession.BugContest(4, false, false, 0x0114, 19)),
+                await HgssSession.ReadBugContestAsync(ContestMemory(bits: 0), CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(0x00, false, false)]
+        [InlineData(0x01, true, false)]
+        [InlineData(0x02, false, true)]
+        [InlineData(0xFC, false, false)]
+        public async Task ReadBugContestAsync_ReadsItsBits(byte bits, bool caught, bool nationalDex)
+        {
+            HgssSession.BugContest contest = (await HgssSession.ReadBugContestAsync(ContestMemory(bits), CancellationToken.None)).Contest!;
+
+            Assert.Equal((caught, nationalDex), (contest.Caught, contest.NationalDex));
+        }
+
+        [Fact]
+        public async Task ReadBugContestAsync_TellsNoContestFromAnUnreadChain()
+        {
+            FakeMemoryClient badContest = FieldMemory();
+            PlacePointer(badContest, FieldSystem + 0x118, 0x01000000);
+
+            Assert.Equal((true, null), await HgssSession.ReadBugContestAsync(FieldMemory(), CancellationToken.None));
+            Assert.Equal((false, null), await HgssSession.ReadBugContestAsync(new FakeMemoryClient(), CancellationToken.None));
+            Assert.Equal((false, null), await HgssSession.ReadBugContestAsync(badContest, CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(0, false)]
+        [InlineData(1, true)]
+        public async Task ReadNationalDexAsync_ReadsItsByte(byte value, bool nationalDex)
+        {
+            FakeMemoryClient memory = FieldMemory();
+            memory.Place(SaveData + 0x15FF, [value]);
+
+            Assert.Equal(nationalDex, await HgssSession.ReadNationalDexAsync(memory, CancellationToken.None));
+        }
+
         private static FakeMemoryClient PokegearMemory(int phoneState)
         {
             FakeMemoryClient memory = FieldMemory();
@@ -155,6 +222,45 @@ namespace ShinyBotHunter.Tests
             Assert.Equal(new HgssSession.PokegearRead(false, null, null, null, null), await HgssSession.ReadPokegearAsync(noApp, CancellationToken.None));
             Assert.Equal(new HgssSession.PokegearRead(false, null, null, null, null), await HgssSession.ReadPokegearAsync(otherApp, CancellationToken.None));
             Assert.Equal(new HgssSession.PokegearRead(null, null, null, null, null), await HgssSession.ReadPokegearAsync(new FakeMemoryClient(), CancellationToken.None));
+        }
+
+        private static FakeMemoryClient CaughtMemory(uint state)
+        {
+            FakeMemoryClient memory = FieldMemory();
+            PlacePointer(memory, FieldSystem, AppSlots);
+            PlacePointer(memory, AppSlots + 0x04, App);
+            memory.Place(App, BitConverter.GetBytes(0x021E5901u));
+            PlacePointer(memory, App + 0x1C, AppData);
+            memory.Place(AppData + 0x30, BitConverter.GetBytes(state));
+            return memory;
+        }
+
+        [Theory]
+        [InlineData(2, 0x02300100, true)]
+        [InlineData(2, 0, false)]
+        [InlineData(3, 0, false)]
+        public async Task ReadBugContestCaughtAsync_ReadsTheStateAndThePrinter(uint state, uint printer, bool printing)
+        {
+            FakeMemoryClient memory = CaughtMemory(state);
+            PlacePointer(memory, 0x021D1F74, printer);
+
+            Assert.Equal((state, printing), await HgssSession.ReadBugContestCaughtAsync(memory, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task ReadBugContestCaughtAsync_ScreenNotUp()
+        {
+            FakeMemoryClient noApp = CaughtMemory(state: 2);
+            PlacePointer(noApp, AppSlots + 0x04, 0);
+            FakeMemoryClient otherApp = CaughtMemory(state: 2);
+            otherApp.Place(App, BitConverter.GetBytes(0x02078E31u));
+            FakeMemoryClient noData = CaughtMemory(state: 2);
+            PlacePointer(noData, App + 0x1C, 0);
+
+            foreach (FakeMemoryClient memory in new[] { noApp, otherApp, noData })
+            {
+                Assert.Equal((null, false), await HgssSession.ReadBugContestCaughtAsync(memory, CancellationToken.None));
+            }
         }
 
         private const uint TaskQueue = 0x02390000;
@@ -362,6 +468,9 @@ namespace ShinyBotHunter.Tests
             Assert.Null(await HgssSession.ReadItemsPocketCountAsync(noField, 82, CancellationToken.None));
             Assert.Null(await HgssSession.ReadRodsInBagAsync(noField, CancellationToken.None));
             Assert.Null(await HgssSession.ReadRadioTowerClearedAsync(noField, CancellationToken.None));
+            Assert.Null(await HgssSession.ReadEventFlagAsync(noField, 0x996, CancellationToken.None));
+            Assert.Null(await HgssSession.ReadNationalDexAsync(noField, CancellationToken.None));
+            Assert.Null(await HgssSession.ReadBugContestCaughtAsync(noField, CancellationToken.None));
 
             FakeMemoryClient badManager = FieldMemory();
             PlacePointer(badManager, FieldSystem + 0x114, 0x01000000);
