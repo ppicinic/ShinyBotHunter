@@ -325,6 +325,25 @@ namespace ShinyBotHunter.Tests
             AssertShares(new() { [Magikarp] = 0.45, [Poliwag] = 0.45, [Tentacool] = 0.10 }, day);
         }
 
+        [Theory]
+        [InlineData(SlotCondition.Morning, Ability.None)]
+        [InlineData(SlotCondition.Day, Ability.KeenEye)]
+        [InlineData(SlotCondition.Night, Ability.Hustle)]
+        [InlineData(SlotCondition.Day, Ability.MagnetPull)]
+        public void BugContest_SharesAndRepel(SlotCondition time, Ability ability)
+        {
+            var milestone = new Milestone([487], Modality.BugContest, true,
+                [new(0, Weedle, 7, 18, 80, SlotCondition.None), new(1, Magnemite, 13, 14, 20, SlotCondition.None)], [], Day: DayOfWeek.Tuesday);
+
+            var plain = Gen4Rates.Compute(milestone, time, null, (byte)ability, 30, false);
+            var repel = Gen4Rates.Compute(milestone, time, 13, (byte)ability, 30, false);
+
+            Assert.Equal(1, plain.Survive, 6);
+            AssertShares(new() { [Weedle] = 0.80, [Magnemite] = 0.20 }, plain.Shares);
+            Assert.Equal(0.60, repel.Survive, 6);
+            AssertShares(new() { [Weedle] = 0.40 / 0.60, [Magnemite] = 0.20 / 0.60 }, repel.Shares);
+        }
+
         [Fact]
         public void Headbutt_TakesTheTreeKindsTable()
         {

@@ -17,11 +17,11 @@ namespace ShinyBotHunter.Games.Hgss
         // std_trainer_approach: a sight trainer has seen the player (milestone-builder.md, a trainer's challenge).
         private const int TrainerApproachScript = 3739;
 
-        // A at each wait up to the Yes at the menu native, then B: it closes a message but can't start a talk or answer
-        // a menu. No press while text draws, in movement, WaitStd, touch menu, bytecode, child tasks or a transition.
+        // A up to the Yes at the menu, then B, which can't start a talk or answer a menu; with yesAtEveryMenu, A and Yes
+        // throughout. No press while text draws, in movement, WaitStd, touch menu, bytecode, child tasks or a transition.
         internal static async Task<GameSnapshot> PressThroughScriptAsync(
             IBot bot, HgssPointerService addresses, string waitingFor, TimeSpan stale, ILogger logger, CancellationToken ct,
-            Func<GameSnapshot, bool>? until = null, string pressA = PressA, string pressB = PressB)
+            Func<GameSnapshot, bool>? until = null, string pressA = PressA, string pressB = PressB, bool yesAtEveryMenu = false)
         {
             IGameStateReader game = bot.State;
             until ??= s => s.Screen == GameScreen.FieldFree;
@@ -59,7 +59,7 @@ namespace ShinyBotHunter.Games.Hgss
                     await GameStateWait.PressUntilAsync(bot, game, GameStateWait.MenuWait + pressA, $"{waitingFor} Yes",
                         s => s.Native != addresses.MenuChoiceNative, ScriptPressConfirm, ScriptPressAttempts, ct);
                     logger.LogInformation("[Navigator] {WaitingFor}: Yes at the menu native", waitingFor);
-                    yesGiven = true;
+                    yesGiven = !yesAtEveryMenu;
                 }
                 else if (native == addresses.PrintingNative)
                 {

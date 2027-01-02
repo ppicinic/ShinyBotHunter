@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 
 namespace ShinyBotHunter.Generators.Milestones
 {
-    // Writes Data/HGSS/milestones.json.gz from pokeheartgold 8946577; weights, slot rules: src/field/encounter_check.c.
+    // Writes Data/HGSS/milestones.json.gz from pokeheartgold 8946577; weights, slot rules: src/field/encounter_check.c (the contest: BugContest_GetEncounterSlot).
     // A mapsec's maps with the same slots in both versions merge, except headbutt: a tree's type is its list position.
     public class HgssMilestoneProcessor
     {
@@ -21,8 +21,9 @@ namespace ShinyBotHunter.Generators.Milestones
         private static readonly int[] RodWeights = [40, 30, 15, 10, 5];
         private static readonly int[] RockSmashWeights = [80, 20];
         private static readonly int[] HeadbuttWeights = [50, 15, 15, 10, 5, 5];
-        // The Safari Zone entrance and the Bug-Catching Contest, the spec's non-goals.
-        private static readonly HashSet<int> Dropped = [357, 487];
+        private const int BugContestMap = 487;
+        // The Safari Zone entrance, and the contest's park, whose land table is never rolled: BugContests reads the contest's, ten rows before the National Dex's.
+        private static readonly HashSet<int> Dropped = [357, BugContestMap];
         private static readonly RomVersion[] Versions = [RomVersion.HeartGold, RomVersion.SoulSilver];
         internal const int CellSize = 32;
 
@@ -127,9 +128,10 @@ namespace ShinyBotHunter.Generators.Milestones
                 stood[group] = await finder.StandAsync(group[0].Trees, group[0].Header.Id, group[0].Header.Internal, group[0].Header.Overworld);
             }
 
+            var contests = BugContests();
             var file = Versions.ToDictionary(v => v, v => groups.Select(g => new Milestone(
                 g.Select(e => e.Header.Id).ToArray(), g[0].Modality, g.Any(e => e.HasGrass), g[0].Slots[v], stood.GetValueOrDefault(g, g[0].Trees),
-                anchors.GetValueOrDefault(g) ?? rods.GetValueOrDefault(g)?.Anchor, rods.GetValueOrDefault(g)?.Facing)).ToList());
+                anchors.GetValueOrDefault(g) ?? rods.GetValueOrDefault(g)?.Anchor, rods.GetValueOrDefault(g)?.Facing)).Concat(contests).ToList());
             byte[] raw = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(file, new StringEnumConverter()));
             var compressed = new MemoryStream();
             using (var gzip = new GZipStream(compressed, CompressionLevel.SmallestSize, leaveOpen: true))
@@ -142,7 +144,8 @@ namespace ShinyBotHunter.Generators.Milestones
             foreach (var (version, milestones) in file)
             {
                 var counts = milestones.GroupBy(m => m.Modality).Select(m => $"{m.Key} {m.Count()}");
-                Console.WriteLine($"{version}: {milestones.Count} milestones ({string.Join(", ", counts)})");
+                Console.WriteLine($"{version}: {milestones.Count} milestones ({string.Join(", ", counts)}); contest: "
+                    + string.Join(", ", contests.Select(m => $"{m.Id} {m.Slots.Length} rows weighing {m.Slots.Sum(s => s.Weight)}")));
             }
             Console.WriteLine("Merged:");
             foreach (var group in groups.Where(g => g.Count > 1))
@@ -188,6 +191,16 @@ namespace ShinyBotHunter.Generators.Milestones
 
         private static Entry Make(Header header, Modality modality, bool hasGrass, Func<RomVersion, Slot[]> slots)
             => new(header, modality, hasGrass, Versions.ToDictionary(v => v, slots), []);
+
+        private Milestone[] BugContests()
+        {
+            var rows = File.ReadLines(Path.Combine(decompDir, "files", "data", "mushi", "mushi_encount.csv"))
+                .Skip(1).Take(10).Select(line => line.Split(',')).ToList();
+            var slots = rows.Select((row, i) => new Slot(i, species[row[0]], int.Parse(row[1]), int.Parse(row[2]),
+                (i == 0 ? 100 : int.Parse(rows[i - 1][3])) - int.Parse(row[3]), SlotCondition.None)).ToArray();
+            return [.. new[] { DayOfWeek.Tuesday, DayOfWeek.Thursday, DayOfWeek.Saturday }
+                .Select(day => new Milestone([BugContestMap], Modality.BugContest, true, slots, [], Day: day))];
+        }
 
         private List<Header> ReadHeaders()
         {

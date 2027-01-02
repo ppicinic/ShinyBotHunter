@@ -51,8 +51,8 @@ namespace ShinyBotHunter.Tests
 
         private static readonly GameSnapshot Free = new(GameScreen.FieldFree, null, null, null, null);
 
-        private static Task PressThrough(ScriptedReader reader, List<string> presses)
-            => HgssFieldScript.PressThroughScriptAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, "the script", Stale, NullLogger.Instance, CancellationToken.None);
+        private static Task PressThrough(ScriptedReader reader, List<string> presses, bool yesAtEveryMenu = false)
+            => HgssFieldScript.PressThroughScriptAsync(new FakeBot(Task.CompletedTask) { State = reader, Pressed = presses.Add }, Table, "the script", Stale, NullLogger.Instance, CancellationToken.None, yesAtEveryMenu: yesAtEveryMenu);
 
         // The Pokerus heal trace (pointer-discovery.md): the last three boxes are the closing and Pokerus boxes.
         [Fact]
@@ -178,6 +178,33 @@ namespace ShinyBotHunter.Tests
 
             Assert.Equal([Yes, "W.5;T.B;W.20", "W.5;T.B;W.20", "W.5;T.B;W.20"], presses);
             Assert.Equal("the script button", e.WaitingFor);
+        }
+
+        [Fact]
+        public async Task YesAtEveryMenuAnswersBothMenusAndPressesAAtEveryMessage()
+        {
+            ScriptedReader reader = new(
+            [
+                .. Box(), Script(TouchMenuHide), Script(MenuChoice), Script(TouchMenuShow),
+                .. Box(), Script(TouchMenuHide), Script(MenuChoice), Script(TouchMenuShow),
+                .. Box(), Script(Movement), Free,
+            ]);
+
+            List<string> presses = [];
+            await PressThrough(reader, presses, yesAtEveryMenu: true);
+
+            Assert.Equal([A, Yes, A, Yes, A], presses);
+        }
+
+        [Fact]
+        public async Task YesAtEveryMenuPressesAAtARefusalAfterTheYes()
+        {
+            ScriptedReader reader = new([Script(MenuChoice), Script(TouchMenuShow), .. Box(), Script(0x02041075), Free]);
+
+            List<string> presses = [];
+            await PressThrough(reader, presses, yesAtEveryMenu: true);
+
+            Assert.Equal([Yes, A, A], presses);
         }
 
         [Fact]

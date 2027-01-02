@@ -10,6 +10,7 @@ namespace ShinyBotHunter.Tests
         private const int Pidgey = 16, Pidgeot = 18, Rattata = 19, Raichu = 26, Vulpix = 37, Zubat = 41, Golbat = 42, Crobat = 169;
         private const int Growlithe = 58, Onix = 95, Eevee = 133, Ledyba = 165, Aipom = 190, Wooper = 194, Unown = 201;
         private const int Zangoose = 335, Seviper = 336;
+        private const int Caterpie = 10, Metapod = 11, Butterfree = 12, Scyther = 123;
         private const int Weedle = 13, Kakuna = 14, Beedrill = 15, Pikachu = 25, NidoranF = 29, Hitmonlee = 106, Hitmonchan = 107;
         private const int Pichu = 172, Tyrogue = 236, Hitmontop = 237, Wurmple = 265, Silcoon = 266, Cascoon = 268;
         private const int Ralts = 280, Kirlia = 281, Nincada = 290, Ninjask = 291, Shedinja = 292, Roselia = 315, Snorunt = 361;
@@ -34,6 +35,8 @@ namespace ShinyBotHunter.Tests
 
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Hgss =
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "HGSS"));
+        private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> WithoutContest =
+            Hgss.ToDictionary(v => v.Key, v => (IReadOnlyList<Milestone>)v.Value.Where(m => m.Modality != Modality.BugContest).ToList());
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Rs =
             MilestoneFile.Load(Path.Combine(RepoPaths.AppProject, "Data", "RS"));
         private static readonly IReadOnlyDictionary<RomVersion, IReadOnlyList<Milestone>> Dp =
@@ -199,10 +202,35 @@ namespace ShinyBotHunter.Tests
             Assert.Contains(new GoalEntry(Vulpix, null, 1), soulSilver);
             Assert.DoesNotContain(soulSilver, e => e.Species == Growlithe);
             Assert.All(heartGold.Concat(soulSilver), e => Assert.Equal(1, e.Amount));
-            var heartGoldSlots = Hgss[RomVersion.HeartGold].SelectMany(m => m.Slots).Select(s => s.Species).ToHashSet();
-            var soulSilverSlots = Hgss[RomVersion.SoulSilver].SelectMany(m => m.Slots).Select(s => s.Species).ToHashSet();
+            var heartGoldSlots = WithoutContest[RomVersion.HeartGold].SelectMany(m => m.Slots).Select(s => s.Species).ToHashSet();
+            var soulSilverSlots = WithoutContest[RomVersion.SoulSilver].SelectMany(m => m.Slots).Select(s => s.Species).ToHashSet();
             Assert.All(heartGold, e => Assert.DoesNotContain(e.Species, soulSilverSlots));
             Assert.All(soulSilver, e => Assert.DoesNotContain(e.Species, heartGoldSlots));
+        }
+
+        [Theory]
+        [InlineData(RomVersion.HeartGold, new[] { Caterpie, Metapod, Butterfree }, new[] { Weedle, Kakuna, Beedrill })]
+        [InlineData(RomVersion.SoulSilver, new[] { Weedle, Kakuna, Beedrill }, new[] { Caterpie, Metapod, Butterfree })]
+        public void HgssVersionExclusives_ContestChangesNothing(RomVersion version, int[] own, int[] others)
+        {
+            var entries = GoalPresets.Entries(GoalPreset.VersionExclusives, version, Hgss, Metadata());
+
+            Assert.Equal(GoalPresets.Entries(GoalPreset.VersionExclusives, version, WithoutContest, Metadata()), entries);
+            Assert.All(own, s => Assert.Contains(new GoalEntry(s, null, 1), entries));
+            Assert.All(others, s => Assert.DoesNotContain(entries, e => e.Species == s));
+        }
+
+        [Fact]
+        public void BugContestSeed()
+        {
+            var rows = PhaseInfoService.Seed(Hgss, "487-bugcontest-tuesday", [RomVersion.HeartGold, RomVersion.SoulSilver], GoalPreset.LivingDex, Metadata());
+
+            Assert.Equal(3, AnyForm(rows.Select(r => r.Entry), Caterpie));
+            Assert.Equal(2, AnyForm(rows.Select(r => r.Entry), Scyther));
+            var met = rows.Where(r => !r.Hidden).ToList();
+            Assert.Equal(10, met.Select(r => r.Entry.Species).Distinct().Count());
+            Assert.All(met, r => Assert.Equal([SlotCondition.Morning, SlotCondition.Day, SlotCondition.Night], r.Times));
+            Assert.All(rows, r => Assert.Null(r.Version));
         }
 
         [Fact]

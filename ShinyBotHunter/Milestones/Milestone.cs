@@ -13,6 +13,7 @@ namespace ShinyBotHunter.Milestones
         SuperRod,
         RockSmash,
         Headbutt,
+        BugContest,
         Static
     }
 
@@ -50,7 +51,8 @@ namespace ShinyBotHunter.Milestones
     public record StaticLocation(string Name, string Choice, StaticKind Kind, int Species, Anchor Anchor, Direction Facing, bool Walkable);
 
     public record Milestone(int[] Maps, Modality Modality, bool HasGrass, Slot[] Slots, HeadbuttTree[] Trees, Anchor? Anchor = null,
-        [property: JsonProperty(NullValueHandling = NullValueHandling.Ignore)] Direction? Facing = null)
+        [property: JsonProperty(NullValueHandling = NullValueHandling.Ignore)] Direction? Facing = null,
+        [property: JsonProperty(NullValueHandling = NullValueHandling.Ignore)] DayOfWeek? Day = null)
     {
         // Stable across name corrections and regenerations; never stored in the file.
         [JsonIgnore]
@@ -58,7 +60,9 @@ namespace ShinyBotHunter.Milestones
             ? $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}-{sound.ToString().ToLowerInvariant()}"
             : Static is { } s
                 ? $"{Maps[0]}-static-{s.Species}"
-                : $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}";
+                : Day is { } day
+                    ? $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}-{day.ToString().ToLowerInvariant()}"
+                    : $"{Maps[0]}-{Modality.ToString().ToLowerInvariant()}";
 
         // HoennSound or SinnohSound, set by MilestoneFile.Load for that sound; null on every entry in the file.
         [JsonIgnore]
@@ -72,7 +76,7 @@ namespace ShinyBotHunter.Milestones
 
         internal static bool IsRod(Modality? modality) => modality is Modality.OldRod or Modality.GoodRod or Modality.SuperRod;
 
-        public bool HuntableWith(bool fishing) => Modality is Modality.Land or Modality.Headbutt or Modality.Static || (fishing && IsRod(Modality));
+        public bool HuntableWith(bool fishing) => Modality is Modality.Land or Modality.Headbutt or Modality.BugContest or Modality.Static || (fishing && IsRod(Modality));
 
         internal static string? NoHuntYet(Milestone? generated, bool fishing) => generated is not null && !generated.HuntableWith(fishing) ? $"{generated.Name}: no hunt yet." : null;
 
