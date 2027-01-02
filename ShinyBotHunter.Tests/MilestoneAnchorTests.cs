@@ -239,6 +239,16 @@ namespace ShinyBotHunter.Tests
             Assert.Null(Milestone.NoHuntYet(dialga, fishing: false));
         }
 
+        [Fact]
+        public void EncounterTypeRefusal_BugContest_EveryTypeRefused()
+        {
+            var tuesday = SoulSilver.Single(m => m.Id == "487-bugcontest-tuesday");
+
+            Assert.All([null, .. Enum.GetValues<EncounterType>().Cast<EncounterType?>()], type =>
+                Assert.Equal("National Park - Bug-Catching Contest (Tuesday) is hunted with Bug-Catching Contest.", WildStart.EncounterTypeRefusal(tuesday, type)));
+            Assert.Null(Milestone.NoHuntYet(tuesday, fishing: false));
+        }
+
         [Theory]
         [InlineData("36-oldrod", EncounterType.Run, "Run")]
         [InlineData("36-oldrod", EncounterType.Spin, "Spin")]
