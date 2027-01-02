@@ -1,6 +1,6 @@
 # Spec: Bug-Catching Contest hunt (HGSS)
 
-Status: Draft, 2027-01-01. Written from the owner's decisions of 2026-12-31 and 2027-01-01; not approved. Code waits for his go-ahead and goes through the [feature workflow](feature-workflow.md). Built after [auto-catch](auto-catch.md), which it uses.
+Status: Approved by the owner on 2027-01-02 ("This is my go-ahead to implement it"); being built on branch `feature/bug-contest`. Written from his decisions of 2026-12-31 and 2027-01-01. Built after [auto-catch](auto-catch.md), which it uses and which is in `main`.
 Owner: Phil
 Related: [research: the spike](../research/bug-contest.md) (the source for every address, press, timing and rate here), [auto-catch spec](auto-catch.md), [hunt plans](hunt-plans-and-milestone-builder.md) (the plan this is a step of), [HGSS state reader](hgss-state-reader.md), [feature workflow](feature-workflow.md).
 
@@ -86,6 +86,28 @@ All seen on the game unless marked; the research doc has the readings.
 | `docs/decisions/hunt-plans-and-milestones.md` | a new section: the contest has a milestone and is a plan step, which changes the non-goal of 2026-11 |
 
 New names to list in the PR: the action, the capability, the event class, the milestone. No new package or config key.
+
+## Tasks
+
+| Task | What | Files, in short | Depends on |
+|---|---|---|---|
+| A | The contest reads (FR-18) | `HgssPointerService`, `HgssSession` and their tests | |
+| B | The press loop says Yes at each menu of the guard's script (FR-8, FR-9) | `HgssFieldScript` and its tests | |
+| C | The three milestones from the game's data (FR-4) | the generator, `Milestones/`, `Data/HGSS/milestones.json.gz`, the dashboard's modality type | |
+| D | The hunt, part 1: refusals, walk, heal check, save, enter, reset (FR-2, 3, 5 to 8, 13, 17, 20) | `HgssBugContestEvent` (new) and its tests | A, B, C |
+| E | The hunt, part 2: the hunt inside, time up, the shiny, Resume (FR-10 to 12, 14, 16) | `HgssBugContestEvent`, `HgssBattleOrchestratorEvent` and tests | D |
+| F | The action, the capability, the plan step, done for the day (FR-1, 2, 15) | `EventRegistry`, `GameCapabilities`, `HgssProfile`, `HuntPlan`, `HgssPlanEvent` and tests | E |
+| G | The dashboard's form and Plan Editor, and the guide page (FR-1, FR-20) | `components/admin/`, `docs/guide/` | F |
+| H | The QA scenarios and saves | `ShinyBotHunter.Qa/`, `Scripts/qa.ps1`, `docs/specs/qa-automation.md` | F, G |
+
+## Rulings during the build
+
+Made by the orchestrator where the requirements did not say, 2027-01-02.
+
+- **The script context (FR-9) is already read.** `HgssFieldSystemStateReader.FieldScript` has taken the native from the innermost live context since October 2026 (#153, for the nurse); the spike read `HgssFieldScript` only. What does stop the loop at the guard is its rule of one Yes: after the first it answers every later menu with B, which is No to "go with the lead alone". The loop gains a way to answer Yes at each menu, used by this hunt alone; the other script hunts keep their behaviour and stay in the regression QA, as the owner asked.
+- **The action has no field to fill in.** The milestone follows from the weekday: the saved milestone made from that contest day's location. When it has not been made yet, Start is refused with one sentence naming it and where to make it (Milestone Editor, New from game data). Started on its own only today's is needed; as a plan step, each of the rule's weekdays.
+- **Any shiny is caught**, wanted by the milestone or not, since nothing can be kept for later inside a contest (G2). A milestone that is complete ends the hunt, or the step, as for other hunts, and that is looked at only between contests (FR-15).
+- **A plan's default cannot be the contest**, since a default names no weekday (FR-2).
 
 ## Out of scope
 
