@@ -30,7 +30,7 @@ const sum16 = (data: Buffer): number => {
 }
 
 /** Blocks A, B, C, D in that order, decrypted, from a record in storage order. */
-function plainBlocks(raw: Buffer): Buffer {
+export function plainBlocks(raw: Buffer): Buffer {
   const pid = raw.readUInt32LE(0)
   const stored = crypt(raw.subarray(BLOCKS, EXTENSION), raw.readUInt16LE(6))
   const order = PERM[shuffleOf(pid)]
@@ -97,6 +97,10 @@ export function rewritePid(raw: Buffer, newPid: number, ivWord?: number, storedG
   const plain = plainBlocks(raw)
   if (ivWord !== undefined) plain.writeUInt32LE(ivWord >>> 0, 32 + 0x10)
   if (storedGender !== undefined) plain.writeUInt8((plain.readUInt8(32 + 0x18) & ~0x06) | (storedGender << 1), 32 + 0x18)
+  return encodeBlocks(raw, newPid, plain)
+}
+
+export function encodeBlocks(raw: Buffer, newPid: number, plain: Buffer): Buffer {
   const extension = crypt(raw.subarray(EXTENSION, MON_SIZE), raw.readUInt32LE(0))
   const checksum = sum16(plain)
   const order = PERM[shuffleOf(newPid)]

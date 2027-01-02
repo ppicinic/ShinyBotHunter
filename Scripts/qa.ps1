@@ -126,6 +126,27 @@ $Scenarios = [ordered]@{
     'dp-wild-rates:p'                            = @{ env = @{ QA_DPPT_VARIANT = 'p' }; note = 'needs dppt/d-route201.SaveRAM' }
     'dp-wild-rates:pt'                           = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-route201.SaveRAM' }
     'dp-wild-rates:pt-repel'                     = @{ env = @{ QA_DPPT_VARIANT = 'pt-repel' }; note = 'needs dppt/pt-route201.SaveRAM' }
+    'dp-train'                                   = @{ note = 'needs dppt/d-oreburgh-gate.SaveRAM' }
+    'dp-train:p'                                 = @{ env = @{ QA_DPPT_VARIANT = 'p' }; note = 'needs dppt/d-oreburgh-gate.SaveRAM' }
+    'dp-train:pt'                                = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-oreburgh-gate.SaveRAM' }
+    'dp-train-switch'                            = @{ note = 'needs dppt/d-oreburgh-gate.SaveRAM' }
+    'dp-train-switch:p'                          = @{ env = @{ QA_DPPT_VARIANT = 'p' }; note = 'needs dppt/d-oreburgh-gate.SaveRAM' }
+    'dp-train-switch:pt'                         = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-oreburgh-gate.SaveRAM' }
+    'dp-train-poison'                            = @{ note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-train-poison:pt'                         = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-route201.SaveRAM' }
+    'dp-train-nurse'                             = @{ note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-train-nurse:pt'                          = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-route201.SaveRAM' }
+    'dp-train-faint'                             = @{ note = 'needs dppt/d-route201.SaveRAM; Discord logged in' }
+    'dp-train-faint:lost'                        = @{ env = @{ QA_DPPT_VARIANT = 'lost' }; note = 'needs dppt/d-route201.SaveRAM; Discord logged in' }
+    'dp-train-faint:pt'                          = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-route201.SaveRAM; Discord logged in' }
+    'dp-train-trainer'                           = @{ note = 'needs dppt/d-oreburgh-gate.SaveRAM; Discord logged in' }
+    'dp-train-trainer:pt'                        = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-oreburgh-gate.SaveRAM; Discord logged in' }
+    'dp-train-form'                              = @{ note = 'needs dppt/d-route201.SaveRAM' }
+    'dp-train-form:pt'                           = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-route201.SaveRAM' }
+    'dp-train-learn'                             = @{ note = 'needs dppt/d-route201.SaveRAM; Discord logged in; two prompts to answer in Discord' }
+    'dp-train-learn:pt'                          = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-route201.SaveRAM; Discord logged in; two prompts to answer in Discord' }
+    'dp-train-evolve'                            = @{ note = 'needs dppt/d-route201.SaveRAM; Discord logged in; two prompts to answer in Discord' }
+    'dp-train-evolve:pt'                         = @{ env = @{ QA_DPPT_VARIANT = 'pt' }; note = 'needs dppt/pt-route201.SaveRAM; Discord logged in; two prompts to answer in Discord' }
 }
 
 # Each area: repo paths ('**' crosses folders, '*' does not) and the spec names it selects (-like patterns).
@@ -142,6 +163,7 @@ $Areas = [ordered]@{
     'starter'     = @{ paths = 'ShinyBotHunter/BotEvents/StarterHunt/**', 'ShinyBotHunter/Games/StarterHunt*.cs', 'ShinyBotHunter/Games/IStarterHuntSteps.cs', 'ShinyBotHunter/Games/Rs/RsStarterHuntSteps.cs', 'ShinyBotHunter/Games/Rs/Gen3SaveFile.cs', 'ShinyBotHunter/Games/Dppt/**', 'ShinyBotHunter/Games/Hgss/*Starter*.cs', 'ShinyBotHunter/Configs/Events/*StarterHunt.json', 'ShinyBotHunter/Macro/Configs/DP/**', 'ShinyBotHunter/Macro/Configs/Pt/**', 'ShinyBotHunter/Data/DP/**', 'ShinyBotHunter/Data/Pt/**', 'ShinyBotHunter/Phases/DP/**', 'ShinyBotHunter/Phases/Pt/**'; specs = 'dppt-starter-*', 'rs-starter', 'hgss-starter-*' }
     'dppt-wild'   = @{ paths = 'ShinyBotHunter/BotEvents/WildEncounter/**', 'ShinyBotHunter/BotEvents/Target/**', 'ShinyBotHunter/Games/Gen4*.cs', 'ShinyBotHunter/Games/Dppt/**', 'ShinyBotHunter/Macro/Configs/DP/**', 'ShinyBotHunter/Macro/Configs/Pt/**'; specs = 'dp-wild-*', 'dp-save-*' }
     'dppt-nav'    = @{ paths = 'ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs', 'ShinyBotHunter/Games/Dppt/DpptOverworldReader.cs', 'ShinyBotHunter/Pathfinding/**', 'ShinyBotHunter/Data/DP/**', 'ShinyBotHunter/Data/Pt/**', 'ShinyBotHunter/Macro/Configs/DP/**', 'ShinyBotHunter/Macro/Configs/Pt/**'; specs = 'dp-walk', 'dp-wild-milestone' }
+    'dppt-train'  = @{ paths = 'ShinyBotHunter/Games/Dppt/DpptBattleEvent.cs', 'ShinyBotHunter/Games/Dppt/DpptBattleReader.cs', 'ShinyBotHunter/Games/Dppt/DpptLevelUp.cs', 'ShinyBotHunter/Games/Dppt/DpptFieldScript.cs', 'ShinyBotHunter/Games/Dppt/DpptNavigatorEvent.cs', 'ShinyBotHunter/Games/Dppt/DpptStateReader.cs', 'ShinyBotHunter/BotEvents/WildEncounter/RunEncounterEvent.cs', 'ShinyBotHunter/BotEvents/WildEncounter/OrchestratorEvent.cs', 'ShinyBotHunter/Macro/Configs/DP/**', 'ShinyBotHunter/Macro/Configs/Pt/**'; specs = 'dp-train*' }
     'egg'         = @{ paths = 'ShinyBotHunter/Games/Hgss/*Egg*.cs', 'ShinyBotHunter/Games/Hgss/HgssEasyChatInput.cs', 'ShinyBotHunter/Games/Hgss/PrimoPassword.cs', 'ShinyBotHunter/Configs/Events/*Egg.json'; specs = 'hgss-primo-*', 'hgss-togepi-*' }
     'static'      = @{ paths = 'ShinyBotHunter/Games/Hgss/*Static*.cs', 'ShinyBotHunter/Configs/Events/StaticEncounter.json', 'ShinyBotHunter/Data/HGSS/static-encounters.json'; specs = 'hgss-static-*' }
     'headbutt'    = @{ paths = 'ShinyBotHunter/Games/Hgss/HgssHeadbuttEncounterEvent.cs', 'ShinyBotHunter/Milestones/HeadbuttTrees.cs'; specs = 'hgss-headbutt*' }

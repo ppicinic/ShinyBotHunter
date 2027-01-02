@@ -143,6 +143,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             {
                 logger.LogWarning(ex, "[Run] The Repel message did not close. ");
                 state.SwapState(EventState.Waiting);
+                await Tell(SpinEncounterEvent.CannotWalkYet);
                 return null;
             }
             if (notClosed is not null)

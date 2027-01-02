@@ -137,7 +137,7 @@ namespace ShinyBotHunter.Tests
         {
             GameProfile rs = RsProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()));
 
-            var disabled = WildStart.DisabledByCapabilities(rs.Flavor, rs.Capabilities);
+            var disabled = WildStart.DisabledByCapabilities(rs.Flavor, rs.Capabilities, hasPickup: true);
 
             Assert.Equal(["EncounterType"], disabled.Keys);
             Assert.Equal(HeadbuttAndFishing, disabled["EncounterType"]);
@@ -148,7 +148,7 @@ namespace ShinyBotHunter.Tests
         {
             GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
 
-            Assert.Empty(WildStart.DisabledByCapabilities(hgss.Flavor, hgss.Capabilities));
+            Assert.Empty(WildStart.DisabledByCapabilities(hgss.Flavor, hgss.Capabilities, hasPickup: true));
         }
 
         [Fact]
@@ -165,10 +165,23 @@ namespace ShinyBotHunter.Tests
                 HasWishmakerJirachi: true,
                 HasWildRunChecks: true);
 
-            var disabled = WildStart.DisabledByCapabilities(GameFlavor.RS, caps);
+            var disabled = WildStart.DisabledByCapabilities(GameFlavor.RS, caps, hasPickup: true);
 
             Assert.Equal(["EncounterType"], disabled.Keys);
             Assert.Equal(HeadbuttAndFishing, disabled["EncounterType"]);
+        }
+
+        [Theory]
+        [InlineData(GameFlavor.DP, "Diamond and Pearl have no Pickup yet.")]
+        [InlineData(GameFlavor.Pt, "Platinum has no Pickup yet.")]
+        public void DisabledByCapabilities_NoPickup_GreysItByName(GameFlavor flavor, string reason)
+        {
+            GameProfile hgss = HgssProfile.Create(new PokemonMetadataService(null!), new MapService(new Dictionary<int, Map>()), new GraphService());
+
+            var disabled = WildStart.DisabledByCapabilities(flavor, hgss.Capabilities, hasPickup: false);
+
+            Assert.Equal(["Pickup"], disabled.Keys);
+            Assert.Equal(new() { ["true"] = reason }, disabled["Pickup"]);
         }
 
         [Fact]

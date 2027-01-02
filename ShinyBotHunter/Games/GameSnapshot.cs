@@ -5,7 +5,7 @@ namespace ShinyBotHunter.Games
         BattleOutcome? Outcome, int? Script, int? Prompt, uint? TaskFunction, uint? Native = null, int? SummaryState = null,
         int? TextPrinter = null, int? AppState = null, int? PartyMonIndex = null, uint? AppInit = null,
         int? StartMenuState = null, uint? TextCursor = null, int? Question = null, string? MenuEntries = null,
-        (int Map, int X, int Y)? Tile = null)
+        (int Map, int X, int Y)? Tile = null, int? SummaryCursor = null)
     {
         // RenderText's waits for A or B at the arrow (pointer-discovery.md, "Text printer state (2026-10-24)");
         // 3, 7 and 8 are decomp only.

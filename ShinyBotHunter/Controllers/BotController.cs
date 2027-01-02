@@ -59,6 +59,18 @@ namespace ShinyBotHunter.Controllers
         public async Task<ActionResult<PhoneStonesEstimate>> GetPhoneStonesEstimate(int pos, int leaf = 0, int fire = 0)
             => Ok(await botService.EstimatePhoneStonesAsync(pos, leaf, fire));
 
+        [HttpGet("bot/centerWarning/{pos}")]
+        public async Task<ActionResult<string>> GetCenterWarning(int pos, int? map = null, int? x = null, int? y = null)
+        {
+            (int Map, int X, int Y)? anchor = (map, x, y) switch
+            {
+                ({ } m, { } tileX, { } tileY) => (m, tileX, tileY),
+                (null, null, null) => null,
+                _ => throw new ArgumentException("Send map, x and y together, or none of them."),
+            };
+            return await botService.CenterWarningAsync(pos, anchor) is { } warning ? Content(warning) : NoContent();
+        }
+
         [HttpGet("bot/resync/{pos}")]
         public async Task<ActionResult<ResyncDraft>> GetResync(int pos) => Ok(await botService.ResyncAsync(pos));
 

@@ -1,6 +1,8 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { EventArgumentOptions, PickerMilestone } from '../../types/api'
-import { launchFill, launchMilestones, listedChoices, milestoneFill, offeredMilestones } from './ActionParamFields'
+import { ActionParamFields, launchFill, launchMilestones, listedChoices, milestoneFill, offeredMilestones } from './ActionParamFields'
 
 function milestone(name: string, complete = false): PickerMilestone {
   return { name, modality: null, huntable: true, complete, anchor: null, anchorSet: false }
@@ -142,5 +144,34 @@ describe('listedChoices', () => {
   it("Bot Control's drop-down, with no disabledChoices, lists every choice plain", () => {
     expect(listedChoices({ ...staticForm, choices: { StaticEncounter: ['Dialga (Sinjoh Ruins)'] } }, 'StaticEncounter'))
       .toEqual([{ value: 'Dialga (Sinjoh Ruins)', label: 'Dialga (Sinjoh Ruins)', disabled: false }])
+  })
+})
+
+describe('the note under Train Type', () => {
+  const trainForm: EventArgumentOptions = {
+    ...wildForm,
+    optionalParameters: ['TrainType'],
+    conditionalParameters: [{ name: 'TargetLevel', condition: { conditionType: 'Neq', name: 'TrainType', value: 'None' }, hideIfConditionNotMet: false }]
+  }
+
+  function form(trainTypeNote?: JSX.Element): string {
+    return renderToStaticMarkup(createElement(ActionParamFields, {
+      schema: trainForm, params: { TrainType: 'Standard' }, onChange: () => undefined, availablePhases: [], party: undefined, partyLoading: false, trainTypeNote
+    }))
+  }
+
+  it('is shown after Train Type and before Target Level', () => {
+    const html = form(createElement('p', null, 'No way on foot'))
+
+    const order = ['param-TrainType', '<p>No way on foot</p>', 'param-TargetLevel'].map((part) => html.indexOf(part))
+    expect(order[0]).toBeGreaterThan(-1)
+    expect(order[1]).toBeGreaterThan(order[0])
+    expect(order[2]).toBeGreaterThan(order[1])
+  })
+
+  it('adds nothing when there is none', () => {
+    const note = '<p>No way on foot</p>'
+
+    expect(form()).toBe(form(createElement('p', null, 'No way on foot')).replace(note, ''))
   })
 })

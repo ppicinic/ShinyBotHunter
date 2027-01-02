@@ -1,0 +1,11 @@
+# POKéMON, the cell of party slot 2, SHIFT. With six in the party the cell takes a touch from 62 frames after POKéMON,
+# and SHIFT from 7 after the cell; the 80 and 20 frames cover both. docs/research/dppt-training.md, "The switch macro".
+name: SwitchToPartySlotTwo
+flavor: Pt
+steps:
+  - W.25
+  - S.216.170.3
+  - W.80
+  - S.192.32.3
+  - W.20
+  - S.128.80.3

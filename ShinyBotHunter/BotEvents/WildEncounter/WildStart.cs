@@ -35,8 +35,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         internal async Task<(EventLeg Leg, MilestoneAnchor? Anchor, PokemonData? Lead)> BuildWildLegAsync(IBot bot, NewEventArguments args, bool planStep)
         {
             GameCapabilities caps = bot.Profile.Capabilities;
-            var ruledOut = DisabledByCapabilities(bot.Profile.Flavor, caps);
-            foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("TargetType", args.TargetType), ("TrainType", args.TrainType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
+            var ruledOut = DisabledByCapabilities(bot.Profile.Flavor, caps, bot.Profile.IsPickupMember is not null);
+            foreach (var (param, value) in new[] { ("EncounterType", args.EncounterType?.ToString()), ("Pickup", args.Pickup == true ? "true" : null) })
             {
                 if (value is not null && ruledOut.TryGetValue(param, out var reasons) && reasons.TryGetValue(value, out var reason))
                 {
@@ -287,22 +287,19 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
 
         internal static readonly EncounterType[] FishingTypes = [EncounterType.FishOldRod, EncounterType.FishGoodRod, EncounterType.FishSuperRod];
 
-        internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameFlavor flavor, GameCapabilities c)
+        internal static Dictionary<string, Dictionary<string, string>> DisabledByCapabilities(GameFlavor flavor, GameCapabilities c, bool hasPickup)
         {
             RomVersion[] versions = [.. Enum.GetValues<RomVersion>().Where(v => GoalPresets.Flavor(v) == flavor)];
             string games = string.Join(" and ", versions);
-            (string have, string doNotHave) = versions.Length == 1 ? ("has", "does not have") : ("have", "do not have");
+            string have = versions.Length == 1 ? "has" : "have";
             var disabled = new Dictionary<string, Dictionary<string, string>>();
             if (!c.HasHeadbuttTrees)
             {
                 disabled["EncounterType"] = new() { [nameof(EncounterType.Headbutt)] = $"{games} {have} no Headbutt trees." };
             }
-            if (!c.HasTraining)
+            if (!hasPickup)
             {
-                string noTraining = $"{games} {have} no training yet.";
-                disabled["TargetType"] = new() { [nameof(TargetType.NoTarget)] = $"No Target needs a train mode, which {games} {doNotHave} yet." };
-                disabled["TrainType"] = new() { [nameof(TrainType.Standard)] = noTraining, [nameof(TrainType.Switch)] = noTraining };
-                disabled["Pickup"] = new() { ["true"] = noTraining };
+                disabled["Pickup"] = new() { ["true"] = $"{games} {have} no Pickup yet." };
             }
             if (!c.HasFishing)
             {
@@ -313,6 +310,29 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
                 }
             }
             return disabled;
+        }
+
+        internal static async Task<string?> CenterWarningAsync(GameProfile profile, (int Map, int X, int Y) spot)
+        {
+            string? place;
+            try
+            {
+                place = profile.Maps!.GetMapLookup(spot.Map).Place;
+            }
+            catch (KeyNotFoundException ex)
+            {
+                throw new ArgumentException($"{profile.Flavor} has no map {spot.Map}.", ex);
+            }
+            PathfindingService pathfinding = profile.Pathfinding!;
+            if (await pathfinding.FindClosestPokemonCenter(spot.Map, spot.X, spot.Y, new Capability(), (byte)Direction.None) is { } toCenter)
+            {
+                Node center = toCenter.Last().Node;
+                if (await pathfinding.FindNodePath(center.MapId, center.X, center.Y, spot.Map, spot.X, spot.Y, new Capability(), (byte)Direction.None, startInternalId: true) is not null)
+                {
+                    return null;
+                }
+            }
+            return $"No way on foot to a Pokémon Center and back from {place} ({spot.X}, {spot.Y}). When a heal is due, the hunt stops and waits for you.";
         }
 
         internal async Task<PokemonState?> ReadPartyAsync(IBot bot)

@@ -52,7 +52,7 @@ namespace ShinyBotHunter.Games.Dppt
                 new GameCapabilities(
                     HasOverworldNavigation: true,
                     HasWildEncounters: true,
-                    HasTraining: false,
+                    HasTraining: true,
                     HasEggs: false,
                     CanReadBoxes: true,
                     HasSoftResetStarterHunt: true,
@@ -69,15 +69,15 @@ namespace ShinyBotHunter.Games.Dppt
                 graph,
                 pathfinding,
                 createStateReader: (memory, table) => new DpptStateReader(memory, (DpptPointerService)table),
-                createBattleEvent: provider => new DpptBattleEvent(provider.GetRequiredService<PokemonPersistenceService>(), provider.GetRequiredService<ShinyAlertService>(),
+                createBattleEvent: provider => new DpptBattleEvent(provider.GetRequiredService<PokemonPersistenceService>(), provider.GetRequiredService<ShinyAlertService>(), metadata,
+                    battle => provider.GetRequiredService<SmogonDamageService>().PickBestMove(battle, 4),
+                    (learner, move) => provider.GetRequiredService<DiscordBotService>().SendNewMoveDecisionAndWaitAsync(learner, move),
                     table, provider.GetRequiredService<ILogger<DpptBattleEvent>>()),
                 saveGame: (provider, bot) => DpptStarterHuntSteps.SaveAfterCatchAsync(bot, table,
                     GameContext.SaveRamFile(provider.GetRequiredService<IOptions<ApplicationSettings>>().Value.BizHawkBaseDirectory, ConsoleType.DS, bot.GameFileName),
                     provider.GetRequiredService<ILogger<DpptStarterHuntSteps>>(), CancellationToken.None),
                 createNavigatorEvent: provider => new DpptNavigatorEvent(provider.GetRequiredService<ShinyAlertService>().NotifyStopAsync, table,
                     provider.GetRequiredService<ILogger<DpptNavigatorEvent>>()),
-                trainingRefusal: _ => flavor == GameFlavor.Pt ? "Platinum has no training yet." : "Diamond and Pearl have no training yet.",
-                isPickupMember: _ => false,
                 milestones: milestones,
                 landTileKind: milestone => milestone.HasGrass ? Constant.MAP_Grass : Constant.MAP_CaveFloor,
                 createStarterHuntSteps: (provider, bot, entry, config) => new DpptStarterHuntSteps(bot, table, entry, config,
@@ -88,7 +88,17 @@ namespace ShinyBotHunter.Games.Dppt
                     ChainBlockResult[] read = await bot.ReadChainBlocksAsync([new(table.ClockHour, [], 4), new(table.Anchor, [table.RepelSteps], 1)], ct: ct);
                     return (null, BitConverter.ToInt32(read[0].Bytes, 0), read[1].Status == ChainBlockStatus.Ok ? read[1].Bytes[0] : null);
                 },
-                closeRepelMessage: (_, _, _, _, _, _) => Task.FromResult<(bool, string?)>((false, null)))
+                isTrainerChallenge: s => DpptFieldScript.IsTrainerChallenge(s, table),
+                isRepelMessage: DpptFieldScript.IsPoisonMessage,
+                closeRepelMessage: async (bot, at, stale, _, logger, ct) =>
+                {
+                    if (!DpptFieldScript.IsPoisonMessage(at))
+                    {
+                        return (false, null);
+                    }
+                    await DpptFieldScript.PressThroughAsync(bot, table, "the poison message", stale, logger, ct);
+                    return (true, null);
+                })
             {
                 TellsSeekStops = true,
                 CloseJournal = (bot, logger, ct) => CloseJournalAsync(bot, JournalConfirm, logger, ct),

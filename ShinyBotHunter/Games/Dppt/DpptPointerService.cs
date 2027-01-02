@@ -19,6 +19,9 @@ namespace ShinyBotHunter.Games.Dppt
             StarterChoiceOverlayId = 64,
             StartMenuTask = 0x020352E5,
             ScriptTask = 0x02038D49,
+            YesNoWait = 0x0203AB01,
+            ButtonWait = 0x0203A4E1,
+            TrainerChallengeScript = 3850,
             MapAndTileOffset = 0xE44C,
             NameScreen = 0x021C5C54,
             NameScreenIgnoresAfterA = 16,
@@ -27,6 +30,11 @@ namespace ShinyBotHunter.Games.Dppt
             FacingHops = [0x38, 0x2C, 0x28],
             ClockHour = 0x021C4828,
             RepelSteps = 0x145F4,
+            TextPrinters = 0x021C5714,
+            TextPrinterStateOffset = 0x24,
+            MoveListMenuByte = 3,
+            SummaryCursorOffset = 0x68D,
+            BottomScreenOffset = 0x69F,
         };
 
         public static readonly DpptPointerService Pt = new()
@@ -43,6 +51,9 @@ namespace ShinyBotHunter.Games.Dppt
             StarterChoiceOverlayId = 78,
             StartMenuTask = 0x0203AC45,
             ScriptTask = 0x0203E951,
+            YesNoWait = 0x02040825,
+            ButtonWait = 0x02040205,
+            TrainerChallengeScript = 3928,
             MapAndTileOffset = 0xE274,
             NameScreen = 0x021C0A30,
             NameScreenIgnoresAfterA = 0,
@@ -51,15 +62,19 @@ namespace ShinyBotHunter.Games.Dppt
             FacingHops = [0x3C, 0x30, 0x28],
             ClockHour = 0x021BF5E8,
             RepelSteps = 0x15067,
+            TextPrinters = 0x021C04E0,
+            TextPrinterStateOffset = 0x28,
+            MoveListMenuByte = 4,
+            SummaryCursorOffset = 0x6A5,
+            BottomScreenOffset = 0x68B,
         };
 
         // Save base B, top app, save data a fixed distance on; moves each boot; root; observed Diamond and Platinum
         public uint Anchor { get; private init; }
 
-        // The party count, from B; no symbol; offset; observed Diamond and Platinum
+        // The party count, and the first party slot, from B; no symbol; offsets; observed Diamond and Platinum
         public int PartySize { get; private init; }
 
-        // The first party slot, from B; no symbol; offset; observed Diamond and Platinum
         public int PartySlots { get; private init; }
 
         public int PartyPokemonSize => 0xEC;
@@ -80,11 +95,16 @@ namespace ShinyBotHunter.Games.Dppt
 
         public uint StarterChoiceOverlayId { get; private init; }
 
-        // The start menu's task function, at task + 0x04; no symbol; value
+        // Task functions at task + 0x04, a script's wait functions at context + 0x04, a trainer's script id (3000 + the number of trainers); no symbol; values; observed Diamond, Pearl and Platinum
         public uint StartMenuTask { get; private init; }
 
-        // The field script's task function, at task + 0x04; no symbol; value
         public uint ScriptTask { get; private init; }
+
+        public uint YesNoWait { get; private init; }
+
+        public uint ButtonWait { get; private init; }
+
+        public int TrainerChallengeScript { get; private init; }
 
         // Map (u32), 4 skipped, x and y (i32) in tiles, from Anchor; no symbol; offset; observed Diamond and Platinum
         public int MapAndTileOffset { get; private init; }
@@ -104,20 +124,32 @@ namespace ShinyBotHunter.Games.Dppt
         // Facing, 0 up, 1 down, 2 left, 3 right; hops from FieldSystem; playerAvatar; observed Diamond, Pearl and Platinum
         public int[] FacingHops { get; private init; } = [];
 
-        // Battle setup flags (u32), in battle only; hops from FieldSystem; BattleSetup; observed Diamond, Pearl and Platinum
+        // Setup flags (u32), in battle only, and wild count (u32), then the first Pokemon; hops from FieldSystem; BattleSetup; observed Diamond, Pearl and Platinum
         public int[] BattleSetupFlagsHops { get; } = [0x00, 0x04, 0x18, 0x00];
 
-        // Wild count (u32), then the first Pokemon; hops from FieldSystem; BattleSetup; observed Diamond, Pearl and Platinum
         public int[] WildPartyHops { get; } = [0x00, 0x04, 0x18, 0x08, 0x04];
 
         // Battle menu byte, 1 at FIGHT/BAG/POKeMON/RUN; hops from FieldSystem; no symbol; observed Diamond, Pearl and Platinum
         public int[] BattleMenuHops { get; } = [0x00, 0x04, 0x1C, 0x30, 0x00];
+
+        // The battle menu byte with the move list up; curCommandState; value; and the bottom screen's menu number (s8), from [BS + 0x19C]; activeMenuConfigIndex; offset; observed Diamond, Pearl and Platinum
+        public byte MoveListMenuByte { get; private init; }
+
+        public int BottomScreenOffset { get; private init; }
+
+        // The cursor (u8) of the evolution's forget list, from the summary app's work; no symbol; offset; observed Diamond and Platinum
+        public int SummaryCursorOffset { get; private init; }
 
         // The live clock's hour (i32, 0 to 23); sGFRTCWork + 0x20; static; observed Diamond and Platinum
         public uint ClockHour { get; private init; }
 
         // Repel steps left (u8), 0 with no Repel, from B; no symbol; offset; observed Diamond and Platinum
         public int RepelSteps { get; private init; }
+
+        // The printers' task pointers, slot 0 first, and a printer's state (u8); sTextPrinterTasks; root, offset; observed Diamond, Pearl and Platinum
+        public uint TextPrinters { get; private init; }
+
+        public int TextPrinterStateOffset { get; private init; }
 
         public PartyAddressing PartyAddressing => PartyAddressing.Anchor;
 
