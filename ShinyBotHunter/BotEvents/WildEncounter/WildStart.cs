@@ -180,7 +180,8 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
             {
                 wild.RefuseNoHuntYet(bot, leg.PhaseName);
                 Milestone? located = wild.Located(bot, leg.PhaseName);
-                if (RodMilestoneRefusal(located?.Name, located?.Modality, leg.EncounterType) is { } wrongType)
+                string? contest = located?.Modality == Modality.BugContest ? EncounterTypeRefusal(located, leg.EncounterType) : null;
+                if ((contest ?? RodMilestoneRefusal(located?.Name, located?.Modality, leg.EncounterType)) is { } wrongType)
                 {
                     throw new ArgumentException(wrongType);
                 }
@@ -498,6 +499,7 @@ namespace ShinyBotHunter.BotEvents.WildEncounter
         internal static string? EncounterTypeRefusal(Milestone? generated, EncounterType? type) => (generated?.Modality, type) switch
         {
             (Modality.Static, _) => $"{generated!.Name} is hunted with Static Encounter.",
+            (Modality.BugContest, _) => $"{generated!.Name} is hunted with Bug-Catching Contest.",
             (Modality.Land, EncounterType.Headbutt) or (Modality.Headbutt, EncounterType.Run or EncounterType.Spin) => $"{generated!.Name} is not hunted with {type}.",
             _ => null,
         };

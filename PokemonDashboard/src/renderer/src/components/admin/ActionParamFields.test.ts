@@ -97,6 +97,12 @@ describe('offeredMilestones', () => {
   it('the Togepi form lists milestones with no location only', () => {
     expect(offeredMilestones(togepiForm, all)).toEqual([none])
   })
+
+  it('no form lists a Bug-Catching Contest milestone', () => {
+    const contest: PickerMilestone = { ...milestone('5-1 Contest'), modality: 'BugContest' }
+
+    for (const form of [wildForm, staticForm, togepiForm]) expect(offeredMilestones(form, [contest, none])).toEqual([none])
+  })
 })
 
 describe('launchFill', () => {

@@ -294,7 +294,7 @@ export interface AdminMetadata {
 // Matches C# PickerMilestone (MilestonePicker.cs) and BotMilestones (ViewRecords.cs)
 // ============================================================
 
-export type Modality = 'Land' | 'Surf' | 'OldRod' | 'GoodRod' | 'SuperRod' | 'RockSmash' | 'Headbutt' | 'Static'
+export type Modality = 'Land' | 'Surf' | 'OldRod' | 'GoodRod' | 'SuperRod' | 'RockSmash' | 'Headbutt' | 'BugContest' | 'Static'
 
 // Matches C# RomVersion (RomInfo.cs)
 export type RomVersion = 'HeartGold' | 'SoulSilver' | 'Ruby' | 'Sapphire' | 'Diamond' | 'Pearl' | 'Platinum'
