@@ -113,6 +113,9 @@ namespace ShinyBotHunter.Games.Hgss
                 BitConverter.ToInt32(read.Bytes, Table.BugContestMinutesOffset)));
         }
 
+        internal static async Task<bool?> ReadNationalDexAsync(IMemoryClient memory, CancellationToken ct)
+            => await TryReadBlockAsync(memory, 1, ct, Table.SaveDataOffset, Table.NationalDexOffset) is { } read ? read[0] != 0 : null;
+
         internal readonly record struct PokegearRead(bool? Open, int? PhoneState, int? CallState, byte? Caller, ushort? Script);
 
         internal static async Task<PokegearRead> ReadPokegearAsync(IMemoryClient memory, CancellationToken ct)

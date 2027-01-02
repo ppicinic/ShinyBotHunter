@@ -167,6 +167,17 @@ namespace ShinyBotHunter.Tests
             Assert.Equal((false, null), await HgssSession.ReadBugContestAsync(badContest, CancellationToken.None));
         }
 
+        [Theory]
+        [InlineData(0, false)]
+        [InlineData(1, true)]
+        public async Task ReadNationalDexAsync_ReadsItsByte(byte value, bool nationalDex)
+        {
+            FakeMemoryClient memory = FieldMemory();
+            memory.Place(SaveData + 0x15FF, [value]);
+
+            Assert.Equal(nationalDex, await HgssSession.ReadNationalDexAsync(memory, CancellationToken.None));
+        }
+
         private static FakeMemoryClient PokegearMemory(int phoneState)
         {
             FakeMemoryClient memory = FieldMemory();
@@ -419,6 +430,7 @@ namespace ShinyBotHunter.Tests
             Assert.Null(await HgssSession.ReadRodsInBagAsync(noField, CancellationToken.None));
             Assert.Null(await HgssSession.ReadRadioTowerClearedAsync(noField, CancellationToken.None));
             Assert.Null(await HgssSession.ReadEventFlagAsync(noField, 0x996, CancellationToken.None));
+            Assert.Null(await HgssSession.ReadNationalDexAsync(noField, CancellationToken.None));
 
             FakeMemoryClient badManager = FieldMemory();
             PlacePointer(badManager, FieldSystem + 0x114, 0x01000000);
