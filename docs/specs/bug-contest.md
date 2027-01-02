@@ -128,7 +128,7 @@ Made by the orchestrator where the requirements did not say, 2027-01-02.
 
 ## Out of scope
 
-SoulSilver differences beyond running the same QA on it (the spike ran HeartGold only). Saturday was not run by the spike and is covered by QA. The daily flag clearing by itself at a day change was not run and is not relied on: the hunt always resets.
+SoulSilver differences: none were found. SoulSilver, a Saturday and the daily flag clearing by itself at a day change were seen on 2027-01-02, before the build (research doc, "Checks before the contest build"). A save with the National Dex was not seen in the game.
 
 ## QA
 
