@@ -1,6 +1,6 @@
 # Spec: readable header text on every dashboard theme
 
-Status: Built (#1620, and the card text in #1630); `dashboard-themes` has not run on it yet. Approved for build by the owner on 2027-01-01 ("Go ahead"). The owner asked for it the same day ("some of the dashboard themes the game name or milestone name isn't very visible. we should consider improving the font readability of all themes").
+Status: Built (#1620, and the card text in #1630); `dashboard-themes` passed on the feature branch on 2027-01-01 (run `20270102-041636-dashboard-themes`): 555 contrast rows with a limit, none under it; the lowest text ratio is 4.54, the lowest icon 3.24. Midnight differs from the base in all three windows, logged and not asserted, as this feature changes it. Recorded without a limit and under 4.5: the red "missed" text on HGSS Dusk (3.15), Christmas Night (4.19) and Diamond (4.27), and Midnight's button text on its accent (4.47, unchanged by this feature). Approved for build by the owner on 2027-01-01 ("Go ahead"). The owner asked for it the same day ("some of the dashboard themes the game name or milestone name isn't very visible. we should consider improving the font readability of all themes").
 Last updated: 2027-01-01
 Owner: Phil
 Related: [Livelier dashboard](dashboard-alive.md) (FR-11, the themes; FR-14, the 4.5:1 contrast rule), [DPPt themes](dppt-themes.md) (the four light headers, which already draw header text in the title colour), [the dashboard guide page](../guide/03-dashboard.md).
